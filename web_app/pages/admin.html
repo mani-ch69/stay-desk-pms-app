@@ -7,7 +7,7 @@
     <title>Stay Desk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=20261202">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=20261202-dashboard-glass">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -17,11 +17,16 @@
 
 <body>
     <!-- HEADER & NAVIGATION -->
-    <header class="header-main">
+    <header class="header-main hidden">
         <!-- TOP ROW: Brand, Search, Utilities -->
         <div class="header-top-row">
             <div class="brand-section">
-                <div class="brand-logo" id="header-brand-name" style="color: #0052FF;">STAY DESK</div>
+                <div class="brand-logo dashboard-brand" id="header-brand-name" aria-label="StayDesk">
+                    <svg class="dashboard-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                    </svg>
+                    <span>StayDesk</span>
+                </div>
                 <div class="property-pill">
                     <span id="header-hotel-name">Stay Desk</span>
                     <span class="property-id" id="display-hotel-id">ID: StayDesk_001</span>
@@ -40,8 +45,23 @@
                 <img src="https://flagcdn.com/w40/us.png" alt="English" class="flag-icon">
                 <div class="util-icon">❓</div>
                 <div class="profile-wrap">
-                    <div class="util-icon">👤</div>
-                    <div class="profile-badge"></div>
+                    <button id="profile-menu-trigger" class="profile-trigger" type="button" aria-label="Account menu" aria-expanded="false" onclick="toggleProfileMenu(event)">
+                        <span id="profile-avatar" class="profile-avatar" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                        </span>
+                    </button>
+                    <div id="profile-dropdown" class="profile-dropdown hidden" onclick="event.stopPropagation()">
+                        <div class="profile-account">
+                            <strong id="profile-display-name">Not signed in</strong>
+                            <span id="profile-email">Sign in to connect your account</span>
+                        </div>
+                        <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
+                        <button id="google-sign-in" class="google-sign-in" type="button" onclick="loginWithGoogle()">
+                            <span class="google-mark" aria-hidden="true">G</span>
+                            <span>Continue with Google</span>
+                        </button>
+                        <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -52,6 +72,10 @@
                 <div class="nav-item active" onclick="switchTab('dashboard')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline><line x1="18" y1="2" x2="18" y2="5" stroke-width="2.5"></line><line x1="19" y1="2" x2="19" y2="4" stroke-width="2.5"></line></svg>
                     <span>Home</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('guest-ledger')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"></path><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"></path><path d="M8 7h8M8 10h8"></path></svg>
+                    <span>Guest Ledger</span>
                 </div>
                 <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'rates')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -125,6 +149,10 @@
                         <div class="dropdown-item">Finance settings</div>
                     </div>
                 </div>
+                <div class="nav-item" onclick="switchTab('promotion')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
+                    <span>Promotion</span>
+                </div>
                 <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'analytics')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
                     <span>Analytics<div class="tag-new">New</div></span>
@@ -152,12 +180,97 @@
         </div>
     </header>
 
-    <main class="container">
+    <section id="auth-required-view" class="auth-required-view" aria-labelledby="auth-required-title">
+        <div class="auth-login-shell">
+            <div class="auth-brand" aria-label="StayDesk">
+                <svg class="auth-brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                </svg>
+                <strong>StayDesk</strong>
+                <span>Hotel Management Simplified</span>
+            </div>
+            <div class="auth-required-card">
+                <h1 id="auth-required-title">Welcome!</h1>
+                <p id="auth-required-description">Sign in to manage your hotel property.</p>
+                <div id="auth-login-panel" class="auth-mode-panel">
+                    <form class="auth-form" onsubmit="loginWithEmail(event)">
+                        <label for="login-email">Email</label>
+                        <input id="login-email" type="email" autocomplete="username" required>
+                        <label for="login-password">Password</label>
+                        <input id="login-password" type="password" autocomplete="current-password" required>
+                        <button class="btn btn-primary auth-submit-button" type="submit">Log in</button>
+                    </form>
+                    <p class="auth-mode-switch">Don’t have an account? <button type="button" onclick="switchAuthMode('signup')">Create account</button></p>
+                </div>
+                <div id="auth-signup-panel" class="auth-mode-panel hidden">
+                    <form class="auth-form" onsubmit="createAccountWithEmail(event)">
+                        <label for="signup-email">Email</label>
+                        <input id="signup-email" type="email" autocomplete="email" required>
+                        <label for="signup-password">Password</label>
+                        <input id="signup-password" type="password" autocomplete="new-password" minlength="6" required>
+                        <label for="signup-confirm-password">Confirm password</label>
+                        <input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="6" required>
+                        <button class="btn btn-primary auth-submit-button" type="submit">Create account</button>
+                    </form>
+                    <p class="auth-mode-switch">Already have an account? <button type="button" onclick="switchAuthMode('login')">Log in</button></p>
+                </div>
+                <div class="auth-divider"><span>or</span></div>
+                <button class="btn btn-outline auth-google-button" type="button" onclick="loginWithGoogle()">
+                    <span class="google-mark" aria-hidden="true">G</span>
+                    Continue with Google
+                </button>
+                <div id="auth-page-message" class="auth-page-message" role="status" aria-live="polite"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="phone-verification-view" class="auth-required-view phone-verification-view hidden" aria-labelledby="phone-verification-title">
+        <div class="auth-required-card phone-verification-card">
+            <span class="auth-required-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 11.19 18a19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.09 3.18 2 2 0 0 1 4.08 1h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 8.71a16 16 0 0 0 6 6l1.25-1.25a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"></path></svg>
+            </span>
+            <h1 id="phone-verification-title">Verify your mobile number</h1>
+            <p id="phone-verification-status" class="phone-verification-status" role="status" aria-live="polite">Checking your account…</p>
+            <div id="phone-verification-loading" class="phone-verification-loading" aria-hidden="true"></div>
+            <div id="phone-entry-form" class="phone-entry-form hidden">
+                <label for="phone-number-input">Mobile number</label>
+                <div class="phone-number-input">
+                    <span aria-hidden="true">+91</span>
+                    <input id="phone-number-input" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" aria-describedby="phone-number-help">
+                </div>
+                <small id="phone-number-help">We’ll send a one-time code to verify and save this number.</small>
+                <button id="send-phone-code" class="btn btn-primary" type="button" onclick="submitPhoneNumber()">Send OTP</button>
+            </div>
+            <div id="otp-entry-form" class="otp-entry-form hidden">
+                <p class="otp-destination-label">Code sent to <strong id="phone-otp-destination"></strong></p>
+                <div class="otp-digit-group" role="group" aria-label="6-digit verification code">
+                    <input class="otp-digit" id="otp-digit-1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1">
+                    <input class="otp-digit" id="otp-digit-2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2">
+                    <input class="otp-digit" id="otp-digit-3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3">
+                    <input class="otp-digit" id="otp-digit-4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4">
+                    <input class="otp-digit" id="otp-digit-5" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5">
+                    <input class="otp-digit" id="otp-digit-6" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6">
+                </div>
+                <button id="verify-phone-code" class="btn btn-primary" type="button" onclick="verifyPhoneOtp()">Verify &amp; Continue</button>
+                <div class="otp-resend-row">
+                    <span id="phone-resend-countdown">Resend code in 10s</span>
+                    <button id="resend-phone-code" class="otp-resend-button hidden" type="button" onclick="resendPhoneOtp()">Resend OTP</button>
+                    <button id="retry-send-phone-code" class="otp-resend-button hidden" type="button" onclick="retryPhoneOtp()">Try sending OTP again</button>
+                </div>
+            </div>
+            <div id="phone-verification-error" class="phone-verification-error" role="alert" aria-live="assertive"></div>
+            <button id="retry-phone-lookup" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneLookup()">Try again</button>
+            <div id="phone-recaptcha-container" aria-hidden="true"></div>
+            <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
+        </div>
+    </section>
+
+    <main class="container hidden">
         <!-- SECTION: DASHBOARD (HIGH FIDELITY) -->
         <section id="tab-dashboard" class="tab-pane">
             <div class="dashboard-header">
                 <div class="welcome-section">
-                    <h1 id="welcome-text">Good Morning, Manish 👋</h1>
+                    <h1 id="welcome-text">Good Morning, Manish</h1>
                     <p>Welcome back! Here's what's happening at your property today.</p>
                 </div>
                 <div class="header-actions">
@@ -310,6 +423,97 @@
                     </div>
                 </div>
             </div>
+        </section>
+
+        <!-- SECTION: GUEST LEDGER -->
+        <section id="tab-guest-ledger" class="tab-pane hidden">
+            <div class="ledger-page-header">
+                <div>
+                    <span class="ledger-eyebrow">FRONT DESK</span>
+                    <h1>Guest Ledger</h1>
+                    <p>View guest stays, booking status, and outstanding balances.</p>
+                </div>
+                <button class="btn btn-primary" onclick="openManualBooking()">+ New Booking</button>
+            </div>
+
+            <div class="ledger-summary-grid">
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-blue">G</span>
+                    <div><label>Active reservations</label><strong id="ledger-active-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-green">I</span>
+                    <div><label>Currently checked in</label><strong id="ledger-checked-in-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-amber">₹</span>
+                    <div><label>Outstanding balance</label><strong id="ledger-balance-total">₹0</strong></div>
+                </div>
+            </div>
+
+            <div class="card-ui ledger-card">
+                <div class="ledger-toolbar">
+                    <div>
+                        <h2>Guest records</h2>
+                        <p>Bookings are updated in real time.</p>
+                    </div>
+                    <div class="ledger-filters">
+                        <label class="sr-only" for="guest-ledger-search">Search guest records</label>
+                        <input id="guest-ledger-search" type="search" placeholder="Search guest, room or booking" oninput="filterGuestLedger()">
+                        <label class="sr-only" for="guest-ledger-status">Filter by booking status</label>
+                        <select id="guest-ledger-status" onchange="filterGuestLedger()">
+                            <option value="ALL">All statuses</option>
+                            <option value="BOOKED">Confirmed</option>
+                            <option value="CHECKED_IN">Checked in</option>
+                            <option value="CHECKED_OUT">Checked out</option>
+                            <option value="CANCELLED">Cancelled</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Guest</th>
+                                <th>Room</th>
+                                <th>Stay</th>
+                                <th>Status</th>
+                                <th>Booking total</th>
+                                <th>Paid</th>
+                                <th>Balance due</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="guest-ledger-table-body">
+                            <tr><td colspan="8" class="ledger-empty-state">Loading guest records…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PROMOTION -->
+        <section id="tab-promotion" class="tab-pane hidden">
+            <div class="promotion-page-header">
+                <span class="ledger-eyebrow">MARKETING</span>
+                <h1>Promotion</h1>
+                <p>Open your social media tools and manage your hotel promotions.</p>
+            </div>
+            <article class="promotion-platform-card">
+                <div class="promotion-platform-logo" aria-hidden="true">
+                    <svg viewBox="0 0 48 32"><path d="M8.2 25.7C3.9 25.7 2 22.8 2 19.2c0-6 4.7-15.1 10-15.1 3.3 0 6.1 3.8 9.2 9.5 3.1-5.7 5.9-9.5 9.2-9.5 5.3 0 10 9.1 10 15.1 0 3.6-1.9 6.5-6.2 6.5-3.9 0-8.2-4.9-13-12.5-4.8 7.6-9.1 12.5-13 12.5Zm4-17.8c-2.6 0-6.3 7-6.3 11.3 0 1.8.7 2.8 2.3 2.8 2.1 0 5.5-4.2 9-9.5-2.2-3.4-3.9-4.6-5-4.6Zm18.4 0c-1.1 0-2.8 1.2-5 4.6 3.5 5.3 6.9 9.5 9 9.5 1.6 0 2.3-1 2.3-2.8 0-4.3-3.7-11.3-6.3-11.3Z"></path></svg>
+                </div>
+                <div class="promotion-platform-content">
+                    <span class="promotion-platform-category">SOCIAL MEDIA</span>
+                    <h2>Meta Business Suite</h2>
+                    <p>Manage your hotel’s Facebook and Instagram presence, messages, posts, and promotions from Meta Business Suite.</p>
+                    <a class="btn btn-primary promotion-platform-link" href="https://business.facebook.com/" target="_blank" rel="noopener noreferrer">
+                        Open Meta Business Suite
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"></path></svg>
+                    </a>
+                    <small>Opens Meta Business Suite in a new tab. Sign in with your Meta account there.</small>
+                </div>
+            </article>
         </section>
 
         <!-- SECTION: TIMELINE CALENDAR -->
@@ -575,16 +779,20 @@
 
     <!-- MODAL: MANUAL BOOKING -->
     <div id="manual-booking-modal" class="modal-overlay hidden">
-        <div class="modal-container">
-            <div class="modal-header">
-                <h2>New Manual Booking</h2>
-                <button class="modal-close" onclick="closeManualBooking()">×</button>
+        <div class="modal-container booking-modal">
+            <div class="modal-header booking-modal-header">
+                <div>
+                    <span class="booking-eyebrow">RESERVATION</span>
+                    <h2>New Booking</h2>
+                    <p>Add the guest, stay dates, and payment details.</p>
+                </div>
+                <button class="modal-close" onclick="closeManualBooking()" aria-label="Close booking form">×</button>
             </div>
-            <div class="modal-content">
-                <!-- FORM SECTIONS -->
-                <div class="form-section-card">
-                    <h3>Stay Details</h3>
-                    <div class="form-row-flex">
+            <div class="modal-content booking-modal-content">
+                <div class="booking-form-grid">
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">01</span><span>Stay details<small>Dates and room information</small></span></h3>
+                    <div class="form-row-flex booking-date-row">
                         <div class="form-group">
                             <label>Check-in</label>
                             <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
@@ -593,31 +801,31 @@
                             <label>Check-out</label>
                             <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
                         </div>
-                        <div class="form-group" style="flex: 0 0 100px;">
-                            <label>Night Count</label>
+                        <div class="form-group booking-night-field">
+                            <label>Nights</label>
                             <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
                         </div>
                     </div>
-                    <div class="form-group" style="margin-top: 15px;">
+                    <div class="form-group booking-room-field">
                         <label>Room Type</label>
                         <select id="mb-room-type" class="form-select">
                             <option value="">Select type</option>
                         </select>
                     </div>
-                    <div class="form-row-flex" style="margin-top: 15px;">
+                    <div class="form-row-flex booking-person-row">
                         <div class="form-group">
                             <label>Adults</label>
-                            <input type="number" id="mb-adults" class="form-input-text" value="2">
+                            <input type="number" id="mb-adults" class="form-input-text" min="1" value="2">
                         </div>
                         <div class="form-group">
                             <label>Children</label>
-                            <input type="number" id="mb-children" class="form-input-text" value="0">
+                            <input type="number" id="mb-children" class="form-input-text" min="0" value="0">
                         </div>
                     </div>
-                </div>
+                    </section>
 
-                <div class="form-section-card">
-                    <h3>Guest Details</h3>
+                    <section class="form-section-card booking-section">
+                    <h3><span class="booking-section-number">02</span><span>Guest details<small>Who is staying with you?</small></span></h3>
                     <div class="form-group">
                         <label>Primary Guest Name</label>
                         <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
@@ -626,11 +834,11 @@
                         <label>Phone / Email</label>
                         <input type="text" id="mb-guest-contact" class="form-input-text" placeholder="Optional">
                     </div>
-                </div>
+                    </section>
 
-                <div class="form-section-card">
-                    <h3>Payment Details</h3>
-                    <div class="form-row-flex">
+                    <section class="form-section-card booking-section booking-payment-section">
+                    <h3><span class="booking-section-number">03</span><span>Payment details<small>Review the amount before saving</small></span></h3>
+                    <div class="form-row-flex booking-payment-row">
                         <div class="form-group">
                             <label>Room Rent / Night</label>
                             <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
@@ -640,34 +848,36 @@
                             <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
                         </div>
                     </div>
-                    <div class="form-group" style="margin-top: 10px;">
+                    <div class="booking-full-pay">
                         <label class="checkbox-item">
                             <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
                         </label>
                     </div>
-                    <div class="form-row-flex">
-                        <div class="form-group">
-                            <label>Total Amount</label>
+                    <div class="form-row-flex booking-payment-summary">
+                        <div class="form-group booking-total-field">
+                            <label>Total amount</label>
                             <input type="text" id="mb-total" class="form-input-text" readonly value="1500">
                         </div>
                         <div class="form-group">
-                            <label>Advance Paid</label>
+                            <label>Advance paid</label>
                             <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()">
                         </div>
                         <div class="form-group">
-                            <label>Remaining Balance</label>
+                            <label>Remaining balance</label>
                             <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="color: var(--danger); font-weight: 700;">
                         </div>
                     </div>
+                    </section>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button class="btn btn-primary" style="width: 100%;" onclick="submitManualBooking()">Confirm & Save Booking</button>
+            <div class="modal-footer booking-modal-footer">
+                <button class="btn btn-outline" onclick="closeManualBooking()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitManualBooking()">Confirm Booking</button>
             </div>
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=20261202"></script>
+    <script type="module" src="../js/admin_main.js?v=20261202-dashboard-glass"></script>
 </body>
 
 </html>

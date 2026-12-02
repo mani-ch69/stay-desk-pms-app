@@ -150,6 +150,127 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
     }).join('');
 }
 
+export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'ALL') {
+    const container = document.getElementById('guest-ledger-table-body');
+    if (!container) return;
+
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[char]);
+    const getStatus = booking => String(booking.status || 'BOOKED').toUpperCase();
+    const isCancelled = status => status === 'CANCELLED' || status === 'CANCELED';
+    const isCheckedOut = status => status === 'COMPLETED' || status === 'CHECKED_OUT';
+    const statusLabels = {
+        BOOKED: ['Confirmed', 'confirmed'],
+        CONFIRMED: ['Confirmed', 'confirmed'],
+        CHECKED_IN: ['Checked in', 'checked-in'],
+        COMPLETED: ['Checked out', 'checked-out'],
+        CHECKED_OUT: ['Checked out', 'checked-out'],
+        CANCELLED: ['Cancelled', 'cancelled'],
+        CANCELED: ['Cancelled', 'cancelled'],
+        NO_SHOW: ['No show', 'cancelled']
+    };
+    const formatDate = timestamp => {
+        if (!timestamp) return '—';
+        const date = new Date(Number(timestamp));
+        return Number.isNaN(date.getTime())
+            ? '—'
+            : date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+    const formatCurrency = amount => `₹${amount.toLocaleString('en-IN')}`;
+    const allBookings = Array.isArray(bookings) ? bookings : [];
+
+    const activeCount = allBookings.filter(booking => {
+        const status = getStatus(booking);
+        return status === 'BOOKED' || status === 'CONFIRMED' || status === 'CHECKED_IN';
+    }).length;
+    const checkedInCount = allBookings.filter(booking => getStatus(booking) === 'CHECKED_IN').length;
+    const outstandingBalance = allBookings.reduce((balance, booking) => {
+        if (isCancelled(getStatus(booking))) return balance;
+        const total = Number(booking.totalAmount) || 0;
+        const paid = Number(booking.advancePaid) || 0;
+        return balance + Math.max(total - paid, 0);
+    }, 0);
+
+    const activeElement = document.getElementById('ledger-active-count');
+    const checkedInElement = document.getElementById('ledger-checked-in-count');
+    const balanceElement = document.getElementById('ledger-balance-total');
+    if (activeElement) activeElement.textContent = String(activeCount);
+    if (checkedInElement) checkedInElement.textContent = String(checkedInCount);
+    if (balanceElement) balanceElement.textContent = formatCurrency(outstandingBalance);
+
+    const query = String(searchFilter || '').trim().toLowerCase();
+    const selectedStatus = String(statusFilter || 'ALL').toUpperCase();
+    const filtered = allBookings.filter(booking => {
+        const status = getStatus(booking);
+        const statusMatches = selectedStatus === 'ALL' ||
+            (selectedStatus === 'BOOKED' && (status === 'BOOKED' || status === 'CONFIRMED')) ||
+            (selectedStatus === 'CHECKED_OUT' && isCheckedOut(status)) ||
+            (selectedStatus === 'CANCELLED' && isCancelled(status)) ||
+            status === selectedStatus;
+        const searchable = [
+            booking.guestName,
+            booking.guestPhone,
+            booking.guestEmail,
+            booking.bookingNumber,
+            booking.roomNumber,
+            booking.roomType
+        ].filter(Boolean).join(' ').toLowerCase();
+        return statusMatches && (!query || searchable.includes(query));
+    }).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+    if (filtered.length === 0) {
+        const hasFilters = query || selectedStatus !== 'ALL';
+        container.innerHTML = `<tr><td colspan="8" class="ledger-empty-state">${hasFilters ? 'No guest records match your filters.' : 'No guest records yet.'}</td></tr>`;
+        return;
+    }
+
+    container.innerHTML = filtered.map(booking => {
+        const status = getStatus(booking);
+        const [statusLabel, statusClass] = statusLabels[status] || [status.replace(/_/g, ' '), 'pending'];
+        const total = Number(booking.totalAmount) || 0;
+        const paid = Number(booking.advancePaid) || 0;
+        const due = Math.max(total - paid, 0);
+        const nights = booking.checkInDate && booking.checkOutDate
+            ? Math.max(1, Math.round((Number(booking.checkOutDate) - Number(booking.checkInDate)) / 86400000))
+            : null;
+        const bookingId = escapeHtml(booking.id || '');
+        const canCheckIn = status === 'BOOKED' || status === 'CONFIRMED';
+        const canCheckOut = status === 'CHECKED_IN';
+        const canCancel = !isCancelled(status) && !isCheckedOut(status) && status !== 'NO_SHOW';
+
+        return `
+            <tr>
+                <td>
+                    <div class="ledger-guest-name">${escapeHtml(booking.guestName || 'Guest')}</div>
+                    <small class="ledger-muted">${escapeHtml(booking.guestPhone || booking.guestEmail || 'No contact added')}</small>
+                    <small class="ledger-booking-ref">#${escapeHtml(booking.bookingNumber || booking.id || '—')}</small>
+                </td>
+                <td><span class="ledger-room">${escapeHtml(booking.roomNumber || booking.roomType || '—')}</span></td>
+                <td>
+                    <div class="ledger-stay-dates">${formatDate(booking.checkInDate)} – ${formatDate(booking.checkOutDate)}</div>
+                    <small class="ledger-muted">${nights ? `${nights} night${nights === 1 ? '' : 's'}` : 'Dates not set'}</small>
+                </td>
+                <td><span class="ledger-status ledger-status-${statusClass}">${escapeHtml(statusLabel)}</span></td>
+                <td>${formatCurrency(total)}</td>
+                <td>${formatCurrency(paid)}</td>
+                <td class="${due > 0 ? 'ledger-due' : 'ledger-paid'}">${formatCurrency(due)}</td>
+                <td>
+                    <div class="ledger-actions">
+                        ${canCheckIn ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-in" data-booking-id="${bookingId}">Check in</button>` : ''}
+                        ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
+                        ${canCancel ? `<button type="button" class="ledger-action-cancel" data-ledger-action="cancel" data-booking-id="${bookingId}">Cancel</button>` : ''}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
 export function renderRoomDetails(allRooms, container) {
     if (!container) return;
 

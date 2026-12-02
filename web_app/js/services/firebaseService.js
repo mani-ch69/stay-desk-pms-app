@@ -12,6 +12,24 @@ try {
 export const db = firebase.database();
 export const auth = firebase.auth();
 
+export const signInWithGoogle = () => {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return auth
+        .setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+        .then(() => auth.signInWithPopup(provider));
+};
+
+export const createEmailAccount = (email, password) => auth
+    .setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+    .then(() => auth.createUserWithEmailAndPassword(email, password));
+
+export const signInWithEmail = (email, password) => auth
+    .setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+    .then(() => auth.signInWithEmailAndPassword(email, password));
+
+export const signOut = () => auth.signOut();
+
 export const getHotelId = () => {
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get('hotel') || HOTEL_ID;

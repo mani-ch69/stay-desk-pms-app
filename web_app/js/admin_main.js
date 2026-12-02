@@ -1,17 +1,28 @@
-import { db, getHotelId, signInAnonymously } from './services/firebaseService.js';
+import { auth, db, getHotelId, createEmailAccount, signInWithEmail, signInWithGoogle, signOut } from './services/firebaseService.js?v=20261202-email-auth';
 import {
     renderDashboardStats,
     renderDashBookings,
     renderReservationsTable,
+    renderGuestLedger,
     renderRoomDetails,
     renderPmsGrid
-} from './components/adminUI.js?v=20261202';
+} from './components/adminUI.js?v=20261203';
 
 let allRooms = [];
 let allBookings = [];
 let pmsStartDate = new Date();
+let activeFirebaseUserId = null;
+let verifiedFirebaseUserId = null;
+let phoneVerificationUserId = null;
+let phoneVerificationAttempt = 0;
+let phoneConfirmationResult = null;
+let recaptchaVerifier = null;
+let resendCountdownInterval = null;
+let pendingPhoneNumber = null;
+let pendingPhoneIsRegistered = false;
+const activeRealtimeListeners = [];
 
-window.onload = async () => {
+window.onload = () => {
     console.log("Stay Desk Admin Portal Initializing...");
 
     // Set Hotel ID display
@@ -34,31 +45,410 @@ window.onload = async () => {
         flatpickr("#dash-current-date", { dateFormat: "d F Y, l", defaultDate: "today" });
     }
 
+    bindGlobalFunctions();
+
+    auth.onAuthStateChanged(user => {
+        const isAdminUser = Boolean(user && !user.isAnonymous &&
+            user.providerData.some(provider => ['google.com', 'password'].includes(provider.providerId)));
+        const header = document.querySelector('.header-main');
+        const main = document.querySelector('main.container');
+        const authRequiredView = document.getElementById('auth-required-view');
+        const phoneVerificationView = document.getElementById('phone-verification-view');
+
+        updateProfileMenu(isAdminUser ? user : null);
+
+        if (!isAdminUser) {
+            phoneVerificationAttempt += 1;
+            phoneVerificationUserId = null;
+            verifiedFirebaseUserId = null;
+            resetPhoneVerification();
+            document.body.classList.remove('dashboard-theme-active');
+            if (activeFirebaseUserId) {
+                stopRealtimeSync();
+                activeFirebaseUserId = null;
+            }
+            header?.classList.add('hidden');
+            main?.classList.add('hidden');
+            phoneVerificationView?.classList.add('hidden');
+            authRequiredView?.classList.remove('hidden');
+            return;
+        }
+
+        authRequiredView?.classList.add('hidden');
+        if (verifiedFirebaseUserId === user.uid) {
+            header?.classList.remove('hidden');
+            phoneVerificationView?.classList.add('hidden');
+            main?.classList.remove('hidden');
+            document.body.classList.toggle(
+                'dashboard-theme-active',
+                !document.getElementById('tab-dashboard')?.classList.contains('hidden')
+            );
+            if (activeFirebaseUserId !== user.uid) {
+                stopRealtimeSync();
+                activeFirebaseUserId = user.uid;
+                startRealtimeSync();
+            }
+            return;
+        }
+        document.body.classList.remove('dashboard-theme-active');
+        if (activeFirebaseUserId && activeFirebaseUserId !== user.uid) {
+            stopRealtimeSync();
+            activeFirebaseUserId = null;
+        }
+        header?.classList.add('hidden');
+        main?.classList.add('hidden');
+        phoneVerificationView?.classList.remove('hidden');
+        if (phoneVerificationUserId !== user.uid) {
+            resetPhoneVerification();
+            phoneVerificationUserId = user.uid;
+            const attempt = ++phoneVerificationAttempt;
+            beginPhoneVerification(user, attempt);
+        }
+    }, error => {
+        console.error("Firebase Auth State Error:", error);
+        showProfileAuthMessage(`Unable to check sign-in status: ${error.message}`);
+    });
+};
+
+function updateProfileMenu(user) {
+    const nameElement = document.getElementById('profile-display-name');
+    const emailElement = document.getElementById('profile-email');
+    const avatarElement = document.getElementById('profile-avatar');
+    const signInButton = document.getElementById('google-sign-in');
+    const signOutButton = document.getElementById('google-sign-out');
+
+    if (nameElement) nameElement.textContent = user ? (user.displayName || 'Stay Desk account') : 'Not signed in';
+    if (emailElement) emailElement.textContent = user ? (user.email || 'Signed in') : 'Sign in to connect your account';
+    if (signInButton) signInButton.classList.toggle('hidden', Boolean(user));
+    if (signOutButton) signOutButton.classList.toggle('hidden', !user);
+
+    if (avatarElement) {
+        avatarElement.textContent = '';
+        if (user?.photoURL) {
+            const image = document.createElement('img');
+            image.src = user.photoURL;
+            image.alt = '';
+            avatarElement.appendChild(image);
+        } else if (user) {
+            const initials = (user.displayName || user.email || 'G')
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map(part => part.charAt(0))
+                .join('')
+                .toUpperCase();
+            avatarElement.textContent = initials || 'G';
+        } else {
+            avatarElement.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>';
+        }
+    }
+}
+
+function showProfileAuthMessage(message) {
+    ['profile-auth-message', 'auth-page-message'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = message;
+    });
+}
+
+async function beginPhoneVerification(user, attempt) {
+    setPhoneVerificationError('');
+    setPhoneVerificationStep('loading');
+    setPhoneVerificationStatus('Checking for a registered mobile number…');
+    document.getElementById('retry-phone-lookup')?.classList.add('hidden');
+
     try {
-        await signInAnonymously();
-        startRealtimeSync();
-    } catch (e) {
-        console.error("Firebase Connection Warning:", e);
+        const adminProfile = await findAdminProfile(user);
+        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== user.uid) return;
+
+        const registeredPhone = adminProfile?.phone ? normalizeIndianPhone(adminProfile.phone) : null;
+        if (adminProfile?.phone && !registeredPhone) {
+            throw new Error('The registered mobile number is not a valid Indian phone number. Please update it in your admin profile.');
+        }
+
+        if (registeredPhone) {
+            pendingPhoneIsRegistered = true;
+            setPhoneVerificationStatus(`Sending OTP to ${maskIndianPhone(registeredPhone.local)}…`);
+            await sendPhoneOtp(registeredPhone, attempt);
+            return;
+        }
+
+        pendingPhoneIsRegistered = false;
+        setPhoneVerificationStatus('No mobile number is registered. Enter your number to verify it and save it to your admin profile.');
+        setPhoneVerificationStep('phone');
+    } catch (error) {
+        if (attempt !== phoneVerificationAttempt) return;
+        console.error('Phone verification setup failed:', error);
+        setPhoneVerificationStatus('Unable to load your registered mobile number.');
+        setPhoneVerificationError(error.message || 'Please try again.');
+        document.getElementById('retry-phone-lookup')?.classList.remove('hidden');
+    }
+}
+
+async function findAdminProfile(user) {
+    const uidSnapshot = await db.ref(`admins/${user.uid}`).once('value');
+    const uidProfile = uidSnapshot.val();
+    if (uidProfile?.phone) return uidProfile;
+    if (!user.email) return uidProfile;
+
+    const emailSnapshot = await db.ref('admins')
+        .orderByChild('email')
+        .equalTo(user.email)
+        .limitToFirst(1)
+        .once('value');
+    if (!emailSnapshot.exists()) return uidProfile;
+
+    let emailProfile = null;
+    emailSnapshot.forEach(child => {
+        emailProfile = child.val();
+        return true;
+    });
+    return emailProfile || uidProfile;
+}
+
+function normalizeIndianPhone(value) {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (digits.startsWith('0091')) digits = digits.slice(2);
+    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+    if (!/^[6-9]\d{9}$/.test(digits)) return null;
+    return { local: digits, e164: `+91${digits}` };
+}
+
+function maskIndianPhone(localNumber) {
+    return `+91 ${localNumber.slice(0, 2)}••••••${localNumber.slice(-2)}`;
+}
+
+function setPhoneVerificationStep(step) {
+    document.getElementById('phone-verification-loading')?.classList.toggle('hidden', step !== 'loading');
+    document.getElementById('phone-entry-form')?.classList.toggle('hidden', step !== 'phone');
+    document.getElementById('otp-entry-form')?.classList.toggle('hidden', step !== 'otp');
+}
+
+function setPhoneVerificationStatus(message) {
+    const element = document.getElementById('phone-verification-status');
+    if (element) element.textContent = message;
+}
+
+function setPhoneVerificationError(message) {
+    const element = document.getElementById('phone-verification-error');
+    if (element) element.textContent = message;
+}
+
+function createRecaptchaVerifier() {
+    if (recaptchaVerifier) recaptchaVerifier.clear();
+    recaptchaVerifier = new firebase.auth.RecaptchaVerifier('phone-recaptcha-container', {
+        size: 'invisible'
+    }, auth);
+    return recaptchaVerifier;
+}
+
+async function sendPhoneOtp(phone, attempt = phoneVerificationAttempt) {
+    pendingPhoneNumber = phone;
+    phoneConfirmationResult = null;
+    setPhoneVerificationError('');
+    document.getElementById('send-phone-code')?.setAttribute('disabled', 'disabled');
+    document.getElementById('resend-phone-code')?.setAttribute('disabled', 'disabled');
+    document.getElementById('retry-send-phone-code')?.setAttribute('disabled', 'disabled');
+    document.getElementById('retry-send-phone-code')?.classList.add('hidden');
+    const destination = document.getElementById('phone-otp-destination');
+    if (destination) destination.textContent = maskIndianPhone(phone.local);
+    setPhoneVerificationStatus(`Sending OTP to ${maskIndianPhone(phone.local)}…`);
+
+    try {
+        const verifier = createRecaptchaVerifier();
+        phoneConfirmationResult = await auth.signInWithPhoneNumber(phone.e164, verifier);
+        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== phoneVerificationUserId) return;
+
+        setPhoneVerificationStatus('Enter the 6-digit code sent to your mobile number.');
+        const destination = document.getElementById('phone-otp-destination');
+        if (destination) destination.textContent = maskIndianPhone(phone.local);
+        setPhoneVerificationStep('otp');
+        clearOtpInputs();
+        startResendCountdown();
+        document.getElementById('otp-digit-1')?.focus();
+    } catch (error) {
+        if (attempt !== phoneVerificationAttempt) return;
+        console.error('Phone OTP send failed:', error);
+        setPhoneVerificationStatus('OTP could not be sent. Check your connection and try again.');
+        setPhoneVerificationError(`Could not send OTP: ${error.message}`);
+        const phoneEntryVisible = !document.getElementById('phone-entry-form')?.classList.contains('hidden');
+        if (!phoneEntryVisible) {
+            setPhoneVerificationStep('otp');
+            document.getElementById('retry-send-phone-code')?.classList.remove('hidden');
+        }
+    } finally {
+        document.getElementById('send-phone-code')?.removeAttribute('disabled');
+        document.getElementById('resend-phone-code')?.removeAttribute('disabled');
+        document.getElementById('retry-send-phone-code')?.removeAttribute('disabled');
+    }
+}
+
+function startResendCountdown() {
+    clearInterval(resendCountdownInterval);
+    let secondsRemaining = 10;
+    const countdown = document.getElementById('phone-resend-countdown');
+    const resendButton = document.getElementById('resend-phone-code');
+    resendButton?.classList.add('hidden');
+    if (countdown) {
+        countdown.classList.remove('hidden');
+        countdown.textContent = `Resend code in ${secondsRemaining}s`;
     }
 
-    bindGlobalFunctions();
-};
+    resendCountdownInterval = setInterval(() => {
+        secondsRemaining -= 1;
+        if (secondsRemaining <= 0) {
+            clearInterval(resendCountdownInterval);
+            resendCountdownInterval = null;
+            countdown?.classList.add('hidden');
+            resendButton?.classList.remove('hidden');
+            return;
+        }
+        if (countdown) countdown.textContent = `Resend code in ${secondsRemaining}s`;
+    }, 1000);
+}
+
+function clearOtpInputs() {
+    document.querySelectorAll('.otp-digit').forEach(input => {
+        input.value = '';
+    });
+}
+
+function resetPhoneVerification() {
+    clearInterval(resendCountdownInterval);
+    resendCountdownInterval = null;
+    if (recaptchaVerifier) {
+        recaptchaVerifier.clear();
+        recaptchaVerifier = null;
+    }
+    phoneConfirmationResult = null;
+    pendingPhoneNumber = null;
+    pendingPhoneIsRegistered = false;
+    clearOtpInputs();
+}
+
+async function submitPhoneNumber() {
+    setPhoneVerificationError('');
+    const phone = normalizeIndianPhone(document.getElementById('phone-number-input')?.value);
+    if (!phone) {
+        setPhoneVerificationError('Enter a valid 10-digit Indian mobile number.');
+        return;
+    }
+    pendingPhoneIsRegistered = false;
+    await sendPhoneOtp(phone);
+}
+
+async function verifyPhoneOtp() {
+    setPhoneVerificationError('');
+    const code = Array.from(document.querySelectorAll('.otp-digit'))
+        .map(input => input.value)
+        .join('');
+    if (!/^\d{6}$/.test(code)) {
+        setPhoneVerificationError('Enter the complete 6-digit OTP.');
+        return;
+    }
+    if (!phoneConfirmationResult || !pendingPhoneNumber) {
+        setPhoneVerificationError('Request a new OTP before verifying.');
+        return;
+    }
+
+    const verifyButton = document.getElementById('verify-phone-code');
+    if (verifyButton) verifyButton.disabled = true;
+    try {
+        const user = auth.currentUser;
+        if (!user || user.uid !== phoneVerificationUserId) {
+            throw new Error('Your Google sign-in session has expired. Please sign in again.');
+        }
+        const credential = firebase.auth.PhoneAuthProvider.credential(
+            phoneConfirmationResult.verificationId,
+            code
+        );
+        if (user.phoneNumber === pendingPhoneNumber.e164) {
+            await user.reauthenticateWithCredential(credential);
+        } else {
+            await user.linkWithCredential(credential);
+        }
+
+        if (!pendingPhoneIsRegistered) {
+            await db.ref(`admins/${user.uid}`).update({
+                id: user.uid,
+                name: user.displayName || 'Stay Desk Admin',
+                email: user.email || '',
+                phone: pendingPhoneNumber.local,
+                photo: user.photoURL || '',
+                role: 'ADMIN'
+            });
+        }
+
+        verifiedFirebaseUserId = user.uid;
+        phoneVerificationUserId = user.uid;
+        document.body.classList.toggle(
+            'dashboard-theme-active',
+            !document.getElementById('tab-dashboard')?.classList.contains('hidden')
+        );
+        document.querySelector('.header-main')?.classList.remove('hidden');
+        document.getElementById('phone-verification-view')?.classList.add('hidden');
+        document.querySelector('main.container')?.classList.remove('hidden');
+        if (activeFirebaseUserId !== user.uid) {
+            stopRealtimeSync();
+            activeFirebaseUserId = user.uid;
+            startRealtimeSync();
+        }
+    } catch (error) {
+        console.error('Phone OTP verification failed:', error);
+        setPhoneVerificationError(`Verification failed: ${error.message}`);
+        clearOtpInputs();
+        document.getElementById('otp-digit-1')?.focus();
+    } finally {
+        if (verifyButton) verifyButton.disabled = false;
+    }
+}
+
+function bindOtpInputs() {
+    const inputs = Array.from(document.querySelectorAll('.otp-digit'));
+    inputs.forEach((input, index) => {
+        input.addEventListener('input', () => {
+            const enteredDigits = input.value.replace(/\D/g, '');
+            if (enteredDigits.length > 1) {
+                enteredDigits.slice(0, inputs.length - index).split('').forEach((digit, offset) => {
+                    inputs[index + offset].value = digit;
+                });
+                inputs[Math.min(index + enteredDigits.length, inputs.length) - 1].focus();
+                return;
+            }
+            input.value = enteredDigits;
+            if (input.value && index < inputs.length - 1) inputs[index + 1].focus();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Backspace' && !input.value && index > 0) inputs[index - 1].focus();
+        });
+        input.addEventListener('paste', event => {
+            const pasted = event.clipboardData?.getData('text') || '';
+            const digits = pasted.replace(/\D/g, '').slice(0, inputs.length);
+            if (!digits) return;
+            event.preventDefault();
+            inputs.forEach((digitInput, digitIndex) => {
+                digitInput.value = digits[digitIndex] || '';
+            });
+            inputs[Math.min(digits.length, inputs.length) - 1].focus();
+        });
+    });
+}
 
 function startRealtimeSync() {
     const hotelId = getHotelId();
     console.log("Starting Realtime Sync for Hotel:", hotelId);
 
     // Business Details
-    db.ref(`hotels/${hotelId}/business_details`).on('value', snap => {
+    watchRealtime(db.ref(`hotels/${hotelId}/business_details`), snap => {
         const d = snap.val() || { hotelName: "Stay Desk", address: "Varanasi" };
         const nameEl = document.getElementById('header-hotel-name');
         if (nameEl) nameEl.innerText = d.hotelName || "Stay Desk";
         const welcomeEl = document.getElementById('welcome-text');
-        if (welcomeEl) welcomeEl.innerText = `Good Morning, ${d.hotelName || 'Manager'} 👋`;
+        if (welcomeEl) welcomeEl.innerText = `Good Morning, ${d.hotelName || 'Manager'}`;
     });
 
     // Rooms
-    db.ref(`hotels/${hotelId}/rooms`).on('value', snap => {
+    watchRealtime(db.ref(`hotels/${hotelId}/rooms`), snap => {
         allRooms = [];
         if (snap.exists()) {
             snap.forEach(c => allRooms.push(c.val()));
@@ -71,7 +461,7 @@ function startRealtimeSync() {
     });
 
     // Bookings
-    db.ref(`hotels/${hotelId}/bookings`).on('value', snap => {
+    watchRealtime(db.ref(`hotels/${hotelId}/bookings`), snap => {
         allBookings = [];
         if (snap.exists()) {
             snap.forEach(c => allBookings.push(c.val()));
@@ -80,8 +470,29 @@ function startRealtimeSync() {
         renderDashboardStats(allBookings, allRooms);
         renderDashBookings(document.getElementById('dash-recent-bookings'), allBookings);
         renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
+        renderGuestLedger(allBookings);
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
     });
+}
+
+function watchRealtime(reference, callback) {
+    reference.on('value', callback);
+    activeRealtimeListeners.push({ reference, callback });
+}
+
+function stopRealtimeSync() {
+    activeRealtimeListeners.forEach(({ reference, callback }) => {
+        reference.off('value', callback);
+    });
+    activeRealtimeListeners.length = 0;
+    allRooms = [];
+    allBookings = [];
+    renderDashboardStats(allBookings, allRooms);
+    renderRoomDetails(allRooms, document.getElementById('room-details-container'));
+    renderDashBookings(document.getElementById('dash-recent-bookings'), allBookings);
+    renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
+    renderGuestLedger(allBookings);
+    renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
 }
 
 function populateRoomSelectModal() {
@@ -148,10 +559,137 @@ function calculateBookingTotal() {
 }
 
 function bindGlobalFunctions() {
+    bindOtpInputs();
+    window.switchAuthMode = mode => {
+        const isSignup = mode === 'signup';
+        document.getElementById('auth-login-panel')?.classList.toggle('hidden', isSignup);
+        document.getElementById('auth-signup-panel')?.classList.toggle('hidden', !isSignup);
+        const title = document.getElementById('auth-required-title');
+        const description = document.getElementById('auth-required-description');
+        if (title) title.textContent = isSignup ? 'Create your Stay Desk account' : 'Log in to Stay Desk';
+        if (description) {
+            description.textContent = isSignup
+                ? 'Create an account with your email and password, or continue with Google.'
+                : 'Log in with your email and password, or continue with Google.';
+        }
+        showProfileAuthMessage('');
+    };
+    window.loginWithEmail = async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
+        showProfileAuthMessage('Logging in…');
+
+        try {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            await signInWithEmail(email, password);
+            showProfileAuthMessage('');
+        } catch (error) {
+            console.error('Email Sign-In Error:', error);
+            showProfileAuthMessage(`Email login failed: ${error.message}`);
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
+    };
+    window.createAccountWithEmail = async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submitButton = form.querySelector('button[type="submit"]');
+        const password = document.getElementById('signup-password').value;
+        const confirmPassword = document.getElementById('signup-confirm-password').value;
+        if (password !== confirmPassword) {
+            showProfileAuthMessage('Passwords do not match.');
+            return;
+        }
+        if (password.length < 6) {
+            showProfileAuthMessage('Password must be at least 6 characters.');
+            return;
+        }
+
+        if (submitButton) submitButton.disabled = true;
+        showProfileAuthMessage('Creating your account…');
+        try {
+            const email = document.getElementById('signup-email').value.trim();
+            await createEmailAccount(email, password);
+            showProfileAuthMessage('');
+        } catch (error) {
+            console.error('Email Account Creation Error:', error);
+            showProfileAuthMessage(`Account creation failed: ${error.message}`);
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
+    };
+    window.submitPhoneNumber = submitPhoneNumber;
+    window.verifyPhoneOtp = verifyPhoneOtp;
+    window.retryPhoneLookup = () => {
+        const user = auth.currentUser;
+        if (!user) return;
+        const attempt = ++phoneVerificationAttempt;
+        beginPhoneVerification(user, attempt);
+    };
+    window.retryPhoneOtp = () => {
+        if (pendingPhoneNumber) sendPhoneOtp(pendingPhoneNumber);
+    };
+    window.resendPhoneOtp = () => {
+        if (pendingPhoneNumber) sendPhoneOtp(pendingPhoneNumber);
+    };
+
+    window.toggleProfileMenu = event => {
+        event.stopPropagation();
+        const menu = document.getElementById('profile-dropdown');
+        const trigger = document.getElementById('profile-menu-trigger');
+        if (!menu || !trigger) return;
+
+        const isOpening = menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !isOpening);
+        trigger.setAttribute('aria-expanded', String(isOpening));
+    };
+
+    window.loginWithGoogle = async () => {
+        showProfileAuthMessage('Connecting to Google…');
+        const signInButton = document.getElementById('google-sign-in');
+        if (signInButton) signInButton.disabled = true;
+
+        try {
+            await signInWithGoogle();
+            showProfileAuthMessage('');
+            document.getElementById('profile-dropdown')?.classList.add('hidden');
+            document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+        } catch (error) {
+            console.error("Google Sign-In Error:", error);
+            showProfileAuthMessage(`Google sign-in failed: ${error.message}`);
+        } finally {
+            if (signInButton) signInButton.disabled = false;
+        }
+    };
+
+    window.logoutFromApp = async () => {
+        try {
+            await signOut();
+            showProfileAuthMessage('');
+            document.getElementById('profile-dropdown')?.classList.add('hidden');
+            document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+        } catch (error) {
+            console.error("Firebase Sign-Out Error:", error);
+            showProfileAuthMessage(`Sign out failed: ${error.message}`);
+        }
+    };
+
+    document.addEventListener('click', () => {
+        document.getElementById('profile-dropdown')?.classList.add('hidden');
+        document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+
     window.switchTab = (tabId) => {
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
         const target = document.getElementById(`tab-${tabId}`);
         if (target) target.classList.remove('hidden');
+        document.body.classList.toggle(
+            'dashboard-theme-active',
+            tabId === 'dashboard' && !document.querySelector('main.container')?.classList.contains('hidden')
+        );
 
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
         if (window.event && window.event.currentTarget) {
@@ -159,10 +697,33 @@ function bindGlobalFunctions() {
         }
     };
 
+    window.filterGuestLedger = () => {
+        const search = document.getElementById('guest-ledger-search');
+        const status = document.getElementById('guest-ledger-status');
+        renderGuestLedger(allBookings, search?.value || '', status?.value || 'ALL');
+    };
+
+    document.getElementById('guest-ledger-table-body')?.addEventListener('click', event => {
+        const button = event.target.closest('button[data-ledger-action]');
+        if (!button) return;
+
+        const bookingId = button.dataset.bookingId;
+        if (!bookingId) return;
+
+        if (button.dataset.ledgerAction === 'check-in') {
+            window.updateBookingStatus(bookingId, 'CHECKED_IN');
+        } else if (button.dataset.ledgerAction === 'check-out') {
+            window.updateBookingStatus(bookingId, 'COMPLETED');
+        } else if (button.dataset.ledgerAction === 'cancel') {
+            window.deleteBooking(bookingId);
+        }
+    });
+
     window.switchSubTab = (subId) => {
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
         const parentTab = document.getElementById('tab-property-detail');
         if (parentTab) parentTab.classList.remove('hidden');
+        document.body.classList.remove('dashboard-theme-active');
 
         document.querySelectorAll('.sub-pane').forEach(p => p.classList.add('hidden'));
         const target = document.getElementById(`sub-${subId}`);
