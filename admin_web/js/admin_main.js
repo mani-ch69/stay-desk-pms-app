@@ -238,7 +238,7 @@ function createRecaptchaVerifier() {
     if (recaptchaVerifier) recaptchaVerifier.clear();
     recaptchaVerifier = new firebase.auth.RecaptchaVerifier('phone-recaptcha-container', {
         size: 'invisible'
-    }, auth);
+    });
     return recaptchaVerifier;
 }
 
