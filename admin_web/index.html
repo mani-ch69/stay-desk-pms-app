@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stay Desk Portal</title>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const type = params.get('type');
+        if (type === 'user' || type === 'guest') {
+            window.location.href = 'pages/user.html' + window.location.search;
+        } else {
+            window.location.href = 'pages/admin.html' + window.location.search;
+        }
+    </script>
+</head>
+<body>
+    <div style="text-align: center; font-family: sans-serif; padding: 50px;">
+        <h2>Redirecting to Stay Desk Portal...</h2>
+        <p>If you are not redirected automatically, <a href="pages/admin.html">click here for Admin</a> or <a href="pages/user.html">click here for Guest Website</a>.</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "stay-desk-admin-web",
+  "version": "1.0.0",
+  "description": "Stay Desk Admin Web Portal",
+  "scripts": {
+    "build": "echo Static site build complete"
+  }
+}

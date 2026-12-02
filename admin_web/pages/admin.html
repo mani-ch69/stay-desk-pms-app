@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stay Desk | Hotel Admin Portal</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles/portal_style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+</head>
+
+<body>
+    <!-- HEADER & NAVIGATION (DARK THEME) -->
+    <header class="header-main">
+        <div style="background: #00FF00; color: black; text-align: center; font-size: 14px; padding: 5px; font-weight: bold; border-bottom: 2px solid black;">
+            ✅ ADMIN SYSTEM V3 ACTIVE (STAY DESK MODE)
+        </div>
+        <!-- TOP ROW: Brand, Search, Utilities -->
+        <div class="header-top-row">
+            <div class="brand-section">
+                <div class="brand-logo" id="header-brand-name" style="color: #0052FF;">STAY DESK</div>
+                <div class="property-pill">
+                    <span id="header-hotel-name">Stay Desk</span>
+                    <span class="property-id" id="display-hotel-id">ID: StayDesk_001</span>
+                    <i onclick="viewLiveWebsite()" style="cursor: pointer; margin-left: 5px;">👁</i>
+                </div>
+            </div>
+
+            <div class="search-section">
+                <div class="search-bar-wrap">
+                    <input type="text" placeholder="Search">
+                    <span class="search-icon">🔍</span>
+                </div>
+            </div>
+
+            <div class="utility-section">
+                <img src="https://flagcdn.com/w40/us.png" alt="English" class="flag-icon">
+                <div class="util-icon">❓</div>
+                <div class="profile-wrap">
+                    <div class="util-icon">👤</div>
+                    <div class="profile-badge"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAV ROW: Links -->
+        <div class="nav-row">
+            <div class="nav-links">
+                <div class="nav-item active" onclick="switchTab('dashboard')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline><line x1="18" y1="2" x2="18" y2="5" stroke-width="2.5"></line><line x1="19" y1="2" x2="19" y2="4" stroke-width="2.5"></line></svg>
+                    <span>Home</span>
+                </div>
+                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'rates')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    <span>Rates & availability</span>
+                    <div class="dropdown-content">
+                        <div class="dropdown-item" onclick="switchTab('pms-grid')">Calendar</div>
+                        <div class="dropdown-item">Open/close rooms</div>
+                        <div class="dropdown-item">Sync calendars</div>
+                        <div class="dropdown-item">Value adds</div>
+                        <div class="dropdown-item">Availability planner</div>
+                        <div class="dropdown-item">Pricing per guest</div>
+                    </div>
+                </div>
+                <div class="nav-item" onclick="switchTab('reservations')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                    <span>Reservations</span>
+                </div>
+                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'property')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    <span>Property</span>
+                    <div class="dropdown-content">
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('general-info')">General info & property status</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('vat-tax')">VAT/Tax/Charges</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('photos')">Photos</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('amenities')">Room Amenities</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('room-details')">Room Details</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('your-profile')">Your Profile</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('messaging')">Messaging Preferences</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- SECTION: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane">
+            <div class="dashboard-header">
+                <div class="welcome-section">
+                    <h1 id="welcome-text">Good Morning, Manager 👋</h1>
+                    <p>Welcome back! Here's what's happening at your property today.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="openManualBooking()">+ New Manual Booking</button>
+                </div>
+            </div>
+
+            <!-- STATS CARDS GRID -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon icon-blue">👤</div>
+                    <div class="stat-content">
+                        <label>Today's Check-ins</label>
+                        <h3>00</h3>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-purple">🚪</div>
+                    <div class="stat-content">
+                        <label>Today's Check-outs</label>
+                        <h3>00</h3>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-green">🛏️</div>
+                    <div class="stat-content">
+                        <label>Occupied Rooms</label>
+                        <h3>00</h3>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-yellow">🏠</div>
+                    <div class="stat-content">
+                        <label>Vacant Rooms</label>
+                        <h3>00</h3>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-red">💳</div>
+                    <div class="stat-content">
+                        <label>Pending Payments</label>
+                        <h3>₹ 0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RECENT BOOKINGS -->
+            <div class="card-ui">
+                <div class="card-head"><span>Recent Bookings</span></div>
+                <div class="card-body no-padding">
+                    <table class="table-simple">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Guest Name</th>
+                                <th>Room</th>
+                                <th>Check-in</th>
+                                <th>Check-out</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dash-recent-bookings"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: TIMELINE CALENDAR -->
+        <section id="tab-pms-grid" class="tab-pane hidden">
+            <div class="calendar-header-v2">
+                <h2>Calendar Timeline</h2>
+            </div>
+            <div class="timeline-container">
+                <div class="timeline-scroll-sync">
+                    <div class="timeline-header">
+                        <div class="timeline-months-row" id="pms-months-header"></div>
+                    </div>
+                    <div class="timeline-days-header">
+                        <div class="timeline-days-row" id="pms-days-header"></div>
+                    </div>
+                    <div class="timeline-body" id="pms-timeline-content"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: RESERVATIONS -->
+        <section id="tab-reservations" class="tab-pane hidden">
+            <div class="page-header">
+                <h1>Reservations</h1>
+            </div>
+            <div class="card-ui">
+                <table class="table-reservations">
+                    <thead>
+                        <tr>
+                            <th>Guest Name</th>
+                            <th>Check-in</th>
+                            <th>Check-out</th>
+                            <th>Rooms</th>
+                            <th>Booked on</th>
+                            <th>Status</th>
+                            <th>Price</th>
+                            <th>Commission</th>
+                            <th>Booking Number</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reservations-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SECTION: PROPERTY DETAIL -->
+        <section id="tab-property-detail" class="tab-pane hidden">
+            <div id="sub-room-details" class="sub-pane">
+                <div class="room-details-grid" id="room-details-container"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODALS -->
+    <div id="add-room-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Room Details</h2>
+                <button class="modal-close" onclick="closeAddRoomModal()">×</button>
+            </div>
+            <div class="modal-content" id="add-room-form-container"></div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="saveNewRoom()">Save Room</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="manual-booking-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>New Manual Booking</h2>
+                <button class="modal-close" onclick="closeManualBooking()">×</button>
+            </div>
+            <div class="modal-content">
+                <div class="form-group">
+                    <label>Primary Guest Name</label>
+                    <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
+                </div>
+                <div class="form-group">
+                    <label>Contact Number</label>
+                    <input type="text" id="mb-guest-contact" class="form-input-text" placeholder="Phone number">
+                </div>
+                <div class="form-group">
+                    <label>Room Type</label>
+                    <select id="mb-room-type" class="form-select"></select>
+                </div>
+                <div class="form-row-flex">
+                    <div class="form-group">
+                        <label>Check-in</label>
+                        <input type="date" id="mb-check-in" class="form-input-text">
+                    </div>
+                    <div class="form-group">
+                        <label>Check-out</label>
+                        <input type="date" id="mb-check-out" class="form-input-text">
+                    </div>
+                </div>
+                <div class="form-row-flex">
+                    <div class="form-group">
+                        <label>Room Rent</label>
+                        <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
+                    </div>
+                    <div class="form-group">
+                        <label>Total Amount</label>
+                        <input type="text" id="mb-total" class="form-input-text" readonly value="1500">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="submitManualBooking()">Save Booking</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="../js/admin_main.js"></script>
+</body>
+</html>
