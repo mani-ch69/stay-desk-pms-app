@@ -63,9 +63,7 @@ body { background: var(--bg-body); color: var(--text-main); font-size: 14px; lin
 .search-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #64748B; font-size: 1.2rem; pointer-events: none; }
 
 .utility-section { display: flex; align-items: center; gap: 24px; }
-.flag-icon { width: 28px; height: 20px; border-radius: 2px; cursor: pointer; }
-.util-icon { font-size: 1.3rem; cursor: pointer; opacity: 0.9; transition: 0.2s; }
-.util-icon:hover { opacity: 1; }
+
 .profile-wrap { position: relative; display: flex; align-items: center; }
 .profile-badge {
     position: absolute; top: -4px; right: -4px;
