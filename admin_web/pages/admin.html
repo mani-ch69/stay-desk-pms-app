@@ -7,7 +7,7 @@
     <title>Stay Desk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=20261202-dashboard-glass">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=20261202-visible-captcha">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -239,7 +239,13 @@
                     <input id="phone-number-input" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" aria-describedby="phone-number-help">
                 </div>
                 <small id="phone-number-help">We’ll send a one-time code to verify and save this number.</small>
-                <button id="send-phone-code" class="btn btn-primary" type="button" onclick="submitPhoneNumber()">Send OTP</button>
+                <button class="btn btn-primary" type="button" onclick="submitPhoneNumber()">Continue to CAPTCHA</button>
+            </div>
+            <div id="phone-captcha-form" class="phone-captcha-form hidden">
+                <p>Confirm you’re human to continue to OTP verification.</p>
+                <div id="phone-recaptcha-container"></div>
+                <button id="send-phone-code" class="btn btn-primary" type="button" onclick="sendPhoneOtp()">Send OTP</button>
+                <button id="retry-phone-captcha" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneOtp()">Reload CAPTCHA</button>
             </div>
             <div id="otp-entry-form" class="otp-entry-form hidden">
                 <p class="otp-destination-label">Code sent to <strong id="phone-otp-destination"></strong></p>
@@ -255,12 +261,10 @@
                 <div class="otp-resend-row">
                     <span id="phone-resend-countdown">Resend code in 10s</span>
                     <button id="resend-phone-code" class="otp-resend-button hidden" type="button" onclick="resendPhoneOtp()">Resend OTP</button>
-                    <button id="retry-send-phone-code" class="otp-resend-button hidden" type="button" onclick="retryPhoneOtp()">Try sending OTP again</button>
                 </div>
             </div>
             <div id="phone-verification-error" class="phone-verification-error" role="alert" aria-live="assertive"></div>
             <button id="retry-phone-lookup" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneLookup()">Try again</button>
-            <div id="phone-recaptcha-container" aria-hidden="true"></div>
             <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
         </div>
     </section>
@@ -877,7 +881,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=20261202-recaptcha-app"></script>
+    <script type="module" src="../js/admin_main.js?v=20261202-visible-captcha"></script>
 </body>
 
 </html>

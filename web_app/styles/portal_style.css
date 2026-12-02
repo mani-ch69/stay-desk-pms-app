@@ -1965,6 +1965,7 @@ body {
 }
 
 .phone-entry-form,
+.phone-captcha-form,
 .otp-entry-form {
     width: 100%;
 }
@@ -2016,6 +2017,24 @@ body {
     color: var(--text-muted);
     font-size: 0.7rem;
     line-height: 1.5;
+}
+
+.phone-captcha-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.phone-captcha-form p {
+    margin: 0 !important;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+}
+
+.phone-captcha-form .btn {
+    width: 100%;
+    min-height: 44px;
 }
 
 .phone-entry-form .btn,

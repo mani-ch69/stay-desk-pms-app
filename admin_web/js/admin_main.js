@@ -168,8 +168,7 @@ async function beginPhoneVerification(user, attempt) {
 
         if (registeredPhone) {
             pendingPhoneIsRegistered = true;
-            setPhoneVerificationStatus(`Sending OTP to ${maskIndianPhone(registeredPhone.local)}…`);
-            await sendPhoneOtp(registeredPhone, attempt);
+            await preparePhoneCaptcha(registeredPhone, attempt);
             return;
         }
 
@@ -221,6 +220,7 @@ function maskIndianPhone(localNumber) {
 function setPhoneVerificationStep(step) {
     document.getElementById('phone-verification-loading')?.classList.toggle('hidden', step !== 'loading');
     document.getElementById('phone-entry-form')?.classList.toggle('hidden', step !== 'phone');
+    document.getElementById('phone-captcha-form')?.classList.toggle('hidden', step !== 'captcha');
     document.getElementById('otp-entry-form')?.classList.toggle('hidden', step !== 'otp');
 }
 
@@ -237,31 +237,60 @@ function setPhoneVerificationError(message) {
 function createRecaptchaVerifier() {
     if (recaptchaVerifier) recaptchaVerifier.clear();
     recaptchaVerifier = new firebase.auth.RecaptchaVerifier('phone-recaptcha-container', {
-        size: 'invisible'
+        size: 'normal'
     });
     return recaptchaVerifier;
 }
 
-async function sendPhoneOtp(phone, attempt = phoneVerificationAttempt) {
+async function preparePhoneCaptcha(phone, attempt = phoneVerificationAttempt, preserveMessage = false) {
     pendingPhoneNumber = phone;
+    phoneConfirmationResult = null;
+    if (!preserveMessage) {
+        setPhoneVerificationError('');
+        setPhoneVerificationStatus(`Verify to receive an OTP at ${maskIndianPhone(phone.local)}.`);
+    }
+    const destination = document.getElementById('phone-otp-destination');
+    if (destination) destination.textContent = maskIndianPhone(phone.local);
+    setPhoneVerificationStep('captcha');
+    document.getElementById('retry-phone-captcha')?.classList.add('hidden');
+
+    try {
+        const verifier = createRecaptchaVerifier();
+        await verifier.render();
+        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== phoneVerificationUserId) {
+            verifier.clear();
+            if (recaptchaVerifier === verifier) recaptchaVerifier = null;
+        }
+    } catch (error) {
+        if (attempt !== phoneVerificationAttempt) return;
+        console.error('Phone reCAPTCHA setup failed:', error);
+        if (recaptchaVerifier) recaptchaVerifier.clear();
+        recaptchaVerifier = null;
+        setPhoneVerificationStatus('Unable to load CAPTCHA. Please try again.');
+        setPhoneVerificationError(`Could not load CAPTCHA: ${error.message}`);
+        document.getElementById('retry-phone-captcha')?.classList.remove('hidden');
+    }
+}
+
+async function sendPhoneOtp(attempt = phoneVerificationAttempt) {
+    const phone = pendingPhoneNumber;
+    if (!phone || !recaptchaVerifier) {
+        setPhoneVerificationError('Complete the CAPTCHA before requesting an OTP.');
+        return;
+    }
     phoneConfirmationResult = null;
     setPhoneVerificationError('');
     document.getElementById('send-phone-code')?.setAttribute('disabled', 'disabled');
     document.getElementById('resend-phone-code')?.setAttribute('disabled', 'disabled');
-    document.getElementById('retry-send-phone-code')?.setAttribute('disabled', 'disabled');
-    document.getElementById('retry-send-phone-code')?.classList.add('hidden');
-    const destination = document.getElementById('phone-otp-destination');
-    if (destination) destination.textContent = maskIndianPhone(phone.local);
     setPhoneVerificationStatus(`Sending OTP to ${maskIndianPhone(phone.local)}…`);
 
     try {
-        const verifier = createRecaptchaVerifier();
-        phoneConfirmationResult = await auth.signInWithPhoneNumber(phone.e164, verifier);
+        phoneConfirmationResult = await auth.signInWithPhoneNumber(phone.e164, recaptchaVerifier);
         if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== phoneVerificationUserId) return;
 
         setPhoneVerificationStatus('Enter the 6-digit code sent to your mobile number.');
-        const destination = document.getElementById('phone-otp-destination');
-        if (destination) destination.textContent = maskIndianPhone(phone.local);
+        recaptchaVerifier.clear();
+        recaptchaVerifier = null;
         setPhoneVerificationStep('otp');
         clearOtpInputs();
         startResendCountdown();
@@ -270,16 +299,16 @@ async function sendPhoneOtp(phone, attempt = phoneVerificationAttempt) {
         if (attempt !== phoneVerificationAttempt) return;
         console.error('Phone OTP send failed:', error);
         setPhoneVerificationStatus('OTP could not be sent. Check your connection and try again.');
-        setPhoneVerificationError(`Could not send OTP: ${error.message}`);
-        const phoneEntryVisible = !document.getElementById('phone-entry-form')?.classList.contains('hidden');
-        if (!phoneEntryVisible) {
-            setPhoneVerificationStep('otp');
-            document.getElementById('retry-send-phone-code')?.classList.remove('hidden');
-        }
+        const guidance = error.code === 'auth/operation-not-allowed'
+            ? ' Enable India (+91) in Firebase Authentication settings under SMS region policy.'
+            : '';
+        setPhoneVerificationError(`Could not send OTP: ${error.message}${guidance}`);
+        if (recaptchaVerifier) recaptchaVerifier.clear();
+        recaptchaVerifier = null;
+        await preparePhoneCaptcha(phone, attempt, true);
     } finally {
         document.getElementById('send-phone-code')?.removeAttribute('disabled');
         document.getElementById('resend-phone-code')?.removeAttribute('disabled');
-        document.getElementById('retry-send-phone-code')?.removeAttribute('disabled');
     }
 }
 
@@ -334,7 +363,7 @@ async function submitPhoneNumber() {
         return;
     }
     pendingPhoneIsRegistered = false;
-    await sendPhoneOtp(phone);
+    await preparePhoneCaptcha(phone);
 }
 
 async function verifyPhoneOtp() {
@@ -622,6 +651,7 @@ function bindGlobalFunctions() {
         }
     };
     window.submitPhoneNumber = submitPhoneNumber;
+    window.sendPhoneOtp = sendPhoneOtp;
     window.verifyPhoneOtp = verifyPhoneOtp;
     window.retryPhoneLookup = () => {
         const user = auth.currentUser;
@@ -630,10 +660,10 @@ function bindGlobalFunctions() {
         beginPhoneVerification(user, attempt);
     };
     window.retryPhoneOtp = () => {
-        if (pendingPhoneNumber) sendPhoneOtp(pendingPhoneNumber);
+        if (pendingPhoneNumber) preparePhoneCaptcha(pendingPhoneNumber);
     };
     window.resendPhoneOtp = () => {
-        if (pendingPhoneNumber) sendPhoneOtp(pendingPhoneNumber);
+        if (pendingPhoneNumber) preparePhoneCaptcha(pendingPhoneNumber);
     };
 
     window.toggleProfileMenu = event => {
