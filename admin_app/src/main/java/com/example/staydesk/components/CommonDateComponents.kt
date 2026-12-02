@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.TimeZone
 
+import androidx.compose.material.icons.filled.AccessTime
+
 @Composable
 fun DateDisplayBox(
     label: String,
@@ -44,6 +46,38 @@ fun DateDisplayBox(
             ) {
                 Text(text = value, fontSize = 14.sp, color = Color.Black)
                 Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(18.dp), tint = Color.Gray)
+            }
+        }
+    }
+}
+
+@Composable
+fun TimeDisplayBox(
+    label: String,
+    value: String,
+    iconColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(label, fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clickable { onClick() }
+                .border(1.dp, Color.LightGray, RoundedCornerShape(8.dp)),
+            color = Color.White,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Icon(Icons.Default.AccessTime, null, modifier = Modifier.size(18.dp), tint = iconColor)
             }
         }
     }

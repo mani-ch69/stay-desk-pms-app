@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.zxing.core)
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.mlkit:text-recognition:16.0.0")
     
     // CameraX
     val cameraxVersion = "1.3.1"

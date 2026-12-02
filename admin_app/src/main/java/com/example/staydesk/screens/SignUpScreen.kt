@@ -47,13 +47,9 @@ fun SignUpScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { if(step == 1) onBackToLogin() else step = 1 }) {
-                Icon(Icons.Default.ArrowBack, null, tint = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.width(8.dp))
             Text(
                 text = if (step == 1) "Create Admin Account" else "Verify Mobile",
                 fontSize = 20.sp,

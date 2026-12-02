@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,15 +21,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.staydesk.data.model.Booking
 import com.example.staydesk.data.model.BookingStatus
 import com.example.staydesk.ui.settings.SettingsScreen
 import com.example.staydesk.ui.settings.GeneralSettingsScreen
+import com.example.staydesk.ui.settings.BusinessDetailsScreen
 import com.example.staydesk.ui.settings.SecuritySettingsScreen
 import com.example.staydesk.ui.settings.AppLockSettingsScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import android.widget.Toast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,10 +46,15 @@ fun AdminMenuScreen(
 ) {
     val roomStatuses by viewModel.roomLiveStatuses.collectAsState(initial = emptyList())
     val bookings by viewModel.bookings.collectAsState()
-    val rooms = remember(roomStatuses) { roomStatuses.map { it.room } }
+    val liveRooms by com.example.staydesk.data.RoomRepository.rooms.collectAsState()
+    val rooms = remember(roomStatuses, liveRooms) {
+        if (liveRooms.isNotEmpty()) liveRooms else roomStatuses.map { it.room }
+    }
     
     var selectedBottomTab by remember { mutableStateOf("home") }
     var moreTabSubScreen by remember { mutableStateOf("main") }
+    var calendarViewType by remember { mutableStateOf(CalendarViewType.MONTH) }
+    var backPressedTime by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
     val activity = context as? android.app.Activity
 
@@ -52,26 +62,32 @@ fun AdminMenuScreen(
         if (selectedBottomTab == "settings" && moreTabSubScreen != "main") {
             moreTabSubScreen = when(moreTabSubScreen) {
                 "general_settings", "security_settings", "inbox" -> "settings_details"
+                "business_details" -> "general_settings"
                 "app_lock" -> "security_settings"
-                "hotel_stays" -> "main"
-                "hotel_rooms_list", "hotel_bookings", "hotel_rates_menu", "hotel_property_detail", "hotel_availability", "pricing_guest" -> "hotel_stays"
-                "hotel_prop_general_info", "hotel_prop_vat_tax", "hotel_prop_photos", "hotel_prop_policies", "hotel_prop_res_policies", "hotel_prop_facilities", "hotel_prop_room_details", "hotel_prop_amenities", "hotel_prop_profile", "hotel_prop_descriptions", "hotel_prop_messaging", "hotel_prop_sustainability" -> "hotel_property_detail"
+                "pricing_guest", "hotel_rates_menu", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
                 else -> "main"
             }
         } else if (selectedBottomTab != "home") {
             selectedBottomTab = "home"
         } else {
-            activity?.moveTaskToBack(true)
+            val currentTime = System.currentTimeMillis()
+            if (currentTime - backPressedTime < 2000L) {
+                activity?.finish()
+            } else {
+                backPressedTime = currentTime
+                android.widget.Toast.makeText(context, "Press back again to exit", android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     var showAddBookingDialog by remember { mutableStateOf(false) }
+    var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
     var showAddRoomDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color(0xFFF8FAFC),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { 
                     if (selectedBottomTab == "home") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,9 +103,28 @@ fun AdminMenuScreen(
                     } else {
                         val title = when (selectedBottomTab) {
                             "calendar" -> "Calendar"
+                            "guest_ledger" -> "Guest Ledger"
                             "reservations" -> "Bookings"
                             "rooms" -> "Rooms"
-                            else -> "More"
+                            else -> when (moreTabSubScreen) {
+                                "main" -> "More"
+                                "finance_reports" -> "Reports"
+                                "food_services" -> "Food & Services"
+                                "hotel_bookings" -> "Bookings"
+                                "hotel_rates_menu" -> "Rates & Availability"
+                                "pricing_guest" -> "Pricing per guest"
+                                "hotel_property_detail" -> "Property Detail"
+                                "settings_details" -> "Settings"
+                                "general_settings" -> "General Settings"
+                                "business_details" -> "Business Details"
+                                "security_settings" -> "Security Settings"
+                                "app_lock" -> "App Lock"
+                                "hotel_prop_messaging" -> "Messaging Preferences"
+                                "policies" -> "Policies"
+                                "inbox" -> "Inbox"
+                                "hotel_rooms_list", "hotel_prop_room_details" -> "Room Details"
+                                else -> "More"
+                            }
                         }
                         Text(
                             text = title, 
@@ -100,14 +135,28 @@ fun AdminMenuScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { selectedBottomTab = "settings"; moreTabSubScreen = "main" }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.Black)
+                    if (selectedBottomTab == "settings" && moreTabSubScreen != "main") {
+                        IconButton(onClick = {
+                            moreTabSubScreen = when(moreTabSubScreen) {
+                                "general_settings", "security_settings", "inbox" -> "settings_details"
+                                "business_details" -> "general_settings"
+                                "app_lock" -> "security_settings"
+                                "pricing_guest", "hotel_rates_menu", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
+                                else -> "main"
+                            }
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
+                        }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Notifications */ }) { Icon(Icons.Default.Notifications, null, tint = Color.Black) }
+                    if (selectedBottomTab == "settings" && moreTabSubScreen == "hotel_rooms_list") {
+                        IconButton(onClick = { showAddRoomDialog = true }) {
+                            Icon(Icons.Default.Add, contentDescription = "Add Room", tint = Color.Black)
+                        }
+                    }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },
         bottomBar = {
@@ -125,10 +174,10 @@ fun AdminMenuScreen(
                 )
                 
                 NavigationBarItem(
-                    selected = selectedBottomTab == "reservations", 
-                    onClick = { selectedBottomTab = "reservations" }, 
-                    icon = { Icon(Icons.Default.BookOnline, null) }, 
-                    label = { Text("Bookings", fontSize = 10.sp) },
+                    selected = selectedBottomTab == "guest_ledger", 
+                    onClick = { selectedBottomTab = "guest_ledger" }, 
+                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) }, 
+                    label = { Text("Guest Ledger", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -137,41 +186,22 @@ fun AdminMenuScreen(
                 )
                 
                 NavigationBarItem(
-                    selected = false, 
-                    onClick = { showAddBookingDialog = true }, 
-                    icon = { 
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(Color(0xFF64748B), shape = CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add, 
-                                contentDescription = "New Booking",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }, 
-                    label = { 
-                        Text(
-                            text = "New Booking", 
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF475569)
-                        ) 
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = Color.Transparent
-                    )
-                )
-
-                NavigationBarItem(
                     selected = selectedBottomTab == "calendar", 
                     onClick = { selectedBottomTab = "calendar" }, 
                     icon = { Icon(Icons.Default.CalendarMonth, null) }, 
                     label = { Text("Calendar", fontSize = 10.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    )
+                )
+
+                NavigationBarItem(
+                    selected = selectedBottomTab == "rooms", 
+                    onClick = { selectedBottomTab = "rooms" }, 
+                    icon = { Icon(Icons.Default.Bed, null) }, 
+                    label = { Text("Room Details", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -198,12 +228,18 @@ fun AdminMenuScreen(
                 "home" -> AdminDashboardContent(
                     roomStatuses = roomStatuses, 
                     bookings = bookings, 
-                    onDeleteBooking = { viewModel.deleteBooking(it) }
+                    onDeleteBooking = { viewModel.deleteBooking(it) },
+                    onViewAllBookings = { selectedBottomTab = "reservations" },
+                    onBookingClick = { selectedBookingForEdit = it },
+                    onNewBookingClick = { showAddBookingDialog = true }
                 )
+                "guest_ledger" -> com.example.staydesk.screens.GuestLedgerScreen(bookings = bookings, rooms = rooms)
                 "calendar" -> CalendarManagementScreen(
                     rooms = rooms, 
                     bookings = bookings,
-                    onNewBookingClick = { showAddBookingDialog = true }
+                    onNewBookingClick = { showAddBookingDialog = true },
+                    calendarViewType = calendarViewType,
+                    onCalendarViewTypeChange = { calendarViewType = it }
                 )
                 "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
                 "rooms" -> RoomManagementScreen { selectedBottomTab = "home" }
@@ -211,22 +247,23 @@ fun AdminMenuScreen(
                     when (moreTabSubScreen) {
                         "main" -> AdminMoreContent(
                             staffName = staffName, staffIdLabel = staffIdLabel, staffPhoto = staffPhoto,
-                            onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
-                            onRatesClick = { moreTabSubScreen = "hotel_rates_menu" },
-                            onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
-                            onSettingsClick = { moreTabSubScreen = "settings_details" },
+                            onFinanceClick = { moreTabSubScreen = "finance_reports" },
+                            onFoodServicesClick = { moreTabSubScreen = "food_services" },
+                            onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
+                            onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
                             onLogoutClick = onLogoutClick
                         )
+                        "finance_reports" -> com.example.staydesk.screens.FinanceReportsScreen(bookings = bookings, rooms = rooms)
+                        "food_services" -> com.example.staydesk.screens.FoodServicesScreen()
                         "hotel_stays" -> HotelStaysMenu(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
-                            onRatesClick = { moreTabSubScreen = "hotel_rates_menu" },
+                            onRatesClick = { moreTabSubScreen = "pricing_guest" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" }
                         )
                         "hotel_bookings" -> {
                             BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
                         }
                         "hotel_rates_menu" -> RatesAvailabilityMenu(
-                            onCalendarClick = { moreTabSubScreen = "hotel_availability" },
                             onItemClick = { 
                                 moreTabSubScreen = when(it) {
                                     "pricing_guest" -> "pricing_guest"
@@ -234,9 +271,14 @@ fun AdminMenuScreen(
                                 }
                             }
                         )
-                        "pricing_guest" -> PricingPerGuestScreen(rooms, { moreTabSubScreen = "hotel_rates_menu" })
-                        "hotel_availability" -> CalendarManagementScreen(rooms, bookings)
-                        "hotel_property_detail" -> PropertyDetailMenu({ moreTabSubScreen = "hotel_prop_general_info" }, { moreTabSubScreen = "hotel_prop_vat_tax" }, { moreTabSubScreen = "hotel_prop_photos" }, { moreTabSubScreen = "hotel_prop_policies" }, { moreTabSubScreen = "hotel_prop_res_policies" }, { moreTabSubScreen = "hotel_prop_facilities" }, { moreTabSubScreen = "hotel_rooms_list" }, { moreTabSubScreen = "hotel_prop_amenities" }, { moreTabSubScreen = "hotel_prop_profile" }, { moreTabSubScreen = "hotel_prop_descriptions" }, { moreTabSubScreen = "hotel_prop_messaging" }, { moreTabSubScreen = "hotel_prop_sustainability" })
+                        "pricing_guest" -> PricingPerGuestScreen(rooms) { moreTabSubScreen = "main" }
+                        "hotel_availability" -> CalendarManagementScreen(
+                            rooms = rooms, 
+                            bookings = bookings,
+                            calendarViewType = calendarViewType,
+                            onCalendarViewTypeChange = { calendarViewType = it }
+                        )
+                        "hotel_property_detail" -> PropertyDetailMenu(onRoomDetailsClick = { moreTabSubScreen = "hotel_rooms_list" })
                         "hotel_prop_general_info" -> GeneralInfoStatusScreen()
                         "hotel_prop_vat_tax" -> VatTaxChargesScreen()
                         "hotel_prop_photos" -> PropertyPhotosScreen()
@@ -244,13 +286,19 @@ fun AdminMenuScreen(
                         "hotel_prop_res_policies" -> ReservationPoliciesScreen()
                         "hotel_prop_amenities" -> RoomAmenitiesScreen()
                         "hotel_prop_profile" -> YourProfileScreen()
-                        "hotel_prop_messaging" -> MessagingPreferencesScreen()
+                        "hotel_prop_messaging" -> MessagingPreferencesScreen(onBackClick = { moreTabSubScreen = "main" })
+                        "policies" -> PoliciesScreen()
                         "hotel_rooms_list" -> {
-                            RoomManagementScreen { moreTabSubScreen = "hotel_property_detail" }
+                            RoomManagementScreen { moreTabSubScreen = "main" }
                             if (showAddRoomDialog) AddEditRoomDialog(rooms, null, { showAddRoomDialog = false }, { com.example.staydesk.data.RoomRepository.addRoom(it); showAddRoomDialog = false })
                         }
                         "settings_details" -> SettingsScreen({ moreTabSubScreen = "main" }, { moreTabSubScreen = "general_settings" }, { moreTabSubScreen = "security_settings" }, onInboxClick = { moreTabSubScreen = "inbox" })
-                        "general_settings" -> GeneralSettingsScreen({ moreTabSubScreen = "settings_details" }, onProfileClick)
+                        "general_settings" -> GeneralSettingsScreen(
+                            onBackClick = { moreTabSubScreen = "settings_details" },
+                            onEditProfileClick = onProfileClick,
+                            onBusinessDetailsClick = { moreTabSubScreen = "business_details" }
+                        )
+                        "business_details" -> BusinessDetailsScreen { moreTabSubScreen = "general_settings" }
                         "security_settings" -> SecuritySettingsScreen({ moreTabSubScreen = "settings_details" }, { moreTabSubScreen = "app_lock" })
                         "app_lock" -> AppLockSettingsScreen { moreTabSubScreen = "security_settings" }
                         "inbox" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Inbox Coming Soon", color = Color.Gray) }
@@ -265,7 +313,22 @@ fun AdminMenuScreen(
                     onDismiss = { showAddBookingDialog = false },
                     onConfirm = { 
                         viewModel.addBooking(it)
-                        showAddBookingDialog = false 
+                    }
+                )
+            }
+
+            if (selectedBookingForEdit != null) {
+                AddBookingDialog(
+                    rooms = rooms,
+                    initialBooking = selectedBookingForEdit,
+                    onDismiss = { selectedBookingForEdit = null },
+                    onConfirm = { updated ->
+                        viewModel.addBooking(updated)
+                        selectedBookingForEdit = null
+                    },
+                    onDeleteClick = {
+                        viewModel.deleteBooking(selectedBookingForEdit!!.id)
+                        selectedBookingForEdit = null
                     }
                 )
             }
@@ -278,12 +341,13 @@ fun AdminMoreContent(
     staffName: String, 
     staffIdLabel: String, 
     staffPhoto: String?, 
-    onBookingsClick: () -> Unit,
-    onRatesClick: () -> Unit,
-    onPropertyClick: () -> Unit,
-    onSettingsClick: () -> Unit, 
+    onFinanceClick: () -> Unit,
+    onFoodServicesClick: () -> Unit,
+    onGeneralSettingsClick: () -> Unit,
+    onSecuritySettingsClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val currentUser = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
     val effectivePhoto = staffPhoto?.ifBlank { null } ?: currentUser?.photoUrl?.toString()
     val effectiveName = staffName.ifBlank { currentUser?.displayName ?: "Admin Profile" }
@@ -294,7 +358,7 @@ fun AdminMoreContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // PROFILE CARD
         Card(
@@ -359,7 +423,14 @@ fun AdminMoreContent(
             }
         }
 
-        // MENU GROUPS
+        // 1. MANAGEMENT & SERVICES SECTION
+        Text(
+            text = "Management & Services",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF64748B),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -367,10 +438,28 @@ fun AdminMoreContent(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column {
-                MoreMenuItem("Reservations", Icons.Default.BookOnline, onBookingsClick)
-                MoreMenuItem("Rates & Availability", Icons.Default.EventAvailable, onRatesClick)
-                MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick)
-                MoreMenuItem("Settings", Icons.Default.Settings, onSettingsClick)
+                MoreMenuItem("Food & Services", Icons.Default.RestaurantMenu, onFoodServicesClick, subtitle = "Dining, laundry & extra room services")
+                MoreMenuItem("Reports", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
+            }
+        }
+
+        // 2. SETTINGS & APP
+        Text(
+            text = "Settings & App",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF64748B),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column {
+                MoreMenuItem("General Setting", Icons.Default.Settings, onGeneralSettingsClick, subtitle = "App sync, profile and business details")
+                MoreMenuItem("App Security", Icons.Default.Security, onSecuritySettingsClick, subtitle = "Backup data & reset options")
             }
         }
 
@@ -379,13 +468,78 @@ fun AdminMoreContent(
 }
 
 @Composable
-fun MoreMenuItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, tint: Color = Color.Black) {
+fun MoreMenuItem(
+    label: String, 
+    icon: androidx.compose.ui.graphics.vector.ImageVector, 
+    onClick: () -> Unit, 
+    tint: Color = Color.Black,
+    subtitle: String? = null
+) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(16.dp))
-            Text(label, color = tint, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-            Icon(Icons.Default.ChevronRight, null, tint = Color.LightGray)
+        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFCBD5E1))
+        }
+    }
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.3f))
+}
+
+@Composable
+fun MoreSwitchMenuItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null
+) {
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                )
+            )
         }
     }
     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.3f))
@@ -401,23 +555,60 @@ fun HotelStaysMenu(onBookingsClick: () -> Unit, onRatesClick: () -> Unit, onProp
 }
 
 @Composable
-fun RatesAvailabilityMenu(onCalendarClick: () -> Unit, onItemClick: (String) -> Unit) {
+fun RatesAvailabilityMenu(onItemClick: (String) -> Unit = {}) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { MoreMenuItem("Calendar", Icons.Default.CalendarMonth, onCalendarClick) }
         item { MoreMenuItem("Pricing per guest", Icons.Default.Groups, { onItemClick("pricing_guest") }) }
     }
 }
 
 
 @Composable
-fun PropertyDetailMenu(onGeneralInfoClick: () -> Unit, onVatTaxClick: () -> Unit, onPhotosClick: () -> Unit, onPoliciesClick: () -> Unit, onResPoliciesClick: () -> Unit, onFacilitiesClick: () -> Unit, onRoomDetailsClick: () -> Unit, onAmenitiesClick: () -> Unit, onProfileClick: () -> Unit, onDescriptionsClick: () -> Unit, onMessagingClick: () -> Unit, onSustainabilityClick: () -> Unit) {
+fun PropertyDetailMenu(onRoomDetailsClick: () -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { MoreMenuItem("General info & property status", Icons.Default.Info, onGeneralInfoClick) }
-        item { MoreMenuItem("VAT/Tax/Charges", Icons.Default.Payments, onVatTaxClick) }
-        item { MoreMenuItem("Photos", Icons.Default.PhotoLibrary, onPhotosClick) }
         item { MoreMenuItem("Room details", Icons.Default.Bed, onRoomDetailsClick) }
-        item { MoreMenuItem("Room Amenities", Icons.Default.HotTub, onAmenitiesClick) }
-        item { MoreMenuItem("Your Profile", Icons.Default.AccountBox, onProfileClick) }
-        item { MoreMenuItem("Messaging Preferences", Icons.Default.Message, onMessagingClick) }
+    }
+}
+
+@Composable
+fun PoliciesScreen() {
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Property Policies", "Reservation Policies")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF1F5F9))
+    ) {
+        TabRow(
+            selectedTabIndex = selectedTabIndex,
+            containerColor = Color.White,
+            contentColor = MaterialTheme.colorScheme.primary,
+            divider = { HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFE2E8F0)) }
+        ) {
+            tabs.forEachIndexed { index, title ->
+                Tab(
+                    selected = selectedTabIndex == index,
+                    onClick = { selectedTabIndex = index },
+                    text = {
+                        Text(
+                            text = title,
+                            fontSize = 14.sp,
+                            fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f)
+        ) {
+            when (selectedTabIndex) {
+                0 -> PropertyPoliciesScreen()
+                1 -> ReservationPoliciesScreen()
+            }
+        }
     }
 }

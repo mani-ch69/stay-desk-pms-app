@@ -31,9 +31,9 @@ fun GuestWebAppPreviewScreen() {
     val hotelId by HotelSession.hotelId.collectAsState()
     val clipboardManager = LocalClipboardManager.current
     
-    // Updated URL to match the actual Render project URL
-    val baseWebUrl = "https://room-service-portal.onrender.com"
-    val guestAppUrl = "$baseWebUrl/?hotel=${hotelId ?: "DEMO"}"
+    // Updated URL to match actual Render deployment URL
+    val baseWebUrl = "https://stay-desk-admin.onrender.com"
+    val guestAppUrl = "$baseWebUrl/pages/user.html?hotel=${hotelId ?: "StayDesk_001"}"
 
     Column(
         modifier = Modifier
@@ -50,7 +50,6 @@ fun GuestWebAppPreviewScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { /* Back */ }) { Icon(Icons.Default.ArrowBack, null) }
                 Text(
                     text = "Guest App Preview", 
                     fontWeight = FontWeight.ExtraBold, 

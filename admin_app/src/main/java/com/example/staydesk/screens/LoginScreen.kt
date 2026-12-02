@@ -42,10 +42,21 @@ fun LoginScreen(
     onForgotPasswordClick: () -> Unit
 ) {
     var isProcessing by remember { mutableStateOf(false) }
+    var backPressedTime by remember { mutableLongStateOf(0L) }
 
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
     val auth = remember { if (isPreview) null else FirebaseAuth.getInstance() }
+
+    androidx.activity.compose.BackHandler {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - backPressedTime < 2000L) {
+            context.findActivity()?.finish()
+        } else {
+            backPressedTime = currentTime
+            Toast.makeText(context, "Press back again to exit", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val gso = remember(context) {
         val webClientId = try {
@@ -74,11 +85,11 @@ fun LoginScreen(
                     auth.signInWithCredential(credential).addOnCompleteListener { signInTask ->
                         if (signInTask.isSuccessful) {
                             val user = auth.currentUser
-                            onLoginSuccess(
-                                user?.email ?: account.email ?: "", 
-                                user?.displayName ?: account.displayName ?: "Google User", 
-                                user?.photoUrl?.toString() ?: account.photoUrl?.toString()
-                            )
+                            val email = user?.email ?: account.email ?: ""
+                            val name = user?.displayName ?: account.displayName ?: "Google User"
+                            val photo = user?.photoUrl?.toString() ?: account.photoUrl?.toString()
+                            
+                            onLoginSuccess(email, name, photo)
                         } else {
                             val msg = signInTask.exception?.localizedMessage ?: "Firebase auth failed"
                             Toast.makeText(context, "Auth failed: $msg", Toast.LENGTH_LONG).show()
@@ -86,7 +97,10 @@ fun LoginScreen(
                         isProcessing = false
                     }
                 } else {
-                    onLoginSuccess(account.email ?: "", account.displayName ?: "Google User", account.photoUrl?.toString())
+                    val email = account.email ?: ""
+                    val name = account.displayName ?: "Google User"
+                    val photo = account.photoUrl?.toString()
+                    onLoginSuccess(email, name, photo)
                     isProcessing = false
                 }
             } else {
@@ -109,23 +123,15 @@ fun LoginScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Background Image
-        AsyncImage(
-            model = "https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=2070&auto=format&fit=crop",
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-
-        // Gradient Overlay (Simulated with semi-transparent background on content)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(20.dp))
             
             // Logo and Title
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

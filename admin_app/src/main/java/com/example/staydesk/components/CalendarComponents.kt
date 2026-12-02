@@ -24,8 +24,9 @@ fun CalendarDayCell(
     day: Int,
     isToday: Boolean,
     isSelected: Boolean,
-    isWeekend: Boolean,
-    statusDots: List<Color>,
+    isWeekend: Boolean = false,
+    isPastDate: Boolean = false,
+    statusDots: List<Color> = emptyList(),
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -34,7 +35,7 @@ fun CalendarDayCell(
             .aspectRatio(1f)
             .padding(2.dp)
             .clip(CircleShape)
-            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .background(if (isSelected) MaterialTheme.colorScheme.primary else if (isPastDate) Color(0xFFF1F5F9).copy(alpha = 0.5f) else Color.Transparent)
             .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -45,8 +46,9 @@ fun CalendarDayCell(
             fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
             color = when {
                 isSelected -> Color.White
-                isWeekend -> Color.Red
-                else -> Color.Black
+                isToday -> MaterialTheme.colorScheme.primary
+                isPastDate -> Color(0xFF94A3B8)
+                else -> Color(0xFF1E293B)
             }
         )
         Row(
@@ -57,7 +59,7 @@ fun CalendarDayCell(
                 Box(
                     modifier = Modifier
                         .size(4.dp)
-                        .background(color, CircleShape)
+                        .background(if (isPastDate) color.copy(alpha = 0.4f) else color, CircleShape)
                 )
             }
         }
@@ -70,12 +72,12 @@ fun CalendarLegend() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         CalendarLegendItem(Color(0xFF4CAF50), "Check-in")
         CalendarLegendItem(Color(0xFF0052FF), "Occupied")
         CalendarLegendItem(Color(0xFFF57C00), "Check-out")
-        CalendarLegendItem(Color(0xFFD32F2F), "Blocked")
     }
 }
 
@@ -83,8 +85,8 @@ fun CalendarLegend() {
 private fun CalendarLegendItem(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 11.sp, color = Color.Gray)
+        Spacer(Modifier.width(5.dp))
+        Text(label, fontSize = 11.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
     }
 }
 

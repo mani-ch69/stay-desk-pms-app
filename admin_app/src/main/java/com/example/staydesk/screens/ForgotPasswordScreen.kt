@@ -42,16 +42,10 @@ fun ForgotPasswordScreen(
     ) {
         // Top Bar
         Box(modifier = Modifier.fillMaxWidth()) {
-            IconButton(
-                onClick = onBackClick,
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
             Text(
                 "Forgot Password",
-                modifier = Modifier.align(Alignment.Center),
-                fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.CenterStart),
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
         }

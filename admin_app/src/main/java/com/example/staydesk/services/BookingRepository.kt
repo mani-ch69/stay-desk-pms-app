@@ -71,19 +71,50 @@ object BookingRepository {
     }
 
     fun updateBookingStatus(id: String, status: BookingStatus) {
-        db.child(id).child("status").setValue(status)
+        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val targetDb = FirebaseDatabase.getInstance(dbUrl).getReference("hotels").child(hId).child("bookings")
+        targetDb.child(id).child("status").setValue(status)
+        
+        // Optimistic UI update
+        _bookings.value = _bookings.value.map { b ->
+            if (b.id == id) b.copy(status = status) else b
+        }
     }
 
     fun checkInGuest(bookingId: String, idPhotoUrl: String) {
+        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val targetDb = FirebaseDatabase.getInstance(dbUrl).getReference("hotels").child(hId).child("bookings")
         val updates = mapOf(
             "status" to BookingStatus.CHECKED_IN,
             "guestIdentities/0/frontPhotoUrl" to idPhotoUrl
         )
-        db.child(bookingId).updateChildren(updates)
+        targetDb.child(bookingId).updateChildren(updates)
     }
 
     fun deleteBooking(id: String) {
-        db.child(id).removeValue()
+        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val targetDb = FirebaseDatabase.getInstance(dbUrl).getReference("hotels").child(hId).child("bookings")
+        targetDb.child(id).removeValue()
+
+        // Also clean up default fallback path if different
+        if (hId != "StayDesk_001") {
+            FirebaseDatabase.getInstance(dbUrl).getReference("hotels/StayDesk_001/bookings").child(id).removeValue()
+        }
+        
+        // Optimistic UI update so Calendar, Guest Ledger, Dashboard & Bookings all update instantly!
+        _bookings.value = _bookings.value.filter { it.id != id }
+    }
+
+    fun deleteAllBookings() {
+        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val targetDb = FirebaseDatabase.getInstance(dbUrl).getReference("hotels").child(hId).child("bookings")
+        targetDb.removeValue()
+
+        if (hId != "StayDesk_001") {
+            FirebaseDatabase.getInstance(dbUrl).getReference("hotels/StayDesk_001/bookings").removeValue()
+        }
+
+        _bookings.value = emptyList()
     }
 
     fun clearData() {

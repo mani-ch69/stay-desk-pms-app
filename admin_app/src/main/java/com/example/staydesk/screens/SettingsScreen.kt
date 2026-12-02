@@ -2,13 +2,9 @@ package com.example.staydesk.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -26,35 +22,78 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     onGeneralSettingsClick: () -> Unit,
     onSecuritySettingsClick: () -> Unit,
-    onInboxClick: () -> Unit
+    onInboxClick: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SettingsCardItem(
-                title = "Inbox",
-                subtitle = "Messages and Notifications",
-                icon = Icons.Default.Email,
-                onClick = onInboxClick
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column {
+                    SettingsMenuItem(
+                        title = "General Setting",
+                        subtitle = "App Sync, Profile and Business details",
+                        icon = Icons.Default.Settings,
+                        onClick = onGeneralSettingsClick
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.4f))
+                    SettingsMenuItem(
+                        title = "App Security",
+                        subtitle = "App Lock, PIN, and Biometric security",
+                        icon = Icons.Default.Security,
+                        onClick = onSecuritySettingsClick
+                    )
+                }
+            }
         }
-        item {
-            SettingsCardItem(
-                title = "General Setting",
-                subtitle = "App Sync, Profile and Business details",
-                icon = Icons.Default.Settings,
-                onClick = onGeneralSettingsClick
+    }
+}
+
+@Composable
+fun SettingsMenuItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    tint: Color? = null
+) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint ?: MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
             )
-        }
-        item {
-            SettingsCardItem(
-                title = "App Security",
-                subtitle = "App Lock, PIN, and Biometric security",
-                icon = Icons.Default.Security,
-                onClick = onSecuritySettingsClick
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = tint ?: Color.Black
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = if (tint != null) tint.copy(alpha = 0.7f) else Color.Gray
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = Color.LightGray,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -67,51 +106,5 @@ fun SettingsCardItem(
     icon: ImageVector,
     onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(20.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Surface(
-                    modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    color = Color(0xFFE3F2FD)
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = Color(0xFF1976D2),
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
-                    )
-                }
-            }
-        }
-    }
+    SettingsMenuItem(title = title, subtitle = subtitle, icon = icon, onClick = onClick)
 }

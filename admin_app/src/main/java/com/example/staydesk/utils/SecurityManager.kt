@@ -50,9 +50,15 @@ class SecurityManager(context: Context) {
 
     fun setAppLock(pin: String?, useBiometric: Boolean) {
         val editor = prefs.edit()
-        editor.putBoolean(KEY_LOCK_ENABLED, true)
-        pin?.let { editor.putString(KEY_LOCK_PIN, it) }
-        editor.putBoolean(KEY_USE_BIOMETRIC, useBiometric)
+        if (pin.isNullOrEmpty()) {
+            editor.putBoolean(KEY_LOCK_ENABLED, false)
+                .remove(KEY_LOCK_PIN)
+                .putBoolean(KEY_USE_BIOMETRIC, false)
+        } else {
+            editor.putBoolean(KEY_LOCK_ENABLED, true)
+            editor.putString(KEY_LOCK_PIN, pin)
+            editor.putBoolean(KEY_USE_BIOMETRIC, useBiometric)
+        }
         editor.apply()
     }
 
@@ -69,6 +75,18 @@ class SecurityManager(context: Context) {
     fun getPin(): String = prefs.getString(KEY_LOCK_PIN, "") ?: ""
 
     fun useBiometric(): Boolean = prefs.getBoolean(KEY_USE_BIOMETRIC, false)
+
+    fun isAutoPrintPreviewEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_PRINT_PREVIEW, true)
+
+    fun setAutoPrintPreviewEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_PRINT_PREVIEW, enabled).apply()
+    }
+
+    fun isWhatsAppMessagingEnabled(): Boolean = prefs.getBoolean(KEY_WHATSAPP_MESSAGING, true)
+
+    fun setWhatsAppMessagingEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WHATSAPP_MESSAGING, enabled).apply()
+    }
 
     fun logout() {
         prefs.edit()
@@ -93,5 +111,7 @@ class SecurityManager(context: Context) {
         private const val KEY_LOCK_ENABLED = "lock_enabled"
         private const val KEY_LOCK_PIN = "lock_pin"
         private const val KEY_USE_BIOMETRIC = "use_biometric"
+        private const val KEY_AUTO_PRINT_PREVIEW = "auto_print_preview"
+        private const val KEY_WHATSAPP_MESSAGING = "whatsapp_messaging"
     }
 }

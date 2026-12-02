@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -20,19 +21,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun MessagingPreferencesScreen() {
+fun MessagingPreferencesScreen(onBackClick: (() -> Unit)? = null) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf("General settings", "Message templates", "Automatic replies", "Template scheduler", "Security settings")
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF1F5F9))) {
-        Column(modifier = Modifier.background(Color.White).padding(top = 16.dp)) {
-            Text(
-                "Messaging Preferences",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+        Column(modifier = Modifier.background(Color.White).padding(top = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = if (onBackClick != null) 4.dp else 16.dp)
+            ) {
+                if (onBackClick != null) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack, 
+                            contentDescription = "Back", 
+                            tint = Color(0xFF1E293B)
+                        )
+                    }
+                }
+                Text(
+                    "Messaging Preferences",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1E293B)
+                )
+            }
             Text(
                 "Make changes to your guest templates, replies, and notifications from here",
                 fontSize = 12.sp,

@@ -22,16 +22,72 @@ import com.example.staydesk.ui.theme.StayDeskTheme
 import java.text.SimpleDateFormat
 import java.util.*
 
+enum class MetricFilter { ALL, CHECK_IN, CHECK_OUT, STAYOVER }
+
 @Composable
 fun AdminDashboardContent(
     roomStatuses: List<RoomLiveStatus>,
     bookings: List<Booking> = emptyList(),
     onDeleteBooking: (String) -> Unit = {},
+    onViewAllBookings: () -> Unit = {},
+    onBookingClick: (Booking) -> Unit = {},
+    onNewBookingClick: () -> Unit = {},
     viewModel: AdminMenuViewModel? = null // Made optional for preview
 ) {
     val rooms = remember(roomStatuses) { roomStatuses.map { it.room } }
-    
-    val today = remember { Calendar.getInstance() }
+    var activeFilter by remember { mutableStateOf(MetricFilter.ALL) }
+
+    val todayStartMs = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val todayEndMs = todayStartMs + 86400000L
+
+    val checkInBookings = remember(bookings, todayStartMs, todayEndMs) {
+        bookings.filter { b ->
+            b.status != com.example.staydesk.data.model.BookingStatus.CANCELLED &&
+            b.checkInDate in todayStartMs until todayEndMs
+        }
+    }
+
+    val checkOutBookings = remember(bookings, todayStartMs, todayEndMs) {
+        bookings.filter { b ->
+            b.status != com.example.staydesk.data.model.BookingStatus.CANCELLED &&
+            b.checkOutDate in todayStartMs until todayEndMs
+        }
+    }
+
+    val stayoverBookings = remember(bookings, todayStartMs, todayEndMs) {
+        bookings.filter { b ->
+            b.status == com.example.staydesk.data.model.BookingStatus.CHECKED_IN &&
+            b.checkOutDate >= todayEndMs
+        }
+    }
+
+    val bookingComparator = remember {
+        compareByDescending<Booking> { maxOf(it.timestamp, it.paymentDate) }
+            .thenByDescending { it.checkInDate }
+            .thenByDescending { it.bookingNumber }
+    }
+
+    val filteredBookings = remember(bookings, activeFilter, checkInBookings, checkOutBookings, stayoverBookings, bookingComparator) {
+        when (activeFilter) {
+            MetricFilter.ALL -> bookings.sortedWith(bookingComparator)
+            MetricFilter.CHECK_IN -> checkInBookings.sortedWith(bookingComparator)
+            MetricFilter.CHECK_OUT -> checkOutBookings.sortedWith(bookingComparator)
+            MetricFilter.STAYOVER -> stayoverBookings.sortedWith(bookingComparator)
+        }
+    }
+
+    val headerTitle = remember(activeFilter, bookings.size, checkInBookings.size, checkOutBookings.size, stayoverBookings.size) {
+        when (activeFilter) {
+            MetricFilter.ALL -> "Recent Bookings (${bookings.size})"
+            MetricFilter.CHECK_IN -> "Today's Check-ins (${checkInBookings.size})"
+            MetricFilter.CHECK_OUT -> "Today's Check-outs (${checkOutBookings.size})"
+            MetricFilter.STAYOVER -> "Stayovers (${stayoverBookings.size})"
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -43,72 +99,92 @@ fun AdminDashboardContent(
 
         // 2. Top Metrics (3 Cards: Check-in, Check-out, Stayover)
         item {
-            val todayStartMs = remember(today) {
-                Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-            }
-            val todayEndMs = todayStartMs + 86400000L
-
-            val checkInCount = remember(bookings, todayStartMs) {
-                bookings.count { b ->
-                    b.status == com.example.staydesk.data.model.BookingStatus.BOOKED && b.checkInDate in todayStartMs until todayEndMs
-                }
-            }
-
-            val checkOutCount = remember(bookings, todayStartMs) {
-                bookings.count { b ->
-                    b.status == com.example.staydesk.data.model.BookingStatus.CHECKED_IN && b.checkOutDate in todayStartMs until todayEndMs
-                }
-            }
-
-            val stayoverCount = remember(bookings, todayStartMs) {
-                bookings.count { b ->
-                    b.status == com.example.staydesk.data.model.BookingStatus.CHECKED_IN && b.checkOutDate >= todayEndMs
-                }
-            }
-
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Top 3 Cards Row: Check-in, Check-out, Stayover
+                // Top 3 Cards Row: Check-in, Stayover, Check-out
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DashboardMetricCard(
                         title = "Check-in",
-                        value = checkInCount.toString(),
+                        value = checkInBookings.size.toString(),
                         icon = Icons.Default.ArrowCircleRight,
                         iconColor = Color(0xFF4CAF50),
-                        onClick = {},
-                        modifier = Modifier.weight(1f)
-                    )
-                    DashboardMetricCard(
-                        title = "Check-out",
-                        value = checkOutCount.toString(),
-                        icon = Icons.Default.ArrowCircleLeft,
-                        iconColor = Color(0xFFF57C00),
-                        onClick = {},
+                        isSelected = activeFilter == MetricFilter.CHECK_IN,
+                        onClick = {
+                            activeFilter = if (activeFilter == MetricFilter.CHECK_IN) MetricFilter.ALL else MetricFilter.CHECK_IN
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     DashboardMetricCard(
                         title = "Stayover",
-                        value = stayoverCount.toString(),
+                        value = stayoverBookings.size.toString(),
                         icon = Icons.Default.Bed,
                         iconColor = Color(0xFF1976D2),
-                        onClick = {},
+                        isSelected = activeFilter == MetricFilter.STAYOVER,
+                        onClick = {
+                            activeFilter = if (activeFilter == MetricFilter.STAYOVER) MetricFilter.ALL else MetricFilter.STAYOVER
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DashboardMetricCard(
+                        title = "Check-out",
+                        value = checkOutBookings.size.toString(),
+                        icon = Icons.Default.ArrowCircleLeft,
+                        iconColor = Color(0xFFF57C00),
+                        isSelected = activeFilter == MetricFilter.CHECK_OUT,
+                        onClick = {
+                            activeFilter = if (activeFilter == MetricFilter.CHECK_OUT) MetricFilter.ALL else MetricFilter.CHECK_OUT
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // 3. Recent Bookings
+        // 3. Recent / Filtered Bookings
         item {
-            Column {
-                DashboardSectionHeader(title = "Recent Bookings", actionText = "View All", onActionClick = {})
-                bookings.take(3).forEach { booking ->
-                    val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: "Room"
-                    RecentBookingItem(booking = booking, roomType = roomType, onClick = {})
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DashboardSectionHeader(
+                    title = headerTitle, 
+                    actionText = if (activeFilter != MetricFilter.ALL) "Show All" else "View All", 
+                    onActionClick = {
+                        if (activeFilter != MetricFilter.ALL) {
+                            activeFilter = MetricFilter.ALL
+                        } else {
+                            onViewAllBookings()
+                        }
+                    },
+                    onAddClick = onNewBookingClick
+                )
+                if (filteredBookings.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when (activeFilter) {
+                                MetricFilter.CHECK_IN -> "No check-ins today"
+                                MetricFilter.CHECK_OUT -> "No check-outs today"
+                                MetricFilter.STAYOVER -> "No stayovers today"
+                                else -> "No bookings yet"
+                            }, 
+                            color = Color.Gray, 
+                            fontSize = 14.sp
+                        )
+                    }
+                } else {
+                    filteredBookings.forEach { booking ->
+                        val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType 
+                            ?: booking.roomType.ifBlank { "Room" }
+                        RecentBookingItem(
+                            booking = booking, 
+                            roomType = roomType, 
+                            onClick = { onBookingClick(booking) }
+                        )
+                    }
                 }
             }
         }

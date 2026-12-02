@@ -9,6 +9,7 @@ enum class SelectionType {
 
 data class MenuItem(
     var id: String = UUID.randomUUID().toString(),
+    var itemNumber: String = "", // e.g. ITM101, FS01
     var name: String = "",
     var price: Double = 0.0,
     var unit: String = "plate", // liter, kg, pc, plate

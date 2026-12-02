@@ -11,6 +11,7 @@ data class Booking(
     val roomQuantity: Int = 1, // NEW: Number of rooms booked in this entry
     val guestName: String = "",
     val guestPhone: String = "",
+    val guestAddress: String = "",
     val checkInDate: Long = 0L,
     val checkOutDate: Long = 0L,
     val roomRent: Double = 0.0,
@@ -28,6 +29,15 @@ data class Booking(
     val receivedBy: String = "",
     val paymentType: String = "Advance",
     val paymentDate: Long = System.currentTimeMillis(),
+    val extraServices: List<FolioServiceCharge> = emptyList(),
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+data class FolioServiceCharge(
+    val id: String = UUID.randomUUID().toString(),
+    val category: String = "Beverages",
+    val title: String = "",
+    val amount: Double = 0.0,
     val timestamp: Long = System.currentTimeMillis()
 )
 
@@ -42,5 +52,6 @@ enum class BookingStatus {
     BOOKED,
     CHECKED_IN,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    BLOCKED
 }

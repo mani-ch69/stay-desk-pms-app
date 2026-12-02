@@ -1,6 +1,6 @@
 import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js';
 
-// Initialize Firebase
+// Initialize Firebase Realtime Database and Auth
 try {
     if (!firebase.apps.length) {
         firebase.initializeApp(FIREBASE_CONFIG);
@@ -9,9 +9,13 @@ try {
     console.error("Firebase Init Error:", e);
 }
 
-export const db = firebase.database(FIREBASE_CONFIG.databaseURL);
+export const db = firebase.database();
 export const auth = firebase.auth();
-export const getHotelId = () => HOTEL_ID;
+
+export const getHotelId = () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get('hotel') || HOTEL_ID;
+};
 
 export const signInAnonymously = () => {
     return new Promise((resolve, reject) => {

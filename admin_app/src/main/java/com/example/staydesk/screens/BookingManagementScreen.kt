@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,140 +33,212 @@ fun BookingManagementScreen(
     onDeleteBooking: (String) -> Unit
 ) {
     val startOfToday = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis }
-    val endOf30Days = remember(startOfToday) { 
-        Calendar.getInstance().apply { 
-            timeInMillis = startOfToday
-            add(Calendar.DAY_OF_MONTH, 30)
-            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) 
-        }.timeInMillis 
-    }
+    val maxFutureDate = remember(startOfToday) { startOfToday + (365L * 86400000L) }
 
-    var activeDateOfType by remember { mutableStateOf("Check-in") }
-    var activeDateFrom by remember { mutableLongStateOf(startOfToday) }
-    var activeDateTo by remember { mutableLongStateOf(endOf30Days) }
-    var activeSearchQuery by remember { mutableStateOf("") }
-    val activeStatuses = remember { mutableStateListOf<String>() }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedStatusFilter by remember { mutableStateOf("All") } // "All", "Booked", "Completed", "Cancelled"
+    var selectedDateType by remember { mutableStateOf("Check-in") }
+    var dateFromMs by remember { mutableLongStateOf(0L) }
+    var dateToMs by remember { mutableLongStateOf(maxFutureDate) }
 
-    var draftDateOfType by remember { mutableStateOf("Check-in") }
-    var draftDateFrom by remember { mutableLongStateOf(startOfToday) }
-    var draftDateTo by remember { mutableLongStateOf(endOf30Days) }
-    var draftSearchQuery by remember { mutableStateOf("") }
-    val draftStatuses = remember { mutableStateListOf<String>() }
-
-    var isMoreFiltersExpanded by remember { mutableStateOf(false) }
     var showRangePicker by remember { mutableStateOf(false) }
-    
-    val sdf = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
-    var filteredBookings by remember { mutableStateOf(bookings) }
+    val sdf = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
-    fun applyFilters() {
-        filteredBookings = bookings.filter { b ->
-            val dateToCompare = when (activeDateOfType) {
+    // Instant Reactive Filtering
+    val filteredBookings = remember(bookings, searchQuery, selectedStatusFilter, selectedDateType, dateFromMs, dateToMs) {
+        bookings.filter { b ->
+            val dateToCompare = when (selectedDateType) {
                 "Check-in" -> b.checkInDate
                 "Check-out" -> b.checkOutDate
                 "Reservation" -> b.timestamp
                 else -> b.checkInDate
             }
 
-            val inDateRange = dateToCompare in (activeDateFrom..activeDateTo)
-            val matchesStatus = activeStatuses.isEmpty() || activeStatuses.any { s ->
-                when(s) {
-                    "Ok" -> b.status == BookingStatus.COMPLETED
-                    "Canceled" -> b.status == BookingStatus.CANCELLED
-                    "No-show" -> b.status == BookingStatus.BOOKED 
-                    else -> true
-                }
+            val inDateRange = if (dateFromMs == 0L) true else dateToCompare in (dateFromMs..dateToMs)
+            
+            val matchesStatus = when (selectedStatusFilter) {
+                "Booked" -> b.status == BookingStatus.BOOKED
+                "Completed" -> b.status == BookingStatus.COMPLETED
+                "Cancelled" -> b.status == BookingStatus.CANCELLED
+                else -> true
             }
-            val matchesSearch = activeSearchQuery.isEmpty() || 
-                             b.guestName.contains(activeSearchQuery, ignoreCase = true) || 
-                             b.bookingNumber.contains(activeSearchQuery, ignoreCase = true)
+
+            val matchesSearch = searchQuery.isBlank() ||
+                    b.guestName.contains(searchQuery, ignoreCase = true) ||
+                    b.guestPhone.contains(searchQuery, ignoreCase = true) ||
+                    b.bookingNumber.contains(searchQuery, ignoreCase = true) ||
+                    b.roomNumber.contains(searchQuery, ignoreCase = true)
 
             inDateRange && matchesStatus && matchesSearch
-        }.sortedByDescending { it.checkInDate }
+        }.sortedWith(
+            compareByDescending<Booking> { maxOf(it.timestamp, it.paymentDate) }
+                .thenByDescending { it.checkInDate }
+                .thenByDescending { it.bookingNumber }
+        )
     }
-
-    LaunchedEffect(bookings) { applyFilters() }
 
     val context = LocalContext.current
     val businessDetails by com.example.staydesk.data.BusinessDetailsRepository.details.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF8FAFC))) {
-        // Filters Card
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            shadowElevation = 2.dp
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var isFilterVisible by remember { mutableStateOf(true) }
+
+    val nestedScrollConnection = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+            ): androidx.compose.ui.geometry.Offset {
+                val delta = available.y
+                if (delta < -12f) {
+                    if (isFilterVisible) isFilterVisible = false
+                } else if (delta > 12f) {
+                    if (!isFilterVisible) isFilterVisible = true
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .nestedScroll(nestedScrollConnection)
+    ) {
+        // Redesigned Modern Auto-Hiding Filter Card
+        AnimatedVisibility(
+            visible = isFilterVisible,
+            enter = androidx.compose.animation.expandVertically(
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 350, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            ) + androidx.compose.animation.fadeIn(
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 350)
+            ),
+            exit = androidx.compose.animation.shrinkVertically(
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 350, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            ) + androidx.compose.animation.fadeOut(
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 250)
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.width(125.dp)) {
-                        FilterDropdownFieldCompact("Date of", draftDateOfType) { draftDateOfType = it }
-                    }
-                    Surface(
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // 1. Instant Search Input Box
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search Guest, Phone or BK#", fontSize = 13.sp, color = Color(0xFF94A3B8)) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingIcon = if (searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = Color.Gray)
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        maxLines = 1,
+                        textStyle = LocalTextStyle.current.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF0F172A)
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = Color(0xFFCBD5E1),
+                            focusedContainerColor = Color(0xFFF8FAFC),
+                            unfocusedContainerColor = Color(0xFFF8FAFC)
+                        )
+                    )
+
+                    // 2. Quick Status Filter Chips
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clickable { showRangePicker = true }
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
-                        color = Color.White,
-                        shape = RoundedCornerShape(8.dp)
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${sdf.format(Date(draftDateFrom))} - ${sdf.format(Date(draftDateTo))}", 
-                                fontSize = 13.sp, 
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                        val statusOptions = listOf(
+                            Pair("All", "All"),
+                            Pair("Booked", "Active"),
+                            Pair("Completed", "Checked Out"),
+                            Pair("Cancelled", "Cancelled")
+                        )
+
+                        statusOptions.forEach { (statusKey, labelText) ->
+                            val isSel = selectedStatusFilter == statusKey
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { selectedStatusFilter = statusKey },
+                                label = {
+                                    Text(
+                                        text = labelText,
+                                        fontWeight = if (isSel) FontWeight.Black else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color(0xFFF1F5F9),
+                                    labelColor = Color(0xFF475569)
+                                )
                             )
-                            Icon(Icons.Default.DateRange, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
-                }
-                
-                Spacer(Modifier.height(12.dp))
-                
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = { isMoreFiltersExpanded = !isMoreFiltersExpanded },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f).height(40.dp)
-                    ) {
-                        Icon(Icons.Default.FilterList, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Filters")
-                    }
-                    Button(
-                        onClick = { 
-                            activeDateOfType = draftDateOfType; activeDateFrom = draftDateFrom; activeDateTo = draftDateTo; activeSearchQuery = draftSearchQuery; activeStatuses.clear(); activeStatuses.addAll(draftStatuses); applyFilters() 
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("Show Results")
-                    }
-                }
 
-                AnimatedVisibility(visible = isMoreFiltersExpanded) {
-                    Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        OutlinedTextField(
-                            value = draftSearchQuery,
-                            onValueChange = { draftSearchQuery = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
-                            placeholder = { Text("Search guest or booking #") },
-                            leadingIcon = { Icon(Icons.Default.Search, null) }
+                    // 3. Date Range Trigger & Action Row (Date Range, Stats & Delete All)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .clickable { showRangePicker = true }
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+                            color = Color(0xFFEFF6FF),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.DateRange,
+                                    contentDescription = "Date Range",
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (dateFromMs == 0L) "All Time Date Range" else "${sdf.format(Date(dateFromMs))} - ${sdf.format(Date(dateToMs))}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        // Right Actions: Count
+                        Text(
+                            text = "${filteredBookings.size} Found",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF64748B)
                         )
-                        FilterGroup("Status", listOf("Ok", "Canceled", "No-show"), draftStatuses)
                     }
                 }
             }
@@ -174,28 +248,21 @@ fun BookingManagementScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.SearchOff, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
-                    Text("No bookings found", color = Color.Gray)
+                    Spacer(Modifier.height(8.dp))
+                    Text("No bookings found", color = Color.Gray, fontWeight = FontWeight.Bold)
                 }
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Text(
-                        "Found ${filteredBookings.size} bookings",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
                 items(filteredBookings, key = { it.id }) { booking ->
                     var showEditDialog by remember { mutableStateOf(false) }
                     var showDeleteConfirm by remember { mutableStateOf(false) }
-                    val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: ""
+                    val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: booking.roomType.ifBlank { "Deluxe Room" }
 
                     BookingCard(
                         booking = booking,
@@ -231,11 +298,22 @@ fun BookingManagementScreen(
                 item { Spacer(Modifier.height(100.dp)) }
             }
         }
-    }
 
-    if (showRangePicker) {
-        val dateRangePickerState = rememberDateRangePickerState(initialSelectedStartDateMillis = draftDateFrom, initialSelectedEndDateMillis = draftDateTo)
-        CommonDateRangePicker(state = dateRangePickerState, onDismiss = { showRangePicker = false }, onConfirm = { start, end -> start?.let { draftDateFrom = it }; end?.let { draftDateTo = it }; showRangePicker = false })
+        if (showRangePicker) {
+            val dateRangePickerState = rememberDateRangePickerState(
+                initialSelectedStartDateMillis = if (dateFromMs == 0L) System.currentTimeMillis() else dateFromMs,
+                initialSelectedEndDateMillis = if (dateToMs == maxFutureDate) System.currentTimeMillis() + 86400000L else dateToMs
+            )
+            CommonDateRangePicker(
+                state = dateRangePickerState,
+                onDismiss = { showRangePicker = false },
+                onConfirm = { start, end ->
+                    start?.let { dateFromMs = it }
+                    end?.let { dateToMs = it }
+                    showRangePicker = false
+                }
+            )
+        }
     }
 }
 

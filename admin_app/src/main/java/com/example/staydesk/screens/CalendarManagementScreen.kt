@@ -1,23 +1,39 @@
 package com.example.staydesk.ui.waiter
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.staydesk.data.model.Booking
 import com.example.staydesk.data.model.BookingStatus
 import com.example.staydesk.data.model.Room
@@ -25,63 +41,170 @@ import com.example.staydesk.ui.theme.StayDeskTheme
 import java.text.SimpleDateFormat
 import java.util.*
 
+enum class CalendarViewType {
+    MONTH,
+    ROOM_MATRIX
+}
+
+data class RoomMatrixItem(
+    val category: String,
+    val roomId: String,
+    val displayName: String,
+    val isAvailable: Boolean = true
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarManagementScreen(
     rooms: List<Room>,
     bookings: List<Booking>,
-    onNewBookingClick: () -> Unit = {}
+    onNewBookingClick: () -> Unit = {},
+    calendarViewType: CalendarViewType = CalendarViewType.MONTH,
+    onCalendarViewTypeChange: (CalendarViewType) -> Unit = {}
+) {
+    val liveRooms by com.example.staydesk.data.RoomRepository.rooms.collectAsState()
+    val effectiveRooms = remember(rooms, liveRooms) {
+        if (liveRooms.isNotEmpty()) liveRooms else rooms
+    }
+
+    var calendarMonth by remember { mutableStateOf(Calendar.getInstance()) }
+    val sdfMonth = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+    ) {
+        // MONTH NAVIGATOR TOOLBAR (Spacious Layout)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Previous Month Arrow (Left)
+            IconButton(
+                onClick = {
+                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+                },
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(Color.White, CircleShape)
+                    .border(1.dp, Color(0xFFCBD5E1), CircleShape)
+            ) {
+                Icon(Icons.Default.ChevronLeft, "Previous Month", tint = Color(0xFF0F172A))
+            }
+
+            // Centered Month Badge
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                color = Color.White,
+                shadowElevation = 1.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.CalendarToday,
+                        null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = sdfMonth.format(calendarMonth.time),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+            }
+
+            // Next Month Arrow (Right)
+            IconButton(
+                onClick = {
+                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+                },
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(Color.White, CircleShape)
+                    .border(1.dp, Color(0xFFCBD5E1), CircleShape)
+            ) {
+                Icon(Icons.Default.ChevronRight, "Next Month", tint = Color(0xFF0F172A))
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            CalendarMonthView(
+                rooms = effectiveRooms,
+                bookings = bookings,
+                calendarMonth = calendarMonth
+            )
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// VIEW 1: MONTH CALENDAR VIEW (Original Calendar + Daily Booked Rooms Breakdown)
+// -----------------------------------------------------------------------------
+@Composable
+fun CalendarMonthView(
+    rooms: List<Room>,
+    bookings: List<Booking>,
+    calendarMonth: Calendar
 ) {
     var selectedDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var calendarMonth by remember { mutableStateOf(Calendar.getInstance()) }
-    
-    val sdfMonth = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
-    val sdfSelected = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+    var selectedBookingForDetail by remember { mutableStateOf<Booking?>(null) }
 
-    val bookingsForSelectedDate by remember(bookings, selectedDate) {
-        derivedStateOf {
-            bookings.filter { b ->
-                val checkIn = Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                val checkOut = Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }.timeInMillis
-                val sel = Calendar.getInstance().apply { timeInMillis = selectedDate; set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0) }.timeInMillis
-                sel in checkIn..checkOut
+    // Sync selectedDate with month navigation
+    LaunchedEffect(calendarMonth) {
+        val selCal = Calendar.getInstance().apply { timeInMillis = selectedDate }
+        val isSameMonth = selCal.get(Calendar.YEAR) == calendarMonth.get(Calendar.YEAR) &&
+                selCal.get(Calendar.MONTH) == calendarMonth.get(Calendar.MONTH)
+        if (!isSameMonth) {
+            val today = Calendar.getInstance()
+            if (today.get(Calendar.YEAR) == calendarMonth.get(Calendar.YEAR) &&
+                today.get(Calendar.MONTH) == calendarMonth.get(Calendar.MONTH)
+            ) {
+                selectedDate = today.timeInMillis
+            } else {
+                selectedDate = (calendarMonth.clone() as Calendar).apply {
+                    set(Calendar.DAY_OF_MONTH, 1)
+                }.timeInMillis
             }
         }
     }
 
-    Scaffold(
-        containerColor = Color(0xFFF8FAFC)
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            // Calendar Header (Month Selector)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { 
-                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, -1) } 
-                }) { Icon(Icons.Default.ChevronLeft, null) }
-                
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray),
-                    color = Color.White,
-                    modifier = Modifier.clickable { /* Show picker */ }
-                ) {
-                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(sdfMonth.format(calendarMonth.time), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(16.dp), tint = Color.Gray)
-                    }
-                }
+    val sdfSelected = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+    val sdfTime = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    val sdfDateShort = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
 
-                IconButton(onClick = { 
-                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, 1) } 
-                }) { Icon(Icons.Default.ChevronRight, null) }
+    // All bookings active on the selected date
+    val bookingsForSelectedDate by remember(bookings, selectedDate) {
+        derivedStateOf {
+            val selStart = startOfDay(selectedDate)
+            val selEnd = endOfDay(selectedDate)
+            bookings.filter { b ->
+                if (b.status == BookingStatus.CANCELLED) return@filter false
+                val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
+                val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
+                val checkIn = startOfDay(checkInTime)
+                val checkOut = endOfDay(checkOutTime)
+                checkIn <= selEnd && checkOut >= selStart
             }
+        }
+    }
 
-            // Monthly Grid
+    // Single unified scrollable view so all booked rooms can be viewed without getting cut off
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
+    ) {
+        // 1. Monthly Calendar Grid Card
+        item {
             Surface(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -89,20 +212,20 @@ fun CalendarManagementScreen(
                 shadowElevation = 1.dp
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
-                    // Week Days
+                    // Week Days Headers
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { 
+                        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach {
                             Text(
-                                it, 
-                                modifier = Modifier.weight(1f), 
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, 
-                                fontSize = 11.sp, 
-                                color = if(it == "Sat" || it == "Sun") Color.Red else Color.Gray,
-                                fontWeight = FontWeight.Medium
+                                text = it,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B),
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
-                    
+
                     val dates = getDatesForMonth(calendarMonth)
                     dates.chunked(7).forEach { week ->
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -114,29 +237,46 @@ fun CalendarManagementScreen(
                                     val isSelected = isSameDay(cal, Calendar.getInstance().apply { timeInMillis = selectedDate })
                                     val isToday = isSameDay(cal, Calendar.getInstance())
                                     val isWeekend = cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
-                                    
+
                                     val calDayStart = startOfDay(cal.timeInMillis)
-                                    val statusDots = mutableListOf<Color>()
-                                    
-                                    val hasCheckIn = bookings.any { b ->
-                                        b.status != BookingStatus.CANCELLED && isSameDay(Calendar.getInstance().apply { timeInMillis = b.checkInDate }, cal)
-                                    }
-                                    val hasOccupied = bookings.any { b ->
-                                        b.status != BookingStatus.CANCELLED && calDayStart > startOfDay(b.checkInDate) && calDayStart < startOfDay(b.checkOutDate)
-                                    }
-                                    val hasCheckOut = bookings.any { b ->
-                                        b.status != BookingStatus.CANCELLED && isSameDay(Calendar.getInstance().apply { timeInMillis = b.checkOutDate }, cal)
+                                    val calDayEnd = endOfDay(cal.timeInMillis)
+                                    val startOfToday = startOfDay(System.currentTimeMillis())
+                                    val isPastDate = calDayStart < startOfToday
+
+                                    // Active bookings on this day
+                                    val activeBookingsOnDate = bookings.filter { b ->
+                                        if (b.status == BookingStatus.CANCELLED) return@filter false
+                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
+                                        val cOut = endOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
+                                        calDayEnd >= cIn && calDayStart <= cOut
                                     }
 
-                                    if (hasCheckIn) statusDots.add(Color(0xFF4CAF50))  // Green Dot for Check-in
-                                    if (hasOccupied) statusDots.add(Color(0xFF0052FF)) // Blue Dot for Occupied
-                                    if (hasCheckOut) statusDots.add(Color(0xFFF57C00)) // Orange Dot for Check-out
+                                    val hasCheckIn = activeBookingsOnDate.any { b ->
+                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
+                                        calDayStart == cIn
+                                    }
+                                    val hasCheckOut = activeBookingsOnDate.any { b ->
+                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
+                                        val cOut = startOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
+                                        calDayStart == cOut
+                                    }
+                                    val hasOccupied = activeBookingsOnDate.any { b ->
+                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
+                                        val cOut = startOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
+                                        calDayStart > cIn && calDayStart < cOut
+                                    }
+
+                                    val statusDots = mutableListOf<Color>()
+                                    if (hasCheckIn) statusDots.add(Color(0xFF4CAF50))
+                                    if (hasOccupied) statusDots.add(Color(0xFF0052FF))
+                                    if (hasCheckOut) statusDots.add(Color(0xFFF57C00))
 
                                     CalendarDayCell(
                                         day = cal.get(Calendar.DAY_OF_MONTH),
                                         isToday = isToday,
                                         isSelected = isSelected,
                                         isWeekend = isWeekend,
+                                        isPastDate = isPastDate,
                                         statusDots = statusDots,
                                         onClick = { selectedDate = cal.timeInMillis },
                                         modifier = Modifier.weight(1f)
@@ -146,83 +286,1033 @@ fun CalendarManagementScreen(
                             if (week.size < 7) repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
-                    
+
                     CalendarLegend()
                 }
             }
+        }
 
-            Spacer(Modifier.height(24.dp))
-
-            // Bookings List Header
+        // 2. Section Header: Booked Rooms for Selected Date
+        item {
+            Spacer(Modifier.height(14.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Bookings on ${sdfSelected.format(Date(selectedDate))}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("${bookingsForSelectedDate.size} Bookings", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
+                Column {
+                    Text(
+                        text = "Booked Rooms on ${sdfSelected.format(Date(selectedDate))}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = Color(0xFF1E293B)
+                    )
+                    Text(
+                        text = if (bookingsForSelectedDate.isEmpty()) "All rooms available" else "${bookingsForSelectedDate.size} Room(s) Booked",
+                        fontSize = 12.sp,
+                        color = if (bookingsForSelectedDate.isEmpty()) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
 
-            // Bookings List
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp)
-            ) {
-                if (bookingsForSelectedDate.isEmpty()) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                            Text("No bookings for this date", color = Color.Gray)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (bookingsForSelectedDate.isEmpty()) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = if (bookingsForSelectedDate.isEmpty()) "Available" else "${bookingsForSelectedDate.size} Booked",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (bookingsForSelectedDate.isEmpty()) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        // 3. Booked Rooms Cards or Empty State
+        if (bookingsForSelectedDate.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFDCFCE7),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("No Rooms Booked", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1E293B))
+                            Text("All rooms are vacant & available on this date.", fontSize = 12.sp, color = Color.Gray)
                         }
                     }
+                }
+            }
+        } else {
+            items(bookingsForSelectedDate, key = { it.id }) { booking ->
+                val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: booking.roomType.ifBlank { "Deluxe Room" }
+
+                val isCheckIn = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkInDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
+                val isCheckOut = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkOutDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
+
+                val label: String
+                val color: Color
+                val icon: androidx.compose.ui.graphics.vector.ImageVector
+
+                if (isCheckIn) {
+                    label = "Check-in Today"
+                    color = Color(0xFF16A34A)
+                    icon = Icons.AutoMirrored.Filled.Login
+                } else if (isCheckOut) {
+                    label = "Check-out Today"
+                    color = Color(0xFFEA580C)
+                    icon = Icons.AutoMirrored.Filled.Logout
                 } else {
-                    items(bookingsForSelectedDate) { booking ->
-                        val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: "Deluxe Room"
-                        
-                        // Determine status display
-                        val isCheckIn = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkInDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
-                        val isCheckOut = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkOutDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
-                        
-                        val label: String
-                        val color: Color
-                        val icon: androidx.compose.ui.graphics.vector.ImageVector
-                        val time: String
-                        
-                        if (isCheckIn) {
-                            label = "Check-in"
-                            color = Color(0xFF4CAF50)
-                            icon = Icons.Default.Login
-                            time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(booking.checkInDate))
-                        } else if (isCheckOut) {
-                            label = "Check-out"
-                            color = Color(0xFFF57C00)
-                            icon = Icons.Default.Logout
-                            time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(booking.checkOutDate))
-                        } else {
-                            label = "Stay"
-                            color = Color(0xFF0052FF)
-                            icon = Icons.Default.Bed
-                            time = "2 Nights"
+                    label = "Stay / Occupied"
+                    color = Color(0xFF0052FF)
+                    icon = Icons.Default.Bed
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 5.dp)
+                        .clickable { selectedBookingForDetail = booking },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Row(modifier = Modifier.height(IntrinsicSize.Min).fillMaxWidth()) {
+                        // Left Accent Color Stripe
+                        Box(
+                            modifier = Modifier
+                                .width(5.dp)
+                                .fillMaxHeight()
+                                .background(color)
+                        )
+
+                        Column(modifier = Modifier.padding(12.dp).fillMaxWidth()) {
+                            // Top Row: Room Number Badge + Status Pill
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFEFF6FF),
+                                    border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.MeetingRoom, null, modifier = Modifier.size(14.dp), tint = Color(0xFF1D4ED8))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = if (booking.roomNumber.isNotBlank()) {
+                                                val prefix = if (booking.roomNumber.startsWith("Room", ignoreCase = true)) "" else "Room "
+                                                val qtySuffix = if (booking.roomQuantity > 1) " (${booking.roomQuantity} Rooms)" else ""
+                                                "$prefix${booking.roomNumber}$qtySuffix"
+                                            } else {
+                                                "Room (${booking.roomType.ifBlank { "Unassigned" }})"
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = Color(0xFF1D4ED8)
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = color.copy(alpha = 0.12f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(icon, null, modifier = Modifier.size(12.dp), tint = color)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = label,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = color
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Guest Info & Rent
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = booking.guestName.ifBlank { "Guest" },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = Color(0xFF1E293B)
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "$roomType • ${booking.numberOfGuests} Guests",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF64748B)
+                                        )
+                                        if (booking.guestPhone.isNotBlank()) {
+                                            Text(" • ", color = Color(0xFF94A3B8))
+                                            Text(booking.guestPhone, fontSize = 12.sp, color = Color(0xFF64748B))
+                                        }
+                                    }
+                                }
+
+                                if (booking.totalAmount > 0.0) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "₹${booking.totalAmount.toInt()}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                        Text(
+                                            text = if (booking.advancePaid > 0.0) "Paid ₹${booking.advancePaid.toInt()}" else "Unpaid",
+                                            fontSize = 11.sp,
+                                            color = if (booking.advancePaid > 0.0) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                            Spacer(Modifier.height(6.dp))
+
+                            // Stay Timing
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val inStr = if (booking.checkInDate > 0L) "${sdfDateShort.format(Date(booking.checkInDate))} (${sdfTime.format(Date(booking.checkInDate))})" else "N/A"
+                                val outStr = if (booking.checkOutDate > 0L) "${sdfDateShort.format(Date(booking.checkOutDate))} (${sdfTime.format(Date(booking.checkOutDate))})" else "N/A"
+
+                                Text(
+                                    text = "Stay: $inStr → $outStr",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+
+                                Text(
+                                    text = "View Details ›",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
-                        
-                        CalendarBookingItem(
-                            booking = booking,
-                            roomType = roomType,
-                            statusLabel = label,
-                            statusColor = color,
-                            icon = icon,
-                            timeLabel = time
+                    }
+                }
+            }
+        }
+    }
+
+    // Booking Details Dialog
+    if (selectedBookingForDetail != null) {
+        BookingDetailDialog(
+            booking = selectedBookingForDetail!!,
+            onDismiss = { selectedBookingForDetail = null }
+        )
+    }
+}
+
+// -----------------------------------------------------------------------------
+// VIEW 2: ROOM MATRIX TIMELINE VIEW (Designed as per user's handwritten design)
+// -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+@Composable
+fun CalendarRoomMatrixView(
+    rooms: List<Room>,
+    bookings: List<Booking>,
+    calendarMonth: Calendar,
+    onNewBookingClick: () -> Unit = {}
+) {
+    val horizontalScrollState = rememberScrollState()
+    val verticalScrollState = rememberScrollState()
+    val density = LocalDensity.current
+
+    var selectedBooking by remember { mutableStateOf<Booking?>(null) }
+    var selectedAvailableCell by remember { mutableStateOf<Pair<RoomMatrixItem, Long>?>(null) }
+
+    val today = remember { Calendar.getInstance() }
+
+    val daysInMonth = remember(calendarMonth) {
+        calendarMonth.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    val datesOfMonth = remember(calendarMonth, daysInMonth) {
+        (1..daysInMonth).map { day ->
+            (calendarMonth.clone() as Calendar).apply {
+                set(Calendar.DAY_OF_MONTH, day)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+        }
+    }
+
+    // Build the room rows list:
+    // Ensures only genuine numbered rooms (e.g. Room 100, Room 101) are shown.
+    // Redundant category-named rows like "Room Double Room" are completely excluded.
+    val matrixRooms = remember(rooms, bookings) {
+        val items = mutableListOf<RoomMatrixItem>()
+        if (rooms.isNotEmpty()) {
+            val grouped = rooms.groupBy { it.roomType.ifBlank { "Delux Room" } }
+            grouped.forEach { (category, categoryRooms) ->
+                categoryRooms.forEach { room ->
+                    if (room.totalUnits > 1) {
+                        val parsed = room.roomNumber.filter { it.isDigit() }.toIntOrNull()
+                        val baseNum = if (parsed == null || parsed < 101) 101 else parsed
+                        for (u in 1..room.totalUnits) {
+                            val num = (baseNum + u - 1).toString()
+                            items.add(
+                                RoomMatrixItem(
+                                    category = category,
+                                    roomId = num,
+                                    displayName = if (num.startsWith("Room", ignoreCase = true)) num else "Room $num",
+                                    isAvailable = room.isAvailable
+                                )
+                            )
+                        }
+                    } else {
+                        val hasDigits = room.roomNumber.any { it.isDigit() }
+                        val parsed = room.roomNumber.filter { it.isDigit() }.toIntOrNull()
+                        val rawName = if (hasDigits && parsed != null && parsed >= 101) room.roomNumber else "101"
+                        val disp = if (rawName.startsWith("Room", ignoreCase = true)) rawName else "Room $rawName"
+                        items.add(
+                            RoomMatrixItem(
+                                category = category,
+                                roomId = rawName,
+                                displayName = disp,
+                                isAvailable = room.isAvailable
+                            )
                         )
                     }
-                    
-                    item {
-                        TextButton(
-                            onClick = { /* View all */ },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                        ) {
-                            Text("View All Bookings", fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(80.dp))
+                }
+            }
+        }
+
+        // Only add distinct rooms from bookings if rooms is empty or if it's a genuine room number with digits
+        // NEVER add a row where the roomId is a category name like "Double Room" or "Dubble Room"
+        val knownCategories = (rooms.map { it.roomType } + rooms.map { it.roomNumber }).filter { it.isNotBlank() }
+        bookings.forEach { b ->
+            val isCategoryName = knownCategories.any { it.equals(b.roomNumber, ignoreCase = true) } ||
+                    !b.roomNumber.any { it.isDigit() } ||
+                    b.roomNumber.contains("Double Room", ignoreCase = true) ||
+                    b.roomNumber.contains("Dubble Room", ignoreCase = true) ||
+                    b.roomNumber.contains("Deluxe Room", ignoreCase = true) ||
+                    b.roomNumber.contains("Delux Room", ignoreCase = true)
+
+            if (!isCategoryName) {
+                val units = b.roomNumber.split(",").map { it.trim().removePrefix("Room ").trim() }
+                units.forEach { u ->
+                    if (u.isNotBlank() && u.any { it.isDigit() } && items.none {
+                        it.roomId.equals(u, ignoreCase = true) ||
+                        it.displayName.equals("Room $u", ignoreCase = true)
+                    }) {
+                        items.add(
+                            RoomMatrixItem(
+                                category = b.roomType.ifBlank { "Delux Room" },
+                                roomId = u,
+                                displayName = if (u.startsWith("Room", ignoreCase = true)) u else "Room $u"
+                            )
+                        )
                     }
+                }
+            }
+        }
+
+        // Remove any item that is just a category name row (e.g. "Room Double Room" or "Room Dubble Room")
+        // because Room 100, Room 101, etc. already represent the actual rooms in this category!
+        val filtered = items.filterNot { item ->
+            item.displayName.equals("Room ${item.category}", ignoreCase = true) ||
+            item.roomId.equals(item.category, ignoreCase = true) ||
+            item.displayName.contains("Room Double Room", ignoreCase = true) ||
+            item.displayName.contains("Room Dubble Room", ignoreCase = true) ||
+            (!item.roomId.any { it.isDigit() } && items.any { it.category.equals(item.category, ignoreCase = true) && it.roomId.any { ch -> ch.isDigit() } })
+        }
+
+        // Fallback: If no rooms configured yet, generate Room 101 to Room 110 under "Delux Room"
+        if (filtered.isEmpty()) {
+            val fallback = mutableListOf<RoomMatrixItem>()
+            for (i in 1..10) {
+                val num = (100 + i).toString()
+                fallback.add(
+                    RoomMatrixItem(
+                        category = "Delux Room",
+                        roomId = num,
+                        displayName = "Room $num"
+                    )
+                )
+            }
+            fallback
+        } else {
+            filtered
+        }
+    }
+
+    val primaryCategoryName = remember(matrixRooms) {
+        matrixRooms.firstOrNull()?.category ?: "Delux Room"
+    }
+
+    val soldOutDays = remember(matrixRooms, bookings, calendarMonth) {
+        datesOfMonth.mapNotNull { dayCal ->
+            val dayNum = dayCal.get(Calendar.DAY_OF_MONTH)
+            val dayStart = startOfDay(dayCal.timeInMillis)
+            val dayEnd = endOfDay(dayCal.timeInMillis)
+            val totalAvailableRooms = matrixRooms.count { it.isAvailable }
+            if (totalAvailableRooms > 0) {
+                val bookedCount = matrixRooms.count { roomItem ->
+                    bookings.any { b ->
+                        if (b.status == BookingStatus.CANCELLED) return@any false
+                        val bookedUnits = b.roomNumber.split(",").map { it.trim().removePrefix("Room ").trim() }
+                        val roomMatches = roomItem.roomId in bookedUnits ||
+                                roomItem.displayName.removePrefix("Room ").trim() in bookedUnits ||
+                                b.roomNumber.equals(roomItem.roomId, ignoreCase = true) ||
+                                b.roomNumber.equals(roomItem.displayName, ignoreCase = true) ||
+                                roomItem.displayName.equals("Room ${b.roomNumber}", ignoreCase = true) ||
+                                b.roomNumber.equals(roomItem.displayName.removePrefix("Room ").trim(), ignoreCase = true)
+                        if (!roomMatches) return@any false
+
+                        val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
+                        val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
+                        val bStart = startOfDay(checkInTime)
+                        val bEnd = endOfDay(checkOutTime)
+                        dayEnd >= bStart && dayStart <= bEnd
+                    }
+                }
+                if (bookedCount >= totalAvailableRooms) dayNum else null
+            } else null
+        }.toSet()
+    }
+
+    val dateRowHeight = 44.dp
+    val roomColWidth = 76.dp
+    val dateHeaderWidth = 85.dp
+    val headerHeight = 48.dp
+
+    // Auto-scroll vertically to today date row if looking at current month
+    LaunchedEffect(calendarMonth) {
+        if (calendarMonth.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+            calendarMonth.get(Calendar.MONTH) == today.get(Calendar.MONTH)
+        ) {
+            val todayDay = today.get(Calendar.DAY_OF_MONTH)
+            val rowHeightPx = with(density) { dateRowHeight.toPx() }.toInt()
+            val targetScroll = ((todayDay - 2).coerceAtLeast(0) * rowHeightPx)
+            verticalScrollState.animateScrollTo(targetScroll)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+    ) {
+        Spacer(Modifier.height(4.dp))
+
+        Spacer(Modifier.height(4.dp))
+
+        // THE VERTICAL MATRIX TABLE (Date Rows x Room Columns)
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+            shadowElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 1. TOP STICKY ROW: Date Header Corner + Horizontally Scrollable Room Headers
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(headerHeight)
+                        .background(Color(0xFFF1F5F9))
+                ) {
+                    // Top-Left Sticky Corner Box ("Date / Day")
+                    Box(
+                        modifier = Modifier
+                            .width(dateHeaderWidth)
+                            .height(headerHeight)
+                            .background(Color(0xFFE2E8F0))
+                            .border(0.5.dp, Color(0xFFCBD5E1)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Date / Day",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    // Horizontally Scrollable Room Headers Row
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(headerHeight)
+                            .horizontalScroll(horizontalScrollState)
+                    ) {
+                        matrixRooms.forEach { roomItem ->
+                            Box(
+                                modifier = Modifier
+                                    .width(roomColWidth)
+                                    .height(headerHeight)
+                                    .background(Color(0xFFF1F5F9))
+                                    .border(0.5.dp, Color(0xFFCBD5E1)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Default.Bed,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = Color(0xFF475569)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = roomItem.displayName,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0F172A),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. MAIN BODY: Vertically Scrollable Date Rows x Room Columns
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    // Left Sticky Dates Column (Scrolls Vertically)
+                    Column(
+                        modifier = Modifier
+                            .width(dateHeaderWidth)
+                            .fillMaxHeight()
+                            .verticalScroll(verticalScrollState)
+                    ) {
+                        val startOfToday = startOfDay(System.currentTimeMillis())
+                        datesOfMonth.forEach { dayCal ->
+                            val isToday = isSameDay(dayCal, today)
+                            val isPastDate = startOfDay(dayCal.timeInMillis) < startOfToday
+                            val dayNum = dayCal.get(Calendar.DAY_OF_MONTH)
+                            val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(dayCal.time)
+                            val isWeekend = dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY || dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY
+
+                            Box(
+                                modifier = Modifier
+                                    .width(dateHeaderWidth)
+                                    .height(dateRowHeight)
+                                    .background(
+                                        if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                        else if (isPastDate) Color(0xFFE2E8F0).copy(alpha = 0.7f)
+                                        else if (isWeekend) Color(0xFFFEF2F2)
+                                        else Color(0xFFF8FAFC)
+                                    )
+                                    .border(0.5.dp, Color(0xFFCBD5E1)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "$dayNum",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (isToday) MaterialTheme.colorScheme.primary else if (isPastDate) Color(0xFF94A3B8) else Color(0xFF0F172A)
+                                    )
+                                    Text(
+                                        text = dayName,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isToday) MaterialTheme.colorScheme.primary else if (isPastDate) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Right Body Matrix Cells Grid (Scrolls BOTH Vertically & Horizontally!)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(verticalScrollState)
+                            .horizontalScroll(horizontalScrollState)
+                    ) {
+                        datesOfMonth.forEach { dayCal ->
+                            val isWeekend = dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+                            val dayStart = startOfDay(dayCal.timeInMillis)
+                            val dayEnd = endOfDay(dayCal.timeInMillis)
+
+                            val activeBookingsToday = bookings.filter { b ->
+                                if (b.status == BookingStatus.CANCELLED) return@filter false
+                                val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
+                                val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
+                                val bStart = startOfDay(checkInTime)
+                                val bEnd = endOfDay(checkOutTime)
+                                dayEnd >= bStart && dayStart <= bEnd
+                            }
+
+                            Row(modifier = Modifier.height(dateRowHeight)) {
+                                matrixRooms.forEach { roomItem ->
+                                    val booking = activeBookingsToday.firstOrNull { b ->
+                                        val bookedUnits = b.roomNumber.split(",").map { it.trim().removePrefix("Room ").trim() }
+                                        val currentRoomNum = roomItem.displayName.removePrefix("Room ").trim()
+                                        val currentRoomId = roomItem.roomId.removePrefix("Room ").trim()
+                                        
+                                        currentRoomNum in bookedUnits ||
+                                        currentRoomId in bookedUnits ||
+                                        b.roomNumber.equals(currentRoomNum, ignoreCase = true) ||
+                                        b.roomNumber.equals(currentRoomId, ignoreCase = true) ||
+                                        b.roomNumber.equals("Room $currentRoomNum", ignoreCase = true)
+                                    }
+
+                                    val isSoldOut = dayCal.get(Calendar.DAY_OF_MONTH) in soldOutDays
+                                    MatrixCell(
+                                        width = roomColWidth,
+                                        height = dateRowHeight,
+                                        isWeekend = isWeekend,
+                                        dayCal = dayCal,
+                                        roomItem = roomItem,
+                                        booking = booking,
+                                        isDateSoldOut = isSoldOut,
+                                        onBookingClick = { selectedBooking = it },
+                                        onEmptyCellClick = { selectedAvailableCell = Pair(roomItem, dayCal.timeInMillis) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Legend
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MatrixLegendDot(color = Color(0xFF22C55E), label = "Bookable")
+            MatrixLegendDot(color = Color(0xFFF97316), label = "Sold out")
+            MatrixLegendDot(color = Color(0xFF94A3B8), label = "Close")
+            MatrixLegendDot(color = Color(0xFFEF4444), label = "Block")
+        }
+    }
+
+    // Booking Details Modal
+    selectedBooking?.let { b ->
+        BookingDetailDialog(
+            booking = b,
+            onDismiss = { selectedBooking = null }
+        )
+    }
+
+    // Available Room Quick Dialog
+    selectedAvailableCell?.let { (roomItem, dateMs) ->
+        AvailableCellDialog(
+            roomItem = roomItem,
+            dateMs = dateMs,
+            onDismiss = { selectedAvailableCell = null },
+            onBookClick = {
+                selectedAvailableCell = null
+                onNewBookingClick()
+            }
+        )
+    }
+}
+
+@Composable
+private fun MatrixCell(
+    width: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp,
+    isWeekend: Boolean,
+    dayCal: Calendar,
+    roomItem: RoomMatrixItem,
+    booking: Booking?,
+    isDateSoldOut: Boolean,
+    onBookingClick: (Booking) -> Unit,
+    onEmptyCellClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val startOfToday = startOfDay(System.currentTimeMillis())
+    val isPastDate = startOfDay(dayCal.timeInMillis) < startOfToday
+
+    val isBlocked = booking != null && (
+        booking.status == BookingStatus.BLOCKED ||
+        booking.bookingAgent.contains("Block", ignoreCase = true) ||
+        booking.guestName.contains("Block", ignoreCase = true) ||
+        booking.roomType.contains("Block", ignoreCase = true)
+    )
+
+    val isBooked = booking != null && !isBlocked
+
+    // 4 Status Indications:
+    // 1. Block -> Red
+    // 2. Sold out (or Booked) -> Orange
+    // 3. Close -> Light Gray
+    // 4. Bookable -> Light Green (Dimmed for past dates)
+    val cellBackground: Color
+    val cellBorderColor: Color
+
+    when {
+        isPastDate && booking == null -> {
+            cellBackground = Color(0xFFF1F5F9).copy(alpha = 0.6f)
+            cellBorderColor = Color(0xFFCBD5E1).copy(alpha = 0.5f)
+        }
+        isBlocked -> {
+            cellBackground = Color(0xFFFEF2F2)
+            cellBorderColor = Color(0xFFFECACA)
+        }
+        isBooked -> {
+            cellBackground = Color(0xFFFFF7ED)
+            cellBorderColor = Color(0xFFFED7AA)
+        }
+        !roomItem.isAvailable -> {
+            cellBackground = Color(0xFFF1F5F9)
+            cellBorderColor = Color(0xFFCBD5E1)
+        }
+        else -> {
+            cellBackground = Color(0xFFF0FDF4)
+            cellBorderColor = Color(0xFFDCFCE7)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .background(cellBackground)
+            .border(0.5.dp, cellBorderColor)
+            .clickable {
+                if (booking != null) {
+                    onBookingClick(booking)
+                } else if (isPastDate) {
+                    android.widget.Toast.makeText(context, "Past date cannot be booked", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    onEmptyCellClick()
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isBlocked -> {
+                val checkInTime = if (booking!!.checkInDate > 0L) booking.checkInDate else booking.timestamp
+                val checkOutTime = if (booking.checkOutDate >= checkInTime) booking.checkOutDate else (checkInTime + 86400000L)
+
+                val isCheckInDay = isSameDay(Calendar.getInstance().apply { timeInMillis = checkInTime }, dayCal)
+                val isCheckOutDay = isSameDay(Calendar.getInstance().apply { timeInMillis = checkOutTime }, dayCal)
+                val isFirstDayOfMonth = dayCal.get(Calendar.DAY_OF_MONTH) == 1
+
+                val shape = when {
+                    isCheckInDay && isCheckOutDay -> RoundedCornerShape(3.dp)
+                    isCheckInDay -> RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 0.dp, bottomEnd = 0.dp)
+                    isCheckOutDay -> RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 3.dp, bottomEnd = 3.dp)
+                    else -> RoundedCornerShape(0.dp)
+                }
+
+                val paddingStart = if (isCheckInDay) 2.dp else 0.dp
+                val paddingEnd = if (isCheckOutDay) 2.dp else 0.dp
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .padding(start = paddingStart, end = paddingEnd)
+                        .clip(shape)
+                        .background(Color(0xFFEF4444)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isCheckInDay || isFirstDayOfMonth) {
+                        Text(
+                            text = "Block",
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            isBooked || isDateSoldOut -> {
+                // Booked / Sold out date: No blue line, clean Orange "Sold out" indication!
+                Text(
+                    text = "Sold out",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFEA580C)
+                )
+            }
+            !roomItem.isAvailable -> {
+                Text(
+                    text = "Close",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+            // else: Bookable (Light green background ready to tap for booking)
+        }
+    }
+}
+
+@Composable
+private fun MatrixLegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(color, CircleShape)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(text = label, fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
+    }
+}
+
+// -----------------------------------------------------------------------------
+// DIALOGS: Booking Details & Available Cell Info
+// -----------------------------------------------------------------------------
+@Composable
+fun BookingDetailDialog(
+    booking: Booking,
+    onDismiss: () -> Unit
+) {
+    val sdf = remember { SimpleDateFormat("EEE, dd MMM yyyy, hh:mm a", Locale.getDefault()) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .padding(16.dp),
+            shadowElevation = 8.dp
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(booking.guestName.ifBlank { "Guest" }, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF1E293B))
+                        Text("Booking #${booking.bookingNumber.ifBlank { booking.id.take(8) }}", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, null)
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = Color(0xFFE2E8F0))
+                Spacer(Modifier.height(14.dp))
+
+                val roomQtySuffix = if (booking.roomQuantity > 1) " (${booking.roomQuantity} Rooms)" else ""
+                BookingDetailRow("Room", "Room ${booking.roomNumber}$roomQtySuffix • ${booking.roomType.ifBlank { "Deluxe Room" }}")
+                BookingDetailRow("Check-in", sdf.format(Date(booking.checkInDate)))
+                BookingDetailRow("Check-out", sdf.format(Date(booking.checkOutDate)))
+                BookingDetailRow("Phone", booking.guestPhone.ifBlank { "N/A" })
+                BookingDetailRow("Guests", "${booking.numberOfGuests} Guests")
+                BookingDetailRow("Total Amount", "₹${booking.totalAmount}")
+                BookingDetailRow("Advance Paid", "₹${booking.advancePaid}")
+                BookingDetailRow("Status", booking.status.name)
+
+                Spacer(Modifier.height(20.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AvailableCellDialog(
+    roomItem: RoomMatrixItem,
+    dateMs: Long,
+    onDismiss: () -> Unit,
+    onBookClick: () -> Unit
+) {
+    val sdf = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            modifier = Modifier.padding(16.dp),
+            shadowElevation = 6.dp
+        ) {
+            Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0xFFDCFCE7), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.MeetingRoom, null, tint = Color(0xFF16A34A), modifier = Modifier.size(24.dp))
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text(roomItem.displayName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF1E293B))
+                Text(roomItem.category, fontSize = 12.sp, color = Color.Gray)
+                Spacer(Modifier.height(6.dp))
+                Text("Available on ${sdf.format(Date(dateMs))}", fontSize = 13.sp, color = Color(0xFF16A34A), fontWeight = FontWeight.SemiBold)
+
+                Spacer(Modifier.height(20.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+
+                    Button(
+                        onClick = onBookClick,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Book Now", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 12.sp, color = Color.Gray)
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E293B))
+    }
+}
+
+// -----------------------------------------------------------------------------
+// COMPACT VIEW SWITCHER (Positioned right next to "Today" button)
+// -----------------------------------------------------------------------------
+@Composable
+fun CompactViewSwitcher(
+    calendarViewType: CalendarViewType,
+    onCalendarViewTypeChange: (CalendarViewType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = Color(0xFFF1F5F9),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        modifier = modifier
+    ) {
+        Row(modifier = Modifier.padding(2.dp)) {
+            // Month button
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (calendarViewType == CalendarViewType.MONTH) Color.White else Color.Transparent,
+                shadowElevation = if (calendarViewType == CalendarViewType.MONTH) 1.dp else 0.dp,
+                modifier = Modifier.clickable { onCalendarViewTypeChange(CalendarViewType.MONTH) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = if (calendarViewType == CalendarViewType.MONTH) MaterialTheme.colorScheme.primary else Color(0xFF64748B)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "Month",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (calendarViewType == CalendarViewType.MONTH) MaterialTheme.colorScheme.primary else Color(0xFF64748B)
+                    )
+                }
+            }
+
+            // Room Grid button
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (calendarViewType == CalendarViewType.ROOM_MATRIX) Color.White else Color.Transparent,
+                shadowElevation = if (calendarViewType == CalendarViewType.ROOM_MATRIX) 1.dp else 0.dp,
+                modifier = Modifier.clickable { onCalendarViewTypeChange(CalendarViewType.ROOM_MATRIX) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.TableChart,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = if (calendarViewType == CalendarViewType.ROOM_MATRIX) MaterialTheme.colorScheme.primary else Color(0xFF64748B)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "Grid",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (calendarViewType == CalendarViewType.ROOM_MATRIX) MaterialTheme.colorScheme.primary else Color(0xFF64748B)
+                    )
                 }
             }
         }
@@ -245,9 +1335,8 @@ fun CalendarPreview() {
 
 private fun getDatesForMonth(month: Calendar): List<Date?> {
     val dates = mutableListOf<Date?>()
-    val cal = (month.clone() as Calendar).apply { 
+    val cal = (month.clone() as Calendar).apply {
         set(Calendar.DAY_OF_MONTH, 1)
-        // Adjust for Mon-Sun week start (Design shows Mon start)
         val firstDay = get(Calendar.DAY_OF_WEEK)
         val offset = if (firstDay == Calendar.SUNDAY) 6 else firstDay - 2
         repeat(offset) { dates.add(null) }
@@ -260,8 +1349,20 @@ private fun getDatesForMonth(month: Calendar): List<Date?> {
     return dates
 }
 
-private fun startOfDay(ts: Long): Long = Calendar.getInstance().apply { 
-    timeInMillis = ts; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) 
+private fun startOfDay(ts: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = ts
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+private fun endOfDay(ts: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = ts
+    set(Calendar.HOUR_OF_DAY, 23)
+    set(Calendar.MINUTE, 59)
+    set(Calendar.SECOND, 59)
+    set(Calendar.MILLISECOND, 999)
 }.timeInMillis
 
 private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {

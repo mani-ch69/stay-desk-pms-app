@@ -35,6 +35,63 @@ object AuthRepository {
             }
     }
 
+    fun saveGoogleUser(
+        uid: String,
+        name: String,
+        email: String,
+        phone: String,
+        photoUrl: String?,
+        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        if (uid.isEmpty()) {
+            onSuccess()
+            return
+        }
+        val adminData = mapOf(
+            "id" to uid,
+            "name" to name,
+            "email" to email,
+            "phone" to phone,
+            "photo" to (photoUrl ?: ""),
+            "role" to "ADMIN"
+        )
+        db.child(uid).updateChildren(adminData)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it.message ?: "Database Error") }
+    }
+
+    fun updateSecuritySettings(
+        uid: String,
+        pin: String,
+        useBiometric: Boolean,
+        onSuccess: () -> Unit = {},
+        onFailure: (String) -> Unit = {}
+    ) {
+        if (uid.isEmpty()) return
+        val secData = mapOf(
+            "pin" to pin,
+            "useBiometric" to useBiometric,
+            "lockEnabled" to true
+        )
+        db.child(uid).child("security").updateChildren(secData)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it.message ?: "Database Error") }
+    }
+
+    fun updatePermissionsGranted(
+        uid: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        if (uid.isEmpty()) return
+        val permData = mapOf(
+            "granted" to true,
+            "timestamp" to System.currentTimeMillis()
+        )
+        db.child(uid).child("permissions").updateChildren(permData)
+            .addOnSuccessListener { onSuccess() }
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun syncUserDataByPhone(
         phone: String,
@@ -146,6 +203,53 @@ object AuthRepository {
             }.addOnFailureListener {
                 onFailure("Database Error: ${it.message}")
             }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun getExistingUserByUidOrEmail(
+        uid: String,
+        email: String,
+        onResult: (Map<String, Any>?) -> Unit
+    ) {
+        if (uid.isNotEmpty()) {
+            db.child(uid).get().addOnSuccessListener { snapshot ->
+                if (snapshot.exists()) {
+                    val data = snapshot.value as? Map<String, Any>
+                    val phone = data?.get("phone")?.toString() ?: ""
+                    if (data != null && phone.isNotEmpty()) {
+                        onResult(data)
+                        return@addOnSuccessListener
+                    }
+                }
+                // Check by email if UID lookup didn't yield phone
+                checkByEmail(email, onResult)
+            }.addOnFailureListener {
+                checkByEmail(email, onResult)
+            }
+        } else {
+            checkByEmail(email, onResult)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun checkByEmail(
+        email: String,
+        onResult: (Map<String, Any>?) -> Unit
+    ) {
+        if (email.isEmpty()) {
+            onResult(null)
+            return
+        }
+        db.orderByChild("email").equalTo(email).get().addOnSuccessListener { snapshot ->
+            if (snapshot.exists()) {
+                val data = snapshot.children.first().value as? Map<String, Any>
+                onResult(data)
+            } else {
+                onResult(null)
+            }
+        }.addOnFailureListener {
+            onResult(null)
         }
     }
 

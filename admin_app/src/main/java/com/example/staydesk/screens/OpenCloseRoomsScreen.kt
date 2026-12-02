@@ -45,11 +45,6 @@ fun OpenCloseRoomsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Open/close rooms", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },

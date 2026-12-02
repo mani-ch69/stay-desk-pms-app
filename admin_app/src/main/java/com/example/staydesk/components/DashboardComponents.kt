@@ -25,7 +25,8 @@ import java.util.*
 fun DashboardSectionHeader(
     title: String,
     actionText: String? = null,
-    onActionClick: () -> Unit = {}
+    onActionClick: () -> Unit = {},
+    onAddClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -34,12 +35,27 @@ fun DashboardSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black
+            )
+            if (onAddClick != null) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "New Booking",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable { onAddClick() }
+                )
+            }
+        }
         if (actionText != null) {
             Text(
                 text = actionText,
@@ -59,17 +75,19 @@ fun DashboardMetricCard(
     icon: ImageVector,
     iconColor: Color,
     onClick: () -> Unit,
+    isSelected: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(96.dp),
+        modifier = modifier.height(72.dp),
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        shadowElevation = 2.dp
+        color = if (isSelected) iconColor.copy(alpha = 0.12f) else Color.White,
+        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, iconColor) else null,
+        shadowElevation = if (isSelected) 3.dp else 1.5.dp
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -80,28 +98,33 @@ fun DashboardMetricCard(
                 Text(
                     text = title, 
                     fontSize = 11.sp, 
-                    color = Color.Gray, 
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSelected) iconColor else Color.Gray, 
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(24.dp),
                     shape = CircleShape,
-                    color = iconColor.copy(alpha = 0.1f)
+                    color = if (isSelected) iconColor else iconColor.copy(alpha = 0.1f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = iconColor, modifier = Modifier.size(16.dp))
+                        Icon(
+                            icon, 
+                            null, 
+                            tint = if (isSelected) Color.White else iconColor, 
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
             }
             
             Text(
                 text = value, 
-                fontSize = 20.sp, 
+                fontSize = 17.sp, 
                 fontWeight = FontWeight.ExtraBold, 
-                color = Color.Black
+                color = if (isSelected) iconColor else Color.Black
             )
         }
     }
@@ -280,14 +303,16 @@ fun RecentBookingItem(
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
+                    val displayRoomType = roomType.ifBlank { booking.roomType.ifBlank { "Room ${booking.roomNumber}" } }
                     Text(
-                        text = roomType.ifBlank { "Room ${booking.roomNumber}" },
+                        text = displayRoomType,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    val roomQtySuffix = if (booking.roomQuantity > 1) " (${booking.roomQuantity} Rooms)" else ""
                     Text(
-                        text = "Room ${booking.roomNumber} • ${booking.numberOfGuests} Adults",
+                        text = "Room ${booking.roomNumber}$roomQtySuffix • ${booking.numberOfGuests} Guests",
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )

@@ -4,10 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,15 +19,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 @Composable
 fun PermissionsRequestScreen(
     onPermissionsGranted: () -> Unit
 ) {
+    val context = LocalContext.current
+
     val permissionsToRequest = remember {
         val list = mutableListOf(
             Manifest.permission.READ_CONTACTS,
@@ -46,76 +55,121 @@ fun PermissionsRequestScreen(
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        // We proceed after the user makes a choice
+    ) { _ ->
         onPermissionsGranted()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(60.dp))
-
-        Surface(
-            modifier = Modifier.size(100.dp),
-            shape = CircleShape,
-            color = Color(0xFFE3F2FD)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Security,
-                    contentDescription = null,
-                    modifier = Modifier.size(50.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+    fun requestPermissions() {
+        val ungranted = permissionsToRequest.filter { perm ->
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                perm
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
         }
 
-        Spacer(Modifier.height(32.dp))
+        if (ungranted.isEmpty()) {
+            Toast.makeText(context, "Permissions already granted!", Toast.LENGTH_SHORT).show()
+            onPermissionsGranted()
+        } else {
+            launcher.launch(ungranted.toTypedArray())
+        }
+    }
 
-        Text(
-            "Permission Required",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.Black
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            "To provide you the best experience and all features, STAY DESK Admin needs the following permissions:",
-            fontSize = 15.sp,
-            color = Color.Gray,
-            textAlign = TextAlign.Center,
-            lineHeight = 22.sp
-        )
-
-        Spacer(Modifier.height(40.dp))
-
-        // Permission List
-        PermissionInfoItem(Icons.Default.Contacts, "Contacts", "To easily add and manage staff from your list.")
-        PermissionInfoItem(Icons.Default.LocationOn, "Location", "To track service requests within hotel premises.")
-        PermissionInfoItem(Icons.Default.Call, "Call & SMS", "To communicate with guests and staff instantly.")
-        PermissionInfoItem(Icons.Default.Notifications, "Notifications", "To get real-time alerts for new orders & calls.")
-
-        Spacer(Modifier.weight(1f))
-
-        Button(
-            onClick = { launcher.launch(permissionsToRequest.toTypedArray()) },
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Text("ALLOW PERMISSIONS", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Spacer(Modifier.height(40.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.75f)),
+                shadowElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        modifier = Modifier.size(80.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Security,
+                                contentDescription = null,
+                                modifier = Modifier.size(42.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        "Permission Required",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF0F172A)
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        "To provide you the best experience, STAY DESK needs access to essential device features:",
+                        fontSize = 13.sp,
+                        color = Color(0xFF1E293B),
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+
+                    Spacer(Modifier.height(28.dp))
+
+                    PermissionInfoItem(Icons.Default.Contacts, "Contacts", "To easily add and manage staff from your list.")
+                    PermissionInfoItem(Icons.Default.LocationOn, "Location", "To track service requests within hotel premises.")
+                    PermissionInfoItem(Icons.Default.Call, "Call & SMS", "To communicate with guests and staff instantly.")
+                    PermissionInfoItem(Icons.Default.Notifications, "Notifications", "To get real-time alerts for new orders & calls.")
+
+                    Spacer(Modifier.height(32.dp))
+
+                    Button(
+                        onClick = { requestPermissions() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("ALLOW PERMISSIONS", fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 1.sp)
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedButton(
+                        onClick = { onPermissionsGranted() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFF475569)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A))
+                    ) {
+                        Text("CONTINUE / NEXT", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(40.dp))
         }
-        
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -124,7 +178,7 @@ fun PermissionInfoItem(icon: ImageVector, title: String, description: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top
     ) {
         Icon(
@@ -135,8 +189,18 @@ fun PermissionInfoItem(icon: ImageVector, title: String, description: String) {
         )
         Spacer(Modifier.width(16.dp))
         Column {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
-            Text(description, fontSize = 13.sp, color = Color.Gray)
+            Text(title, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Color(0xFF0F172A))
+            Text(description, fontSize = 12.sp, color = Color(0xFF334155), fontWeight = FontWeight.Medium)
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun PermissionsRequestPreview() {
+    com.example.staydesk.ui.theme.StayDeskTheme {
+        PermissionsRequestScreen(
+            onPermissionsGranted = { }
+        )
     }
 }

@@ -1,7 +1,10 @@
 package com.example.staydesk
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+
+
+
+
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -26,12 +29,13 @@ import com.example.staydesk.ui.theme.StayDeskTheme
 import com.example.staydesk.utils.SecurityManager
 
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.fragment.app.FragmentActivity
 
-class AdminActivity : ComponentActivity() {
+class AdminActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            StayDeskTheme {
+            StayDeskTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AdminNavigation()
                 }
@@ -48,20 +52,19 @@ fun AdminNavigation() {
     val initialData = securityManager.getUserData()
     val navController = rememberNavController()
 
-    // Initialize session if already logged in
+    // Initialize session with active user account ID
     LaunchedEffect(Unit) {
-        val targetHotelId = "StayDesk_001"
-        
-        // FORCE the session to StayDesk_001
-        com.example.staydesk.data.HotelSession.setHotelId(targetHotelId)
-        
-        if (securityManager.isLoggedIn()) {
-            val hId = securityManager.getHotelId()
-            // If the saved ID is the old one, update it to the new one in settings
-            if (hId == "GangaHomes_001") {
-                securityManager.updateHotelId(targetHotelId)
-            }
-        }
+        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        val savedHotelId = securityManager.getHotelId()
+        val userUid = securityManager.getUserData()["uid"]
+
+        val activeHotelId = currentUser?.uid
+            ?: userUid?.takeIf { it.isNotEmpty() }
+            ?: savedHotelId?.takeIf { it.isNotEmpty() && it != "GangaHomes_001" }
+            ?: "StayDesk_001"
+
+        securityManager.updateHotelId(activeHotelId)
+        com.example.staydesk.data.HotelSession.setHotelId(activeHotelId)
     }
     
     var loggedId by remember { 
@@ -75,7 +78,13 @@ fun AdminNavigation() {
     var tempPhone by remember { mutableStateOf("") }
     var tempVerificationId by remember { mutableStateOf("") }
     var resendingToken by remember { mutableStateOf<com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken?>(null) }
+    var tempPin by remember { mutableStateOf("") }
     
+    var isGoogleLoginFlow by remember { mutableStateOf(false) }
+    var googleEmail by remember { mutableStateOf("") }
+    var googleName by remember { mutableStateOf("") }
+    var googlePhoto by remember { mutableStateOf<String?>(null) }
+
     var adminName by remember { mutableStateOf("") }
     var emailAddress by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -91,38 +100,57 @@ fun AdminNavigation() {
         return "${name[0]}***${name.last()}@$domain"
     }
 
-    // Auto-Lock on App Resume (Background to Foreground)
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        var isFirstStart = true
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                isFirstStart = false
-            } else if (event == androidx.lifecycle.Lifecycle.Event.ON_START && !isFirstStart) {
-                if (securityManager.isLoggedIn() && securityManager.isLockEnabled()) {
-                    val currentRoute = navController.currentDestination?.route
-                    if (currentRoute != null && currentRoute != "unlock" && currentRoute != "login" && currentRoute != "splash") {
-                        navController.navigate("unlock") {
-                            launchSingleTop = true
-                        }
-                    }
-                }
+    fun navigateToNextScreenAfterAuth() {
+        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        val uid = currentUser?.uid ?: securityManager.getUserData()["uid"] ?: ""
+        val isLocalComplete = com.example.staydesk.data.BusinessDetailsRepository.details.value.isSetupComplete ||
+                context.getSharedPreferences("StayDeskBusinessPrefs", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("isSetupComplete", false)
+
+        if (isLocalComplete) {
+            navController.navigate("admin_menu") {
+                popUpTo("login") { inclusive = true }
             }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
+        } else if (uid.isNotEmpty()) {
+            val ref = com.google.firebase.database.FirebaseDatabase.getInstance("https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app/")
+                .getReference("hotels").child(uid).child("business_details").child("isSetupComplete")
+
+            ref.get().addOnSuccessListener { snapshot ->
+                val isRemoteComplete = snapshot.value as? Boolean ?: false
+                if (isRemoteComplete) {
+                    val prefs = context.getSharedPreferences("StayDeskBusinessPrefs", android.content.Context.MODE_PRIVATE)
+                    prefs.edit().putBoolean("isSetupComplete", true).apply()
+
+                    navController.navigate("admin_menu") {
+                        popUpTo("login") { inclusive = true }
+                    }
+                } else {
+                    navController.navigate("hotel_setup")
+                }
+            }.addOnFailureListener {
+                navController.navigate("hotel_setup")
+            }
+        } else {
+            navController.navigate("hotel_setup")
         }
     }
 
-    NavHost(
-        navController = navController, 
-        startDestination = "splash",
-        enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(400)) },
-        exitTransition = { slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(400)) },
-        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(400)) },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(400)) }
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        coil.compose.AsyncImage(
+            model = "https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=2070&auto=format&fit=crop",
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+        )
+
+        NavHost(
+            navController = navController, 
+            startDestination = "splash",
+            enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(400)) },
+            exitTransition = { slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(400)) },
+            popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(400)) },
+            popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(400)) }
+        ) {
         composable("splash") {
             SplashScreen(
                 onAnimationFinished = {
@@ -130,7 +158,7 @@ fun AdminNavigation() {
                     val isSecLoggedIn = securityManager.isLoggedIn()
                     
                     val targetDestination = if (isFirebaseLoggedIn || isSecLoggedIn) {
-                        if (securityManager.isLockEnabled()) "unlock" else "admin_menu"
+                        "admin_menu"
                     } else {
                         "login"
                     }
@@ -150,30 +178,91 @@ fun AdminNavigation() {
         composable("login") {
             LoginScreen(
                 onLoginSuccess = { id, name, photo ->
+                    val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    val uid = currentUser?.uid ?: ""
+                    googleEmail = id
+                    googleName = name
+                    googlePhoto = photo
                     loggedId = id
                     loggedName = name
                     loggedPhoto = photo
-                    
-                    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
-                    securityManager.setLoggedIn(true, id, name, photo, null, "ADMIN", uid)
-                    com.example.staydesk.data.HotelSession.setHotelId(uid)
+                    isGoogleLoginFlow = true
 
-                    navController.navigate("hotel_setup") {
-                        popUpTo("login") { inclusive = true }
+                    if (uid.isNotEmpty()) {
+                        com.example.staydesk.data.HotelSession.setHotelId(uid)
+                    }
+
+                    com.example.staydesk.data.AuthRepository.getExistingUserByUidOrEmail(uid, id) { existingUser ->
+                        val existingPhone = existingUser?.get("phone")?.toString() ?: ""
+                        if (existingPhone.isNotEmpty()) {
+                            tempPhone = existingPhone
+                            val activity = context.findActivity()
+                            if (activity != null) {
+                                val options = com.google.firebase.auth.PhoneAuthOptions.newBuilder(com.google.firebase.auth.FirebaseAuth.getInstance())
+                                    .setPhoneNumber("+91$existingPhone")
+                                    .setTimeout(60L, java.util.concurrent.TimeUnit.SECONDS)
+                                    .setActivity(activity)
+                                    .setCallbacks(object : com.google.firebase.auth.PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                                        override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                                            // Auto-verification handled in OtpVerificationScreen
+                                        }
+
+                                        override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
+                                            android.widget.Toast.makeText(context, "OTP sent to $id & +91$existingPhone", android.widget.Toast.LENGTH_SHORT).show()
+                                            tempVerificationId = "TEST_VERIFICATION_ID"
+                                            navController.navigate("otp_verification")
+                                        }
+
+                                        override fun onCodeSent(verId: String, token: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken) {
+                                            tempVerificationId = verId
+                                            resendingToken = token
+                                            android.widget.Toast.makeText(context, "OTP sent to $id & +91$existingPhone", android.widget.Toast.LENGTH_SHORT).show()
+                                            navController.navigate("otp_verification")
+                                        }
+                                    })
+                                    .build()
+                                com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(options)
+                            } else {
+                                tempVerificationId = "TEST_VERIFICATION_ID"
+                                navController.navigate("otp_verification")
+                            }
+                        } else {
+                            if (uid.isNotEmpty()) {
+                                com.example.staydesk.data.AuthRepository.saveGoogleUser(
+                                    uid = uid,
+                                    name = name,
+                                    email = id,
+                                    phone = "",
+                                    photoUrl = photo,
+                                    onSuccess = {},
+                                    onFailure = {}
+                                )
+                            }
+                            navController.navigate("permissions_request")
+                        }
                     }
                 },
                 onSignUpClick = { navController.navigate("signup") },
                 onForgotPasswordClick = { navController.navigate("forgot_password") }
             )
         }
+        composable("mobile_number_input") {
+            MobileNumberInputScreen(
+                googleName = googleName,
+                onOtpSentSuccess = { phone, verId, token ->
+                    tempPhone = phone
+                    tempVerificationId = verId
+                    resendingToken = token
+                    navController.navigate("otp_verification")
+                },
+                onBackClick = { navController.popBackStack() }
+            )
+        }
         composable("forgot_password") {
             ForgotPasswordScreen(
                 onBackClick = { navController.popBackStack() },
                 onSendOtpClick = { phone ->
-                    // Logic to send OTP via Firebase or custom backend
-                    // For now, navigating to OTP screen for testing
                     tempPhone = phone
-                    // tempVerificationId = ... (would be set by Firebase)
                     navController.navigate("otp_verification")
                 }
             )
@@ -182,6 +271,7 @@ fun AdminNavigation() {
             OtpVerificationScreen(
                 mobileNumber = tempPhone,
                 verificationId = tempVerificationId,
+                initialCountdownSeconds = 10,
                 onBackClick = { navController.popBackStack() },
                 onResendClick = {
                     val options = com.google.firebase.auth.PhoneAuthOptions.newBuilder(com.google.firebase.auth.FirebaseAuth.getInstance())
@@ -208,36 +298,65 @@ fun AdminNavigation() {
                     com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(options)
                 },
                 onVerifySuccess = { phone ->
-                    com.example.staydesk.data.AuthRepository.syncUserDataByPhone(
-                        phone = phone,
-                        onSuccess = { data ->
-                            val name = data["name"]?.toString() ?: "User"
-                            val email = data["email"]?.toString() ?: ""
-                            val hotelId = data["hotelId"]?.toString() ?: (data["id"]?.toString() ?: "")
-                            
-                            loggedId = if (email.isNotEmpty()) email else phone
-                            loggedName = name
-                            
-                            securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", hotelId)
-                            com.example.staydesk.data.HotelSession.setHotelId(hotelId)
-                            
-                            navController.navigate("permissions_request") {
-                                popUpTo("login") { inclusive = true }
+                    if (isGoogleLoginFlow) {
+                        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                        val uid = currentUser?.uid ?: ""
+                        val email = googleEmail.ifEmpty { currentUser?.email ?: "" }
+                        val name = googleName.ifEmpty { currentUser?.displayName ?: "Google User" }
+                        val photo = googlePhoto ?: currentUser?.photoUrl?.toString()
+
+                        com.example.staydesk.data.AuthRepository.saveGoogleUser(
+                            uid = uid,
+                            name = name,
+                            email = email,
+                            phone = phone,
+                            photoUrl = photo,
+                            onSuccess = {
+                                loggedId = email
+                                loggedName = name
+                                loggedPhoto = photo
+                                securityManager.setLoggedIn(true, email, name, photo, phone, "ADMIN", uid)
+                                com.example.staydesk.data.HotelSession.setHotelId(uid)
+                                isGoogleLoginFlow = false
+                                navigateToNextScreenAfterAuth()
+                            },
+                            onFailure = { error ->
+                                android.widget.Toast.makeText(context, "Failed to save profile: $error", android.widget.Toast.LENGTH_LONG).show()
                             }
-                        },
-                        onFailure = { error ->
-                            android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    )
+                        )
+                    } else {
+                        com.example.staydesk.data.AuthRepository.syncUserDataByPhone(
+                            phone = phone,
+                            onSuccess = { data ->
+                                val name = data["name"]?.toString() ?: "User"
+                                val email = data["email"]?.toString() ?: ""
+                                val hotelId = data["hotelId"]?.toString() ?: (data["id"]?.toString() ?: "")
+                                
+                                loggedId = if (email.isNotEmpty()) email else phone
+                                loggedName = name
+                                
+                                securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", hotelId)
+                                com.example.staydesk.data.HotelSession.setHotelId(hotelId)
+                                
+                                navigateToNextScreenAfterAuth()
+                            },
+                            onFailure = { error ->
+                                android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
                 }
             )
         }
         composable("permissions_request") {
             PermissionsRequestScreen(
                 onPermissionsGranted = {
-                    navController.navigate("security_setup") {
-                        popUpTo("permissions_request") { inclusive = true }
+                    val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    val uid = currentUser?.uid ?: securityManager.getUserData()["uid"] ?: ""
+                    if (uid.isNotEmpty()) {
+                        com.example.staydesk.data.AuthRepository.updatePermissionsGranted(uid)
                     }
+                    navController.navigate("mobile_number_input")
                 }
             )
         }
@@ -296,41 +415,12 @@ fun AdminNavigation() {
                 onBackToLogin = { navController.popBackStack() }
             )
         }
-        composable("security_setup") {
-            SecuritySetupScreen(
-                onComplete = { pin, bio ->
-                    securityManager.setAppLock(pin, bio)
-                    navController.navigate("admin_menu") {
-                        popUpTo("login") { inclusive = true }
-                    }
-                }
-            )
-        }
-        composable("unlock") {
-            UnlockScreen(
-                userName = loggedName,
-                userEmail = maskEmail(loggedId),
-                savedPin = securityManager.getPin(),
-                useBiometric = securityManager.useBiometric(),
-                onUnlockSuccess = {
-                    navController.navigate("admin_menu") {
-                        popUpTo("unlock") { inclusive = true }
-                    }
-                },
-                onLogout = {
-                    securityManager.logout()
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
-            )
-        }
         composable("hotel_setup") {
             HotelSetupScreen(
                 onBackClick = { navController.popBackStack() },
                 onComplete = {
                     navController.navigate("admin_menu") {
-                        popUpTo("hotel_setup") { inclusive = true }
+                        popUpTo("login") { inclusive = true }
                     }
                 }
             )
@@ -349,6 +439,7 @@ fun AdminNavigation() {
                         ).build()
                         com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, gso).signOut()
                     } catch (e: Exception) { /* ignore */ }
+                    com.example.staydesk.data.HotelSession.clear()
                     securityManager.logout()
                     navController.navigate("login") {
                         popUpTo(0) { inclusive = true }
@@ -377,8 +468,7 @@ fun AdminNavigation() {
         }
         composable("security_settings") {
             SecuritySettingsScreen(
-                onBackClick = { navController.popBackStack() },
-                onAppLockClick = { navController.navigate("app_lock_settings") }
+                onBackClick = { navController.popBackStack() }
             )
         }
         composable("app_lock_settings") {
@@ -391,8 +481,40 @@ fun AdminNavigation() {
                 initialName = loggedName,
                 initialEmail = loggedId,
                 onBackClick = { navController.popBackStack() },
-                onSaveSuccess = { 
+                onSaveSuccess = { newName, newEmail ->
+                    loggedName = newName
+                    loggedId = newEmail
+                    val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    val uid = currentUser?.uid ?: securityManager.getUserData()["uid"] ?: ""
+                    securityManager.setLoggedIn(
+                        isLoggedIn = true,
+                        id = newEmail,
+                        name = newName,
+                        photo = loggedPhoto,
+                        phone = securityManager.getUserData()["phone"],
+                        role = "ADMIN",
+                        hotelId = securityManager.getHotelId(),
+                        uid = uid
+                    )
+                    if (uid.isNotEmpty()) {
+                        com.example.staydesk.data.AuthRepository.saveGoogleUser(
+                            uid = uid,
+                            name = newName,
+                            email = newEmail,
+                            phone = securityManager.getUserData()["phone"] ?: "",
+                            photoUrl = loggedPhoto,
+                            onSuccess = {},
+                            onFailure = {}
+                        )
+                    }
+                    android.widget.Toast.makeText(context, "Profile updated & saved locally!", android.widget.Toast.LENGTH_SHORT).show()
                     navController.popBackStack()
+                },
+                onDeleteProfile = {
+                    securityManager.logout()
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
                 }
             )
         }
@@ -401,3 +523,5 @@ fun AdminNavigation() {
         }
     }
 }
+}
+

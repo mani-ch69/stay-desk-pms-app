@@ -70,8 +70,9 @@ fun BookingCard(
     actionButton: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val roomType = remember(booking.roomNumber, rooms) {
-        rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: "Deluxe Room"
+    val roomType = remember(booking.roomNumber, rooms, booking.roomType) {
+        rooms.find { it.roomNumber == booking.roomNumber }?.roomType 
+            ?: booking.roomType.ifBlank { "Deluxe Room" }
     }
 
     val dfDate = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
@@ -175,8 +176,9 @@ fun BookingCard(
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    val roomQtySuffix = if (booking.roomQuantity > 1) " (${booking.roomQuantity} Rooms)" else ""
                     Text(
-                        text = "Room ${booking.roomNumber} • ${booking.numberOfGuests} Adults",
+                        text = "Room ${booking.roomNumber}$roomQtySuffix • ${booking.numberOfGuests} Guests",
                         fontSize = 11.sp,
                         color = Color.DarkGray
                     )

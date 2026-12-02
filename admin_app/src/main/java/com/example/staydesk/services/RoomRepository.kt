@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object RoomRepository {
-    private val rootDb by lazy { com.google.firebase.database.FirebaseDatabase.getInstance().getReference("rooms") }
+    private const val DB_URL = "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app"
+    private val rootDb by lazy { com.google.firebase.database.FirebaseDatabase.getInstance(DB_URL).getReference("rooms") }
     private var db = rootDb
     private val _rooms = MutableStateFlow<List<Room>>(emptyList())
     val rooms: StateFlow<List<Room>> = _rooms.asStateFlow()
@@ -18,7 +19,10 @@ object RoomRepository {
 
     fun startListening(hotelId: String) {
         stopListening()
-        db = FirebaseDatabase.getInstance().getReference("hotels").child(hotelId).child("rooms")
+        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: currentUser?.uid ?: "StayDesk_001" }
+        
+        db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("rooms")
         db.keepSynced(true)
         listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {

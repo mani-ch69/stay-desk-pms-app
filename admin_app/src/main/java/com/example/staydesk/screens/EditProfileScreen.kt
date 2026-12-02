@@ -24,24 +24,21 @@ fun EditProfileScreen(
     initialName: String = "Admin User",
     initialEmail: String = "admin@hotel.com",
     onBackClick: () -> Unit,
-    onSaveSuccess: () -> Unit
+    onSaveSuccess: (newName: String, newEmail: String) -> Unit,
+    onDeleteProfile: () -> Unit = {}
 ) {
     var adminName by remember { mutableStateOf(initialName) }
     var emailAddress by remember { mutableStateOf(initialEmail) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
 
     Scaffold(
         containerColor = Color(0xFFF8FAFC),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White
                 )
             )
@@ -87,10 +84,48 @@ fun EditProfileScreen(
 
             AuthPrimaryButton(
                 text = "UPDATE PROFILE",
-                onClick = onSaveSuccess
+                onClick = { onSaveSuccess(adminName.trim(), emailAddress.trim()) }
             )
+
+            TextButton(
+                onClick = { showDeleteConfirm = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD32F2F))
+            ) {
+                Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFD32F2F), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Delete Profile", fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
+            }
             
             Spacer(modifier = Modifier.height(40.dp))
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete Profile?", fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to permanently delete your profile? This cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        try {
+                            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.delete()
+                        } catch (e: Exception) { /* ignore */ }
+                        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+                        onDeleteProfile()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("DELETE", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("CANCEL")
+                }
+            }
+        )
     }
 }

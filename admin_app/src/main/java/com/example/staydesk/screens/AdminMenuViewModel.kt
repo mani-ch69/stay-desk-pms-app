@@ -65,6 +65,7 @@ class AdminMenuViewModel : ViewModel() {
                 BookingRepository.startListening(id)
                 NotificationRepository.startListening(id)
                 BusinessDetailsRepository.startListening(id)
+                com.example.staydesk.data.FoodServicesRepository.startListening(id)
             }
         }.launchIn(viewModelScope)
     }

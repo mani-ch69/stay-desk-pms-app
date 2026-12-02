@@ -45,10 +45,12 @@ import com.google.firebase.storage.FirebaseStorage
 import java.util.UUID
 import java.io.File
 import java.io.FileOutputStream
+import androidx.activity.compose.BackHandler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoomManagementScreen(onBackClick: () -> Unit) {
+    BackHandler { onBackClick() }
     val context = LocalContext.current
     val rooms by RoomRepository.rooms.collectAsState()
     
@@ -96,30 +98,44 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = Color(0xFFF8FAFC),
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Room Detail", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, null)
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.White)
-            )
-        }
+        containerColor = Color(0xFFF8FAFC)
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Registered Rooms (${rooms.size})",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0F172A)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add Room",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clickable { showAddDialog = true }
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Manage hotel rooms, capacity & status",
+                            fontSize = 11.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                }
+
                 if (rooms.isEmpty()) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
@@ -131,10 +147,9 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                         PropertyRoomCard(
                             room = room,
                             onEdit = { selectedRoomForDetails = room },
-                            onDelete = { roomToDelete = room.roomType }, // Use roomType as ID for deletion logic
-                            onUpload = { 
-                                selectedRoomForUpload = room
-                                showPhotoOptions = true
+                            onDelete = { roomToDelete = room.roomNumber },
+                            onStatusToggle = { isChecked ->
+                                RoomRepository.updateRoom(room.copy(isAvailable = isChecked))
                             }
                         )
                     }
@@ -145,12 +160,16 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
 
         if (showAddDialog) AddEditRoomDialog(rooms, null, { showAddDialog = false }, { RoomRepository.addRoom(it) })
         if (selectedRoomForDetails != null) {
+            val oldRoomNumber = selectedRoomForDetails!!.roomNumber
             AddEditRoomDialog(
                 rooms = rooms, 
                 initialRoom = selectedRoomForDetails, 
                 onDismiss = { selectedRoomForDetails = null }, 
-                onConfirm = { 
-                    RoomRepository.updateRoom(it)
+                onConfirm = { updated ->
+                    if (oldRoomNumber.isNotBlank() && oldRoomNumber != updated.roomNumber) {
+                        RoomRepository.deleteRoom(oldRoomNumber)
+                    }
+                    RoomRepository.updateRoom(updated)
                     selectedRoomForDetails = null 
                 },
                 onDeleteClick = {
@@ -223,73 +242,95 @@ fun PropertyRoomCard(
     room: Room,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUpload: () -> Unit
+    onStatusToggle: (Boolean) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp)
+        elevation = CardDefaults.cardElevation(2.dp),
+        border = BorderStroke(1.dp, if (room.isAvailable) Color(0xFFE2E8F0) else Color(0xFFFECACA))
     ) {
-        Column {
-            Box(modifier = Modifier.fillMaxWidth().height(200.dp)) {
-                val img = if (room.imageUrl.isNotEmpty()) room.imageUrl 
-                          else "https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=2070&auto=format&fit=crop"
-                
-                AsyncImage(
-                    model = img, 
-                    contentDescription = null, 
-                    modifier = Modifier.fillMaxSize(), 
-                    contentScale = ContentScale.Crop
-                )
-                
-                Surface(
-                    modifier = Modifier.padding(12.dp).align(Alignment.TopEnd),
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color.Black.copy(alpha = 0.6f)
-                ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Header Row: Room Number & ON/OFF Switch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        Icons.Default.MeetingRoom,
+                        contentDescription = null,
+                        tint = if (room.isAvailable) MaterialTheme.colorScheme.primary else Color.Gray,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Room ${room.roomNumber}",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 19.sp,
+                            color = Color(0xFF0F172A)
+                        )
+                        Text(
+                            text = if (room.isAvailable) "ON • Active / Available" else "OFF • Disabled / Inactive",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (room.isAvailable) Color(0xFF16A34A) else Color(0xFFDC2626)
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "${room.totalUnits} Units",
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        text = if (room.isAvailable) "ON" else "OFF",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (room.isAvailable) Color(0xFF16A34A) else Color.Gray
+                    )
+                    Switch(
+                        checked = room.isAvailable,
+                        onCheckedChange = onStatusToggle,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF16A34A),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color.LightGray
+                        )
                     )
                 }
             }
 
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = room.roomType, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(text = "Total Rooms of this type: ${room.totalUnits}", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
-                Text(text = "Max Occupancy: ${room.maxGuests} Guests", fontSize = 13.sp, color = Color.Gray)
-                
-                Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.4f))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Capacity Hierarchy
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = "Max Guest: ${room.maxGuests} Guests", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+
+            // Action Buttons: Edit Room & Delete Room (Photo button REMOVED)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onEdit,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Button(
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("Edit")
-                    }
-                    OutlinedButton(
-                        onClick = onUpload,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Photos")
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = Color.Red)
-                    ) {
-                        Icon(Icons.Default.Delete, null)
-                    }
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit Room", fontWeight = FontWeight.Bold)
+                }
+
+                IconButton(
+                    onClick = onDelete,
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = Color.Red),
+                    modifier = Modifier.background(Color(0xFFFEF2F2), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFFFCA5A5), RoundedCornerShape(8.dp)).height(44.dp).width(44.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete Room")
                 }
             }
         }
@@ -305,9 +346,34 @@ fun AddEditRoomDialog(
     onConfirm: (Room) -> Unit,
     onDeleteClick: (() -> Unit)? = null
 ) {
-    var roomType by remember { mutableStateOf(initialRoom?.roomType ?: "") }
-    var totalUnits by remember { mutableIntStateOf(initialRoom?.totalUnits ?: 1) }
-    var maxGuests by remember { mutableIntStateOf(initialRoom?.maxGuests ?: 2) }
+    val availableTopAmenities = remember {
+        listOf(
+            "Air Conditioning (AC)",
+            "Free High-Speed Wi-Fi",
+            "Smart TV / LED TV",
+            "Geyser / Hot Water",
+            "Electric Kettle & Tea Maker",
+            "Private Attached Bathroom",
+            "Balcony / View",
+            "Mini Fridge",
+            "Room Service / Intercom",
+            "Work Desk & Chair"
+        )
+    }
+
+    val nextAutoRoomNumber = remember(rooms) {
+        val maxNum = rooms.mapNotNull { it.roomNumber.filter { char -> char.isDigit() }.toIntOrNull() }.maxOrNull() ?: 100
+        (maxNum + 1).toString()
+    }
+
+    var roomNumber by remember { mutableStateOf(initialRoom?.roomNumber ?: nextAutoRoomNumber) }
+    var maxGuests by remember { mutableIntStateOf(initialRoom?.maxGuests ?: 4) }
+    var selectedAmenitiesList by remember {
+        mutableStateOf(
+            initialRoom?.selectedAmenities?.filter { !it.contains("TV", ignoreCase = true) }?.ifEmpty { null }
+            ?: listOf("Air Conditioning (AC)", "Free High-Speed Wi-Fi", "Geyser / Hot Water", "Private Attached Bathroom")
+        )
+    }
     
     val hotelId by HotelSession.hotelId.collectAsState()
 
@@ -315,53 +381,63 @@ fun AddEditRoomDialog(
         Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
             Column {
                 TopAppBar(
-                    title = { Text(if (initialRoom == null) "Add Room Category" else "Edit Category", fontWeight = FontWeight.Bold) },
+                    title = { Text(if (initialRoom == null) "Add Room" else "Edit Room Details", fontWeight = FontWeight.Bold) },
                     navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
                 )
 
                 Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Auto Selected Room Number starting from 101
                     OutlinedTextField(
-                        value = roomType,
-                        onValueChange = { roomType = it },
-                        label = { Text("Room Category Name (e.g. Deluxe, Suite)") },
+                        value = roomNumber,
+                        onValueChange = { roomNumber = it },
+                        label = { Text("Room Number (Auto Selected)") },
+                        leadingIcon = { Icon(Icons.Default.MeetingRoom, null, tint = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(10.dp)
                     )
-                    
-                    Text("Numbers of this type (Total Units)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if(totalUnits > 1) totalUnits-- }) { Icon(Icons.Default.Remove, null) }
-                        Text(totalUnits.toString(), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp))
-                        IconButton(onClick = { totalUnits++ }) { Icon(Icons.Default.Add, null) }
-                    }
-                    
-                    Text("Maximum Guests per Room", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if(maxGuests > 1) maxGuests-- }) { Icon(Icons.Default.Remove, null) }
-                        Text(maxGuests.toString(), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp))
-                        IconButton(onClick = { maxGuests++ }) { Icon(Icons.Default.Add, null) }
+
+                    // FIELD 1: MAX GUEST
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Max Guest", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text("Max total guests allowed (Default 4)", fontSize = 11.sp, color = Color.Gray)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { if(maxGuests > 1) maxGuests-- }) { Icon(Icons.Default.Remove, null) }
+                            Text(maxGuests.toString(), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                            IconButton(onClick = { maxGuests++ }) { Icon(Icons.Default.Add, null) }
+                        }
                     }
 
                     Spacer(Modifier.height(24.dp))
                     
                     Button(
                         onClick = { 
-                            if (roomType.isNotBlank()) {
-                                onConfirm(Room(
-                                    roomNumber = roomType, // Syncing internal ID with Category Name
-                                    roomType = roomType,
-                                    totalUnits = totalUnits,
+                            val trimmedNum = roomNumber.trim()
+                            if (trimmedNum.isNotBlank()) {
+                                val base = initialRoom ?: Room()
+                                onConfirm(base.copy(
+                                    roomNumber = trimmedNum,
+                                    roomType = "Room $trimmedNum",
+                                    totalUnits = 1,
                                     maxGuests = maxGuests,
-                                    hotelId = hotelId ?: ""
+                                    maxAdults = maxGuests,
+                                    maxChildren = 0,
+                                    selectedAmenities = selectedAmenitiesList,
+                                    hotelId = hotelId ?: base.hotelId
                                 ))
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Save Category", fontWeight = FontWeight.Bold)
+                        Text("Save Room Details", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                 }
             }

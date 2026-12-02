@@ -196,6 +196,7 @@ fun TypeAvailabilityCalendar(
                                     }
                                 }
                                 
+                                val isPastDate = startOfDay(cal.timeInMillis) < startOfDay(System.currentTimeMillis())
                                 val isFullyBooked = bookedRoomsCount >= rooms.size && rooms.isNotEmpty()
                                 val isPartiallyBooked = bookedRoomsCount > 0 && bookedRoomsCount < rooms.size
 
@@ -207,6 +208,7 @@ fun TypeAvailabilityCalendar(
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(
                                             when {
+                                                isPastDate -> Color(0xFFF1F5F9).copy(alpha = 0.5f)
                                                 isFullyBooked -> Color.Red.copy(alpha = 0.1f)
                                                 isPartiallyBooked -> Color(0xFFFFA000).copy(alpha = 0.1f)
                                                 else -> Color.Transparent
@@ -220,6 +222,7 @@ fun TypeAvailabilityCalendar(
                                             fontSize = 12.sp,
                                             fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
                                             color = when {
+                                                isPastDate -> Color(0xFF94A3B8)
                                                 isFullyBooked -> Color.Red
                                                 isToday -> MaterialTheme.colorScheme.primary
                                                 else -> Color.Black
@@ -304,9 +307,9 @@ fun BulkEditDialog(
             Column(modifier = Modifier.fillMaxSize()) {
                 TopAppBar(
                     title = { Text("Bulk edit", fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
+                    actions = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.Black)
+                            Icon(Icons.Default.Close, null, tint = Color.Black)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
@@ -616,4 +619,14 @@ private fun getDatesForMonth(month: Calendar): List<Date?> {
 private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
     return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
            cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
+}
+
+private fun startOfDay(ms: Long): Long {
+    return Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
