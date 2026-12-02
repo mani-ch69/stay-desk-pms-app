@@ -1,0 +1,8 @@
+{
+  "name": "stay-desk-pms-app",
+  "version": "1.0.0",
+  "description": "Stay Desk Hotel PMS Web App",
+  "scripts": {
+    "build": "echo Static site build complete"
+  }
+}
