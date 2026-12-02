@@ -666,3 +666,359 @@ body { background: var(--bg-body); color: var(--text-main); font-size: 14px; lin
     border-radius: 4px; font-weight: 800; font-size: 0.85rem; cursor: pointer;
 }
 .btn-gray-v2:hover { background: #999; }
+
+/* Modern admin shell */
+:root {
+    --primary: #2563eb;
+    --bg-body: #f4f7fb;
+    --text-main: #172033;
+    --text-muted: #778197;
+    --border: #e8edf5;
+    --shadow: 0 8px 24px rgba(31, 42, 68, 0.06);
+    --shadow-lg: 0 18px 40px rgba(31, 42, 68, 0.12);
+}
+
+body {
+    background:
+        radial-gradient(circle at 100% 0%, rgba(37, 99, 235, 0.045), transparent 24rem),
+        var(--bg-body);
+}
+
+.header-main {
+    background: linear-gradient(115deg, #17233c 0%, #1d3158 70%, #243d67 100%);
+    box-shadow: 0 10px 30px rgba(23, 35, 60, 0.16);
+}
+
+.header-top-row {
+    height: 68px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 32px;
+}
+
+.brand-logo {
+    color: #fff !important;
+    font-size: 1.35rem;
+    letter-spacing: 0.02em;
+}
+
+.property-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 999px;
+    padding: 8px 12px;
+}
+
+.property-id {
+    color: #aebbd2;
+}
+
+.search-bar-wrap input {
+    height: 42px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.nav-row {
+    height: 64px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.nav-links {
+    width: 100%;
+    justify-content: flex-start;
+}
+
+.nav-item {
+    min-width: 112px;
+    padding: 8px 12px 6px;
+    border-bottom: 3px solid transparent;
+    border-radius: 8px 8px 0 0;
+    color: #dbe5f6;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.nav-item.active {
+    border-bottom-color: #7da5ff;
+    color: #fff;
+}
+
+.nav-item .icon-svg {
+    width: 21px;
+    height: 21px;
+}
+
+.nav-item.open .dropdown-content {
+    display: flex;
+}
+
+.dropdown-content {
+    top: calc(100% - 1px);
+    border: 0;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 16px 36px rgba(20, 31, 56, 0.18);
+}
+
+.container {
+    max-width: 1440px;
+    padding: 30px 32px 48px;
+}
+
+.dashboard-header {
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.welcome-section h1 {
+    font-size: 2rem;
+    letter-spacing: -0.04em;
+}
+
+.welcome-section p {
+    margin-top: 5px;
+    color: var(--text-muted);
+}
+
+.header-actions {
+    align-items: center;
+}
+
+.btn {
+    border-radius: 9px;
+}
+
+.btn-primary {
+    background: #2563eb;
+    box-shadow: 0 7px 16px rgba(37, 99, 235, 0.18);
+}
+
+.filter-input-lite {
+    height: 42px;
+    min-width: 190px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    box-shadow: 0 3px 12px rgba(31, 42, 68, 0.03);
+}
+
+.stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.stat-card {
+    min-height: 112px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(31, 42, 68, 0.045);
+}
+
+.stat-card:hover {
+    border-color: #dbe5f7;
+}
+
+.stat-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+}
+
+.stat-content {
+    min-width: 0;
+}
+
+.stat-content label {
+    color: #7d879b;
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.stat-content h3 {
+    font-size: 1.45rem;
+    letter-spacing: -0.03em;
+}
+
+.dashboard-bottom-grid {
+    grid-template-columns: minmax(520px, 2fr) minmax(240px, 1fr) minmax(280px, 1fr);
+    gap: 16px;
+}
+
+.card-ui {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(31, 42, 68, 0.045);
+}
+
+.card-head {
+    min-height: 58px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.card-body {
+    padding: 20px;
+}
+
+.table-simple th {
+    background: #fafbfd;
+    border-bottom: 1px solid #edf1f7;
+    color: #8490a4;
+}
+
+.table-simple td {
+    border-bottom: 1px solid #f1f4f8;
+}
+
+.table-simple tbody tr:hover {
+    background: #fbfcff;
+}
+
+.chart-mock {
+    height: 110px;
+}
+
+.mini-chart {
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.05), transparent);
+    border-radius: 8px;
+}
+
+.modal-overlay {
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(5px);
+}
+
+.modal-container {
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.modal-header,
+.modal-footer {
+    padding: 18px 24px;
+}
+
+.form-section-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.form-select,
+.form-input-text,
+.filter-input,
+.search-field-large {
+    border-radius: 8px;
+    border-color: #dfe5ef;
+}
+
+.timeline-container,
+.card-ui-simple,
+.table-reservations {
+    border-radius: 10px;
+}
+
+@media (max-width: 1100px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-bottom-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .dashboard-bottom-grid > .card-ui:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .nav-item {
+        min-width: 96px;
+    }
+}
+
+@media (max-width: 760px) {
+    .header-top-row {
+        height: auto;
+        min-height: 62px;
+        padding: 10px 16px;
+    }
+
+    .search-section,
+    .property-pill,
+    .utility-section {
+        display: none;
+    }
+
+    .nav-row {
+        height: 58px;
+        padding: 0 8px;
+        overflow-x: auto;
+    }
+
+    .nav-links {
+        width: max-content;
+    }
+
+    .nav-item {
+        min-width: 82px;
+    }
+
+    .nav-item span {
+        font-size: 0.68rem;
+    }
+
+    .container {
+        padding: 20px 16px 36px;
+    }
+
+    .dashboard-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .welcome-section h1 {
+        font-size: 1.55rem;
+    }
+
+    .header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .filter-input-lite {
+        min-width: 170px;
+    }
+
+    .stats-grid,
+    .dashboard-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-bottom-grid > .card-ui:first-child {
+        grid-column: auto;
+    }
+
+    .grid-span-2 {
+        overflow-x: auto;
+    }
+
+    .table-simple {
+        min-width: 680px;
+    }
+
+    .form-row-flex {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .form-row-flex > div {
+        flex: auto;
+    }
+}
