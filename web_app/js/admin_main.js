@@ -5,7 +5,7 @@ import {
     renderReservationsTable,
     renderRoomDetails,
     renderPmsGrid
-} from './components/adminUI.js';
+} from './components/adminUI.js?v=20261202';
 
 let allRooms = [];
 let allBookings = [];
