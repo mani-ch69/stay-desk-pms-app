@@ -7,12 +7,13 @@
     <title>Stay Desk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=hotel-setup-onboarding">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=room-amenities">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-storage-compat.js"></script>
 </head>
 
 <body>
@@ -339,7 +340,8 @@
                     <div id="hotel-setup-error" class="hotel-setup-error hotel-setup-field-full" role="alert" aria-live="assertive"></div>
                     <div class="hotel-setup-actions hotel-setup-field-full">
                         <button id="save-hotel-setup" class="btn btn-primary" type="submit">Save &amp; Continue</button>
-                        <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
+                        <button id="skip-hotel-setup" class="btn btn-outline" type="button" onclick="skipHotelSetup()">Skip for now</button>
+                        <small class="hotel-setup-skip-hint">You can finish setup later from Property &gt; General Info &amp; Property Status &gt; Property Setup.</small>
                     </div>
                 </form>
                 <button id="hotel-setup-retry" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryHotelSetupCheck()">Try again</button>
@@ -358,7 +360,7 @@
                 <div class="header-actions">
                     <button class="btn btn-primary" onclick="openManualBooking()">+ New Booking</button>
                     <div class="date-picker-wrap">
-                        <input type="text" id="dash-current-date" class="filter-input-lite" value="29 June 2026, Monday">
+                        <time id="dash-current-date" class="filter-input-lite dashboard-datetime" aria-label="Current date and time">Loading date and time…</time>
                     </div>
                 </div>
             </div>
@@ -736,6 +738,13 @@
 
             <!-- SUB: GENERAL INFO -->
             <div id="sub-general-info" class="sub-pane">
+                <div class="card-ui-simple property-setup-card">
+                    <div class="info-group-v2">
+                        <label>Property setup</label>
+                        <p id="property-setup-status">Property setup is not complete. You can finish it now or come back later.</p>
+                        <button id="property-setup-action" class="btn btn-primary" type="button" onclick="openHotelSetupFromProperty()">Complete property setup</button>
+                    </div>
+                </div>
                 <div class="card-ui-simple">
                     <div class="info-group-v2">
                         <label>Property name:</label>
@@ -785,7 +794,46 @@
                     <div class="card-head">VAT/Tax/Charges</div>
                     <div class="card-body">
                         <p style="color:var(--text-muted);">Manage your tax settings and additional charges for bookings.</p>
-                        <button class="btn btn-outline" style="margin-top:20px;">Edit Tax Settings</button>
+                        <div class="tax-slab-table" role="table" aria-label="GST rates based on room rent per night">
+                            <div class="tax-slab-row tax-slab-header" role="row">
+                                <span role="columnheader">Room rent per night</span>
+                                <span role="columnheader">GST rate</span>
+                                <span role="columnheader">ITC</span>
+                            </div>
+                            <div class="tax-slab-row" role="row">
+                                <span role="cell">₹7,500 or less (including under ₹1,000)</span>
+                                <span role="cell">5%</span>
+                                <span role="cell">Not available</span>
+                            </div>
+                            <div class="tax-slab-row" role="row">
+                                <span role="cell">Above ₹7,500</span>
+                                <span role="cell">18%</span>
+                                <span role="cell">Available</span>
+                            </div>
+                        </div>
+                        <form id="tax-settings-form" class="tax-settings-form" onsubmit="saveTaxSettings(event)">
+                            <div class="tax-settings-grid">
+                                <div class="form-group">
+                                    <label for="tax-gstin">GSTIN (optional)</label>
+                                    <input id="tax-gstin" type="text" maxlength="15" autocomplete="off" placeholder="15-character GSTIN">
+                                </div>
+                                <div class="form-group">
+                                    <label for="tax-other-charge-percent">Other charge (%)</label>
+                                    <input id="tax-other-charge-percent" type="number" min="0" max="100" step="0.01" value="0">
+                                    <small>Applied to the discounted room subtotal before GST.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="tax-price-inclusion">Room prices</label>
+                                    <select id="tax-price-inclusion">
+                                        <option value="exclusive">GST is added to the room price</option>
+                                        <option value="included">GST is already included in the room price</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p id="tax-settings-error" class="tax-settings-error" role="alert" aria-live="assertive"></p>
+                            <p id="tax-settings-status" class="tax-settings-status" role="status" aria-live="polite"></p>
+                            <button id="save-tax-settings" class="btn btn-primary" type="submit">Save tax settings</button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -793,8 +841,16 @@
             <!-- SUB: PHOTOS -->
             <div id="sub-photos" class="sub-pane hidden">
                 <div class="card-ui">
-                    <div class="card-head">Main Gallery <button class="btn btn-primary btn-sm">+ Add Photos</button></div>
+                    <div class="card-head">
+                        <span>Main Gallery</span>
+                        <div class="gallery-upload-actions">
+                            <input id="property-photo-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="uploadPropertyPhotos(event)">
+                            <button id="property-photo-picker" class="btn btn-primary btn-sm" type="button" onclick="openPropertyPhotoPicker()">+ Add Photos</button>
+                        </div>
+                    </div>
                     <div class="card-body">
+                        <p id="property-photo-status" class="property-photo-status" role="status" aria-live="polite"></p>
+                        <small class="property-photo-help">JPG, PNG or WebP; up to 10 MB per photo, 10 photos at a time.</small>
                         <div class="gallery-grid" id="main-gallery-grid"></div>
                     </div>
                 </div>
@@ -804,9 +860,14 @@
             <!-- SUB: AMENITIES -->
             <div id="sub-amenities" class="sub-pane hidden">
                 <div class="card-ui">
-                    <div class="card-head">Top Amenities</div>
-                    <div class="card-body" id="amenities-list">
-                        <!-- Amenities will be injected by JS -->
+                    <div class="card-head">Room Amenities</div>
+                    <div class="card-body">
+                        <p class="room-amenities-intro">Select the amenities available in your rooms. Saved selections will appear on the guest website.</p>
+                        <div id="amenities-list" class="room-amenities-list">
+                            <p class="room-amenities-status">Loading saved room amenities…</p>
+                        </div>
+                        <p id="room-amenities-status" class="room-amenities-status" role="status" aria-live="polite"></p>
+                        <button id="save-room-amenities" class="btn btn-primary" type="button" disabled>Save Room Amenities</button>
                     </div>
                 </div>
             </div>
@@ -847,14 +908,14 @@
         <div class="modal-container">
             <div class="modal-header">
                 <h2>Room Details</h2>
-                <button class="modal-close" onclick="closeAddRoomModal()">×</button>
+                <button id="close-add-room-modal" class="modal-close" onclick="closeAddRoomModal()" aria-label="Close room details">×</button>
             </div>
             <div class="modal-content" id="add-room-form-container">
                 <!-- Form content injected by JS -->
             </div>
             <div class="modal-footer">
-                <div class="info-alert">When you click Continue, don't forget to add availability & prices, photos, and amenities right after!</div>
-                <button class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Continue</button>
+                <div class="info-alert">Add the room's capacity, bed, size, photo, and amenities before saving.</div>
+                <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
             </div>
         </div>
     </div>
@@ -949,17 +1010,18 @@
                             <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="color: var(--danger); font-weight: 700;">
                         </div>
                     </div>
+                    <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite"></small>
                     </section>
                 </div>
             </div>
             <div class="modal-footer booking-modal-footer">
                 <button class="btn btn-outline" onclick="closeManualBooking()">Cancel</button>
-                <button class="btn btn-primary" onclick="submitManualBooking()">Confirm Booking</button>
+                <button id="mb-confirm-booking" class="btn btn-primary" onclick="submitManualBooking()">Confirm Booking</button>
             </div>
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=hotel-setup-onboarding"></script>
+    <script type="module" src="../js/admin_main.js?v=room-details-v2"></script>
 </body>
 
 </html>

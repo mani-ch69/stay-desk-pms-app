@@ -1,4 +1,13 @@
 import { db, getHotelId } from '../services/firebaseService.js';
+import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
+
+const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+})[char]);
 
 export const UI = {
     badge: (text, type = 'ok') => {
@@ -285,10 +294,18 @@ export function renderRoomDetails(allRooms, container) {
     }
 
     container.innerHTML = allRooms.map(room => {
-        const roomImg = room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800';
-        const roomName = room.roomType || room.roomNumber || 'Deluxe Room';
-        const price = room.basePrice || room.price || 1500;
+        const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
+        const roomName = escapeRoomField(room.roomType || room.roomNumber || 'Deluxe Room');
+        const roomNumber = escapeRoomField(room.roomNumber || '101');
+        const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
+        const price = escapeRoomField(room.basePrice || room.price || 1500);
         const available = room.isAvailable !== false;
+        const bedType = escapeRoomField(room.bedType || 'Not set');
+        const amenities = normalizeRoomAmenities(room.amenities);
+        const amenityMarkup = ROOM_AMENITIES
+            .filter(amenity => amenities[amenity.id])
+            .map(amenity => `<span class="room-detail-amenity" title="${amenity.label}">${amenity.icon} ${amenity.label}</span>`)
+            .join('') || '<span class="room-detail-amenity-empty">No room amenities selected</span>';
 
         return `
             <div class="room-card-v2" style="background: white; border-radius: 16px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
@@ -296,18 +313,21 @@ export function renderRoomDetails(allRooms, container) {
                     <img src="${roomImg}" alt="${roomName}" style="width: 100%; height: 180px; object-fit: cover;">
                     <div class="room-title-overlay" style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.8)); padding: 12px 16px; color: white;">
                         <h4 style="margin: 0; font-size: 1.1rem;">${roomName}</h4>
-                        <p style="margin: 0; font-size: 0.8rem; opacity: 0.8;">Room #${room.roomNumber || '101'}</p>
+                        <p style="margin: 0; font-size: 0.8rem; opacity: 0.8;">Room #${roomNumber}</p>
                     </div>
                 </div>
                 <div class="room-card-content" style="padding: 16px;">
                     <div class="stat-row" style="margin-bottom: 6px;">Price per night: <b>₹${price}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Total Units: <b>${room.totalUnits || 1} rooms</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests</b></div>
+                    <div class="stat-row" style="margin-bottom: 6px;">Bed Type: <b>${bedType}</b></div>
+                    <div class="stat-row" style="margin-bottom: 6px;">Room Size: <b>${room.roomSize ? `${room.roomSize} sq. ft.` : 'Not set'}</b></div>
+                    <div class="room-detail-amenities">${amenityMarkup}</div>
                     <div class="stat-row" style="margin-bottom: 12px;">Status: <b style="color: ${available ? '#10B981' : '#EF4444'}">${available ? 'Available' : 'Closed/Blocked'}</b></div>
 
                     <div class="room-card-actions-v2" style="display: flex; gap: 8px;">
-                        <button class="btn btn-outline btn-sm" style="flex: 1;" onclick="window.toggleRoomAvailability('${room.roomNumber}')">${available ? 'Close Room' : 'Make Available'}</button>
-                        <button class="btn btn-danger btn-sm" onclick="window.deleteRoom('${room.roomNumber}')">Delete</button>
+                        <button class="btn btn-outline btn-sm" style="flex: 1;" onclick="window.toggleRoomAvailability(${roomNumberArgument})">${available ? 'Close Room' : 'Make Available'}</button>
+                        <button class="btn btn-danger btn-sm" onclick="window.deleteRoom(${roomNumberArgument})">Delete</button>
                     </div>
                 </div>
             </div>

@@ -1,4 +1,4 @@
-import { auth, db, getHotelId, createEmailAccount, signInWithEmail, signInWithGoogle, signOut } from './services/firebaseService.js?v=20261202-email-auth';
+import { auth, db, getHotelId, getStorage, createEmailAccount, signInWithEmail, signInWithGoogle, signOut } from './services/firebaseService.js?v=property-photo-upload';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -6,7 +6,13 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     renderPmsGrid
-} from './components/adminUI.js?v=20261203';
+} from './components/adminUI.js?v=room-details-v2';
+import {
+    DEFAULT_TAX_SETTINGS,
+    calculateBookingAmounts,
+    normalizeTaxSettings
+} from './utils/taxUtils.js?v=tax-settings';
+import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 
 let allRooms = [];
 let allBookings = [];
@@ -23,9 +29,17 @@ let pendingPhoneIsRegistered = false;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
 let hotelSetupComplete = false;
+let hotelSetupSkipped = false;
 let hotelSetupDetails = {};
 let hotelSetupExistingRoomCount = 0;
 let hotelSetupAttempt = 0;
+let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
+let currentGstNumber = '';
+let taxSettingsLoaded = false;
+let taxSettingsFormDirty = false;
+let currentRoomAmenities = normalizeRoomAmenities();
+let roomAmenitiesDirty = false;
+let roomAmenitiesLoaded = false;
 const activeRealtimeListeners = [];
 
 window.onload = () => {
@@ -48,7 +62,6 @@ window.onload = () => {
             defaultDate: new Date().setDate(new Date().getDate() + 1),
             onChange: calculateBookingTotal
         });
-        flatpickr("#dash-current-date", { dateFormat: "d F Y, l", defaultDate: "today" });
     }
 
     bindGlobalFunctions();
@@ -116,8 +129,18 @@ function resetHotelSetupState() {
     hotelSetupUserId = null;
     hotelSetupRequestInProgress = false;
     hotelSetupComplete = false;
+    hotelSetupSkipped = false;
     hotelSetupDetails = {};
     hotelSetupExistingRoomCount = 0;
+    currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
+    currentGstNumber = '';
+    taxSettingsLoaded = false;
+    taxSettingsFormDirty = false;
+    currentRoomAmenities = normalizeRoomAmenities();
+    roomAmenitiesDirty = false;
+    roomAmenitiesLoaded = false;
+    document.getElementById('save-room-amenities')?.setAttribute('disabled', '');
+    setRoomAmenitiesStatus('');
 }
 
 async function continueAfterPhoneVerification(user) {
@@ -127,7 +150,7 @@ async function continueAfterPhoneVerification(user) {
     }
     if (hotelSetupUserId === user.uid) {
         if (hotelSetupRequestInProgress) return;
-        if (hotelSetupComplete) showDashboardForUser(user);
+        if (hotelSetupComplete || hotelSetupSkipped) showDashboardForUser(user);
         else showHotelSetupForm(user, hotelSetupDetails);
         return;
     }
@@ -163,9 +186,10 @@ async function continueAfterPhoneVerification(user) {
         const rooms = roomsSnapshot.val() || {};
         hotelSetupExistingRoomCount = Object.keys(rooms).length;
         hotelSetupComplete = hotelSetupDetails.isSetupComplete === true;
+        hotelSetupSkipped = hotelSetupDetails.isSetupSkipped === true;
         hotelSetupRequestInProgress = false;
 
-        if (hotelSetupComplete) showDashboardForUser(user);
+        if (hotelSetupComplete || hotelSetupSkipped) showDashboardForUser(user);
         else showHotelSetupForm(user, hotelSetupDetails);
     } catch (error) {
         if (attempt !== hotelSetupAttempt) return;
@@ -190,7 +214,15 @@ function showHotelSetupForm(user, details) {
     document.getElementById('hotel-setup-loading')?.classList.add('hidden');
     document.getElementById('hotel-setup-form')?.classList.remove('hidden');
     document.getElementById('hotel-setup-retry')?.classList.add('hidden');
-    setHotelSetupStatus('Add your property details and room count to continue.');
+    document.getElementById('skip-hotel-setup')?.classList.toggle('hidden', hotelSetupComplete);
+    document.querySelector('.hotel-setup-skip-hint')?.classList.toggle('hidden', hotelSetupComplete);
+    setHotelSetupStatus(
+        hotelSetupComplete
+            ? 'Update your property details and room count.'
+            : hotelSetupSkipped
+                ? 'Finish setting up your property whenever you are ready.'
+                : 'Add your property details and room count to continue.'
+    );
 
     document.getElementById('setup-hotel-name').value = details.hotelName || '';
     document.getElementById('setup-owner-name').value = details.ownerName || user.displayName || '';
@@ -213,15 +245,35 @@ function showDashboardForUser(user) {
     document.getElementById('hotel-setup-view')?.classList.add('hidden');
     document.querySelector('.header-main')?.classList.remove('hidden');
     document.querySelector('main.container')?.classList.remove('hidden');
+    setDashboardDateTime();
     document.body.classList.toggle(
         'dashboard-theme-active',
         !document.getElementById('tab-dashboard')?.classList.contains('hidden')
     );
+    applyTaxSettingsFromDetails(hotelSetupDetails);
+    updatePropertySetupCard();
     if (activeFirebaseUserId !== user.uid) {
         stopRealtimeSync();
         activeFirebaseUserId = user.uid;
         startRealtimeSync();
     }
+}
+
+function setDashboardDateTime() {
+    const display = document.getElementById('dash-current-date');
+    if (!display) return;
+
+    const now = new Date();
+    display.dateTime = now.toISOString();
+    display.textContent = new Intl.DateTimeFormat('en-IN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    }).format(now);
 }
 
 function setHotelSetupStatus(message) {
@@ -285,7 +337,8 @@ async function saveHotelSetup(event) {
             [`hotels/${hotelId}/business_details/phone`]: phone.local,
             [`hotels/${hotelId}/business_details/email`]: email,
             [`hotels/${hotelId}/business_details/totalRooms`]: totalRooms,
-            [`hotels/${hotelId}/business_details/isSetupComplete`]: true
+            [`hotels/${hotelId}/business_details/isSetupComplete`]: true,
+            [`hotels/${hotelId}/business_details/isSetupSkipped`]: false
         };
 
         for (let index = 0; index < totalRooms; index += 1) {
@@ -304,14 +357,178 @@ async function saveHotelSetup(event) {
         }
 
         await db.ref().update(updates);
-        hotelSetupDetails = { ...hotelSetupDetails, isSetupComplete: true, hotelName, totalRooms };
+        hotelSetupDetails = {
+            ...hotelSetupDetails,
+            isSetupComplete: true,
+            isSetupSkipped: false,
+            hotelName,
+            ownerName,
+            hotelType,
+            address,
+            city,
+            state,
+            pinCode,
+            phone: phone.local,
+            email,
+            totalRooms
+        };
         hotelSetupComplete = true;
+        hotelSetupSkipped = false;
         setHotelSetupStatus('Setup complete. Opening your dashboard…');
         showDashboardForUser(user);
     } catch (error) {
         console.error('Hotel setup save failed:', error);
         setHotelSetupStatus('Hotel setup could not be saved.');
         setHotelSetupError(`Could not save hotel setup: ${error.message}`);
+    } finally {
+        if (saveButton) saveButton.disabled = false;
+    }
+}
+
+async function skipHotelSetup() {
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setHotelSetupError('Your verified sign-in session expired. Please sign in again.');
+        return;
+    }
+
+    const skipButton = document.getElementById('skip-hotel-setup');
+    if (skipButton) skipButton.disabled = true;
+    setHotelSetupStatus('Skipping setup for now…');
+    setHotelSetupError('');
+
+    try {
+        const hotelId = getHotelId();
+        await db.ref(`hotels/${hotelId}/business_details`).update({ isSetupSkipped: true });
+        if (auth.currentUser?.uid !== user.uid || hotelSetupUserId !== user.uid) return;
+
+        hotelSetupDetails = { ...hotelSetupDetails, isSetupSkipped: true };
+        hotelSetupSkipped = true;
+        showDashboardForUser(user);
+    } catch (error) {
+        console.error('Skipping hotel setup failed:', error);
+        setHotelSetupStatus('Hotel setup could not be skipped.');
+        setHotelSetupError(`Could not skip hotel setup: ${error.message}`);
+    } finally {
+        if (skipButton) skipButton.disabled = false;
+    }
+}
+
+function openHotelSetupFromProperty() {
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        showProfileAuthMessage('Your verified sign-in session expired. Please sign in again.');
+        return;
+    }
+    showHotelSetupForm(user, hotelSetupDetails);
+}
+
+function updatePropertySetupCard() {
+    const isComplete = hotelSetupDetails.isSetupComplete === true;
+    const status = document.getElementById('property-setup-status');
+    const action = document.getElementById('property-setup-action');
+    if (status) {
+        status.textContent = isComplete
+            ? 'Property setup is complete. You can update these details here anytime.'
+            : 'Property setup is not complete. You can finish it now or come back later.';
+    }
+    if (action) action.textContent = isComplete ? 'Edit property setup' : 'Complete property setup';
+}
+
+function setTaxSettingsStatus(message) {
+    const status = document.getElementById('tax-settings-status');
+    if (status) status.textContent = message;
+}
+
+function setTaxSettingsError(message) {
+    const error = document.getElementById('tax-settings-error');
+    if (error) error.textContent = message;
+}
+
+function applyTaxSettingsFromDetails(details = {}) {
+    try {
+        currentTaxSettings = normalizeTaxSettings(details);
+        currentGstNumber = details.gstNumber || '';
+        taxSettingsLoaded = true;
+        if (!taxSettingsFormDirty) {
+            const gstinInput = document.getElementById('tax-gstin');
+            const chargeInput = document.getElementById('tax-other-charge-percent');
+            const priceInput = document.getElementById('tax-price-inclusion');
+            if (gstinInput) gstinInput.value = currentGstNumber;
+            if (chargeInput) chargeInput.value = currentTaxSettings.otherChargePercent;
+            if (priceInput) priceInput.value = currentTaxSettings.priceIncludesTax ? 'included' : 'exclusive';
+        }
+        setTaxSettingsError('');
+        calculateBookingTotal();
+        return true;
+    } catch (error) {
+        console.error('Tax settings load failed:', error);
+        taxSettingsLoaded = false;
+        setTaxSettingsStatus('Tax settings could not be loaded.');
+        setTaxSettingsError(error.message);
+        return false;
+    }
+}
+
+async function loadCurrentTaxSettings() {
+    const hotelId = getHotelId();
+    const snapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
+    const details = snapshot.val() || {};
+    if (!applyTaxSettingsFromDetails(details)) {
+        throw new Error('Review the saved tax settings before creating a booking.');
+    }
+    return currentTaxSettings;
+}
+
+async function saveTaxSettings(event) {
+    event.preventDefault();
+    setTaxSettingsError('');
+
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setTaxSettingsError('Your verified sign-in session expired. Please sign in again.');
+        return;
+    }
+
+    const gstNumber = document.getElementById('tax-gstin').value.trim().toUpperCase();
+    const otherChargePercent = Number(document.getElementById('tax-other-charge-percent').value);
+    const priceMode = document.getElementById('tax-price-inclusion').value;
+    if (gstNumber && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(gstNumber)) {
+        setTaxSettingsError('Enter a valid 15-character GSTIN, or leave the field blank.');
+        return;
+    }
+    if (!Number.isFinite(otherChargePercent) || otherChargePercent < 0 || otherChargePercent > 100) {
+        setTaxSettingsError('Other charge must be between 0 and 100 percent.');
+        return;
+    }
+    if (!['included', 'exclusive'].includes(priceMode)) {
+        setTaxSettingsError('Choose whether room prices include GST.');
+        return;
+    }
+
+    const saveButton = document.getElementById('save-tax-settings');
+    if (saveButton) saveButton.disabled = true;
+    setTaxSettingsStatus('Saving tax settings…');
+
+    const hotelId = getHotelId();
+    const taxSettings = {
+        priceIncludesTax: priceMode === 'included',
+        otherChargePercent
+    };
+    try {
+        await db.ref().update({
+            [`hotels/${hotelId}/business_details/gstNumber`]: gstNumber,
+            [`hotels/${hotelId}/business_details/taxSettings/priceIncludesTax`]: taxSettings.priceIncludesTax,
+            [`hotels/${hotelId}/business_details/taxSettings/otherChargePercent`]: taxSettings.otherChargePercent
+        });
+        hotelSetupDetails = { ...hotelSetupDetails, gstNumber, taxSettings };
+        taxSettingsFormDirty = false;
+        applyTaxSettingsFromDetails(hotelSetupDetails);
+        setTaxSettingsStatus('Tax settings saved and will apply to new bookings.');
+    } catch (error) {
+        console.error('Saving tax settings failed:', error);
+        setTaxSettingsStatus('Tax settings could not be saved.');
+        setTaxSettingsError(`Could not save tax settings: ${error.message}`);
     } finally {
         if (saveButton) saveButton.disabled = false;
     }
@@ -666,10 +883,27 @@ function startRealtimeSync() {
     // Business Details
     watchRealtime(db.ref(`hotels/${hotelId}/business_details`), snap => {
         const d = snap.val() || { hotelName: "Stay Desk", address: "Varanasi" };
+        hotelSetupDetails = { ...hotelSetupDetails, ...d };
+        hotelSetupComplete = d.isSetupComplete === true;
+        hotelSetupSkipped = d.isSetupSkipped === true;
+        applyTaxSettingsFromDetails(d);
+        if (!roomAmenitiesDirty) renderRoomAmenities(d.roomAmenities);
+        roomAmenitiesLoaded = true;
+        const saveAmenitiesButton = document.getElementById('save-room-amenities');
+        if (saveAmenitiesButton) saveAmenitiesButton.disabled = false;
         const nameEl = document.getElementById('header-hotel-name');
         if (nameEl) nameEl.innerText = d.hotelName || "Stay Desk";
         const welcomeEl = document.getElementById('welcome-text');
         if (welcomeEl) welcomeEl.innerText = `Good Morning, ${d.hotelName || 'Manager'}`;
+        updatePropertySetupCard();
+    }, error => {
+        console.error('Property settings read failed:', error);
+        setRoomAmenitiesStatus(`Could not load saved room amenities: ${error.message}`, true);
+    });
+
+    watchRealtime(db.ref(`hotels/${hotelId}/property_photos/main_gallery`), renderPropertyPhotos, error => {
+        console.error('Property photo gallery read failed:', error);
+        setPropertyPhotoStatus(`Could not load property photos: ${error.message}`, true);
     });
 
     // Rooms
@@ -700,9 +934,292 @@ function startRealtimeSync() {
     });
 }
 
-function watchRealtime(reference, callback) {
-    reference.on('value', callback);
+function watchRealtime(reference, callback, cancelCallback) {
+    reference.on('value', callback, cancelCallback);
     activeRealtimeListeners.push({ reference, callback });
+}
+
+function renderPropertyPhotos(snapshot) {
+    const gallery = document.getElementById('main-gallery-grid');
+    if (!gallery) return;
+
+    gallery.replaceChildren();
+    if (!snapshot.exists()) {
+        const emptyState = document.createElement('p');
+        emptyState.className = 'gallery-empty-state';
+        emptyState.textContent = 'No property photos uploaded yet.';
+        gallery.appendChild(emptyState);
+        return;
+    }
+
+    let renderedPhotoCount = 0;
+    snapshot.forEach(photoSnapshot => {
+        const photo = photoSnapshot.val();
+        if (!photo || typeof photo.downloadURL !== 'string' || typeof photo.storagePath !== 'string') return;
+
+        let imageUrl;
+        try {
+            imageUrl = new URL(photo.downloadURL);
+        } catch {
+            console.error('Skipping property photo with an invalid download URL:', photoSnapshot.key);
+            return;
+        }
+        if (imageUrl.protocol !== 'https:') {
+            console.error('Skipping property photo with an unsupported download URL:', photoSnapshot.key);
+            return;
+        }
+
+        const box = document.createElement('div');
+        box.className = 'photo-box';
+        const image = document.createElement('img');
+        image.src = imageUrl.href;
+        image.alt = photo.name || 'Property photo';
+        image.loading = 'lazy';
+
+        const removeButton = document.createElement('button');
+        removeButton.className = 'photo-remove-btn';
+        removeButton.type = 'button';
+        removeButton.textContent = 'Remove';
+        removeButton.setAttribute('aria-label', `Remove ${photo.name || 'property photo'}`);
+        removeButton.addEventListener('click', () => {
+            void removePropertyPhoto(photoSnapshot.key, photo.storagePath, removeButton);
+        });
+
+        box.append(image, removeButton);
+        gallery.appendChild(box);
+        renderedPhotoCount += 1;
+    });
+
+    if (renderedPhotoCount === 0) {
+        const emptyState = document.createElement('p');
+        emptyState.className = 'gallery-empty-state';
+        emptyState.textContent = 'No valid property photos found.';
+        gallery.appendChild(emptyState);
+    }
+}
+
+function renderRoomAmenities(savedAmenities) {
+    const container = document.getElementById('amenities-list');
+    if (!container) return;
+
+    currentRoomAmenities = normalizeRoomAmenities(savedAmenities);
+    container.replaceChildren();
+
+    ROOM_AMENITIES.forEach(amenity => {
+        const row = document.createElement('div');
+        row.className = 'amenity-item';
+        row.dataset.amenityId = amenity.id;
+
+        const name = document.createElement('span');
+        name.className = 'amenity-name';
+        name.textContent = `${amenity.icon} ${amenity.label}`;
+
+        const options = document.createElement('div');
+        options.className = 'segmented-control';
+        options.setAttribute('role', 'group');
+        options.setAttribute('aria-label', `${amenity.label} in rooms`);
+
+        [
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' }
+        ].forEach(option => {
+            const button = document.createElement('button');
+            const isSelected = currentRoomAmenities[amenity.id] === (option.value === 'yes');
+            button.className = `seg-btn${isSelected ? ' active' : ''}`;
+            button.type = 'button';
+            button.dataset.amenityValue = option.value;
+            button.textContent = option.label;
+            button.setAttribute('aria-pressed', String(isSelected));
+            options.appendChild(button);
+        });
+
+        row.append(name, options);
+        container.appendChild(row);
+    });
+}
+
+function setRoomAmenitiesStatus(message, isError = false) {
+    const status = document.getElementById('room-amenities-status');
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('is-error', isError);
+}
+
+async function saveRoomAmenities() {
+    if (!roomAmenitiesLoaded) {
+        setRoomAmenitiesStatus('Room amenities are still loading. Please wait before saving.', true);
+        return;
+    }
+
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setRoomAmenitiesStatus('Your verified sign-in session expired. Please sign in again.', true);
+        return;
+    }
+
+    const saveButton = document.getElementById('save-room-amenities');
+    if (saveButton) saveButton.disabled = true;
+    setRoomAmenitiesStatus('Saving room amenities…');
+
+    try {
+        const amenitiesToSave = { ...currentRoomAmenities };
+        await db.ref(`hotels/${getHotelId()}/business_details/roomAmenities`).set(amenitiesToSave);
+        roomAmenitiesDirty = ROOM_AMENITIES.some(amenity =>
+            currentRoomAmenities[amenity.id] !== amenitiesToSave[amenity.id]
+        );
+        setRoomAmenitiesStatus(
+            roomAmenitiesDirty
+                ? 'Saved. You have additional unsaved changes.'
+                : 'Room amenities saved and updated on the guest website.'
+        );
+    } catch (error) {
+        console.error('Saving room amenities failed:', error);
+        setRoomAmenitiesStatus(`Room amenities could not be saved: ${error.message}`, true);
+    } finally {
+        if (saveButton) saveButton.disabled = false;
+    }
+}
+
+function setPropertyPhotoStatus(message, isError = false) {
+    const status = document.getElementById('property-photo-status');
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('is-error', isError);
+}
+
+function getVerifiedPhotoUploadUser() {
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setPropertyPhotoStatus('Your verified sign-in session expired. Please sign in again.', true);
+        return null;
+    }
+    return user;
+}
+
+function openPropertyPhotoPicker() {
+    if (!getVerifiedPhotoUploadUser()) return;
+    document.getElementById('property-photo-input')?.click();
+}
+
+async function uploadPropertyPhotos(event) {
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
+    if (files.length === 0) return;
+
+    const user = getVerifiedPhotoUploadUser();
+    if (!user) {
+        input.value = '';
+        return;
+    }
+
+    if (files.length > 10) {
+        setPropertyPhotoStatus('Choose no more than 10 photos at a time.', true);
+        input.value = '';
+        return;
+    }
+
+    const maxFileSize = 10 * 1024 * 1024;
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const invalidFile = files.find(file => !allowedTypes.has(file.type) || file.size <= 0 || file.size > maxFileSize);
+    if (invalidFile) {
+        setPropertyPhotoStatus(
+            `${invalidFile.name} is not a supported image or exceeds the 10 MB limit.`,
+            true
+        );
+        input.value = '';
+        return;
+    }
+
+    const uploadButton = document.getElementById('property-photo-picker');
+    if (uploadButton) uploadButton.disabled = true;
+    input.disabled = true;
+
+    const hotelId = getHotelId();
+    const galleryRef = db.ref(`hotels/${hotelId}/property_photos/main_gallery`);
+    try {
+        const storage = getStorage();
+        for (const [index, file] of files.entries()) {
+            setPropertyPhotoStatus(`Uploading photo ${index + 1} of ${files.length}: ${file.name} (0%)`);
+            const photoRef = galleryRef.push();
+            const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+            const storagePath = `hotels/${hotelId}/property/main-gallery/${photoRef.key}.${extension}`;
+            const storageRef = storage.ref(storagePath);
+            const uploadTask = storageRef.put(file, { contentType: file.type });
+
+            try {
+                await new Promise((resolve, reject) => {
+                    uploadTask.on(
+                        'state_changed',
+                        snapshot => {
+                            const percent = Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100);
+                            setPropertyPhotoStatus(
+                                `Uploading photo ${index + 1} of ${files.length}: ${file.name} (${percent}%)`
+                            );
+                        },
+                        reject,
+                        resolve
+                    );
+                });
+
+                const downloadURL = await uploadTask.snapshot.ref.getDownloadURL();
+                await photoRef.set({
+                    name: file.name,
+                    downloadURL,
+                    storagePath,
+                    contentType: file.type,
+                    size: file.size,
+                    uploadedAt: Date.now(),
+                    uploadedBy: user.uid
+                });
+            } catch (error) {
+                try {
+                    await storageRef.delete();
+                } catch (cleanupError) {
+                    if (cleanupError.code !== 'storage/object-not-found') {
+                        console.error('Uploaded property photo cleanup failed:', cleanupError);
+                    }
+                }
+                throw error;
+            }
+        }
+
+        setPropertyPhotoStatus(`${files.length} photo${files.length === 1 ? '' : 's'} uploaded successfully.`);
+    } catch (error) {
+        console.error('Property photo upload failed:', error);
+        setPropertyPhotoStatus(`Photo upload failed: ${error.message}`, true);
+    } finally {
+        input.value = '';
+        input.disabled = false;
+        if (uploadButton) uploadButton.disabled = false;
+    }
+}
+
+async function removePropertyPhoto(photoId, storagePath, removeButton) {
+    if (!getVerifiedPhotoUploadUser()) return;
+    if (!confirm('Remove this property photo?')) return;
+
+    const hotelId = getHotelId();
+    if (!storagePath.startsWith(`hotels/${hotelId}/property/main-gallery/`)) {
+        setPropertyPhotoStatus('This photo is not stored in this property gallery.', true);
+        return;
+    }
+
+    if (removeButton) removeButton.disabled = true;
+    try {
+        const storageRef = getStorage().ref(storagePath);
+        try {
+            await storageRef.delete();
+        } catch (error) {
+            if (error.code !== 'storage/object-not-found') throw error;
+        }
+        await db.ref(`hotels/${hotelId}/property_photos/main_gallery/${photoId}`).remove();
+        setPropertyPhotoStatus('Property photo removed.');
+    } catch (error) {
+        console.error('Property photo removal failed:', error);
+        setPropertyPhotoStatus(`Photo could not be removed: ${error.message}`, true);
+    } finally {
+        if (removeButton) removeButton.disabled = false;
+    }
 }
 
 function stopRealtimeSync() {
@@ -761,26 +1278,116 @@ function calculateBookingTotal() {
     const nightsEl = document.getElementById('mb-nights');
     if (nightsEl) nightsEl.value = nights;
 
-    const rent = parseFloat(document.getElementById('mb-rent')?.value || 0);
-    const discount = parseFloat(document.getElementById('mb-discount')?.value || 0);
-
-    let subtotal = rent * nights;
-    let finalTotal = Math.max(0, subtotal - (subtotal * (discount / 100)));
-
+    const rent = Number(document.getElementById('mb-rent')?.value);
+    const discount = Number(document.getElementById('mb-discount')?.value);
     const totalEl = document.getElementById('mb-total');
-    if (totalEl) totalEl.value = Math.round(finalTotal);
+    const breakdownEl = document.getElementById('mb-tax-breakdown');
+    const confirmButton = document.getElementById('mb-confirm-booking');
+    if (!Number.isFinite(rent) || rent < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) {
+        if (totalEl) totalEl.value = '';
+        if (breakdownEl) breakdownEl.textContent = 'Enter a valid room rent and discount (0–100%).';
+        if (confirmButton) confirmButton.disabled = true;
+        return null;
+    }
+
+    let amounts;
+    try {
+        amounts = calculateBookingAmounts({
+            roomRent: rent,
+            nights,
+            discountPercent: discount,
+            taxSettings: currentTaxSettings
+        });
+    } catch (error) {
+        console.error('Booking amount calculation failed:', error);
+        if (totalEl) totalEl.value = '';
+        if (breakdownEl) breakdownEl.textContent = `Unable to calculate booking total: ${error.message}`;
+        if (confirmButton) confirmButton.disabled = true;
+        return null;
+    }
+
+    if (totalEl) totalEl.value = String(amounts.totalAmount);
+    const formatCurrency = amount => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    if (breakdownEl) {
+        const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
+        const otherChargeText = amounts.otherChargePercent > 0
+            ? `Other charge ${amounts.otherChargePercent}%: ${formatCurrency(amounts.otherChargeAmount)}.`
+            : 'No other charge.';
+        const itcText = amounts.itcEligible ? 'ITC available.' : 'ITC not available.';
+        breakdownEl.textContent =
+            `${amounts.gstRate}% GST ${taxMode} (${formatCurrency(amounts.gstAmount)}). ${otherChargeText} ${itcText}`;
+        if (!taxSettingsLoaded) breakdownEl.textContent = `Loading saved tax settings. ${breakdownEl.textContent}`;
+    }
+    if (confirmButton) confirmButton.disabled = !taxSettingsLoaded;
 
     const fullPay = document.getElementById('mb-full-pay')?.checked;
     const advanceEl = document.getElementById('mb-advance');
     if (fullPay && advanceEl) {
-        advanceEl.value = Math.round(finalTotal);
+        advanceEl.value = String(amounts.totalAmount);
     }
 
-    const advance = parseFloat(advanceEl?.value || 0);
-    const remaining = Math.max(0, finalTotal - advance);
+    const advance = Number(advanceEl?.value || 0);
+    const remaining = Math.max(0, amounts.totalAmount - advance);
 
     const remEl = document.getElementById('mb-remaining');
-    if (remEl) remEl.value = Math.round(remaining);
+    if (remEl) remEl.value = String(Math.round((remaining + Number.EPSILON) * 100) / 100);
+    return amounts;
+}
+
+function setRoomFormStatus(message, isError = false) {
+    const status = document.getElementById('room-form-status');
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('is-error', isError);
+}
+
+function getVerifiedRoomPhotoUploadUser() {
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setRoomFormStatus('Your verified sign-in session expired. Please sign in again.', true);
+        return null;
+    }
+    return user;
+}
+
+async function uploadRoomPhoto(file, roomNumber) {
+    const hotelId = getHotelId();
+    const imageId = db.ref(`hotels/${hotelId}/room_images`).push().key;
+    if (!imageId) throw new Error('Could not create an image identifier.');
+
+    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+    const storagePath = `hotels/${hotelId}/rooms/${roomNumber}/${imageId}.${extension}`;
+    const storageRef = getStorage().ref(storagePath);
+    const uploadTask = storageRef.put(file, { contentType: file.type });
+
+    try {
+        await new Promise((resolve, reject) => {
+            uploadTask.on(
+                'state_changed',
+                snapshot => {
+                    const percent = Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100);
+                    setRoomFormStatus(`Uploading room photo (${percent}%)…`);
+                },
+                reject,
+                resolve
+            );
+        });
+
+        return {
+            downloadURL: await uploadTask.snapshot.ref.getDownloadURL(),
+            storagePath,
+            storageRef
+        };
+    } catch (error) {
+        try {
+            await storageRef.delete();
+        } catch (cleanupError) {
+            if (cleanupError.code !== 'storage/object-not-found') {
+                console.error('Failed room photo cleanup after upload error:', cleanupError);
+            }
+        }
+        throw error;
+    }
 }
 
 function bindGlobalFunctions() {
@@ -850,12 +1457,38 @@ function bindGlobalFunctions() {
     window.sendPhoneOtp = sendPhoneOtp;
     window.verifyPhoneOtp = verifyPhoneOtp;
     window.saveHotelSetup = saveHotelSetup;
+    window.saveTaxSettings = saveTaxSettings;
+    window.skipHotelSetup = skipHotelSetup;
     window.retryHotelSetupCheck = () => {
         const user = auth.currentUser;
         if (!user) return;
         resetHotelSetupState();
         void continueAfterPhoneVerification(user);
     };
+    window.openHotelSetupFromProperty = openHotelSetupFromProperty;
+    window.openPropertyPhotoPicker = openPropertyPhotoPicker;
+    window.uploadPropertyPhotos = uploadPropertyPhotos;
+    document.getElementById('amenities-list')?.addEventListener('click', event => {
+        const button = event.target.closest('button[data-amenity-value]');
+        const row = button?.closest('[data-amenity-id]');
+        if (!button || !row || !ROOM_AMENITIES.some(amenity => amenity.id === row.dataset.amenityId)) return;
+
+        const amenityId = row.dataset.amenityId;
+        currentRoomAmenities[amenityId] = button.dataset.amenityValue === 'yes';
+        row.querySelectorAll('button[data-amenity-value]').forEach(option => {
+            const isSelected = currentRoomAmenities[amenityId] === (option.dataset.amenityValue === 'yes');
+            option.classList.toggle('active', isSelected);
+            option.setAttribute('aria-pressed', String(isSelected));
+        });
+        roomAmenitiesDirty = true;
+        setRoomAmenitiesStatus('You have unsaved changes. Save to apply these amenities.');
+    });
+    document.getElementById('save-room-amenities')?.addEventListener('click', () => {
+        void saveRoomAmenities();
+    });
+    document.getElementById('tax-settings-form')?.addEventListener('input', () => {
+        taxSettingsFormDirty = true;
+    });
     window.retryPhoneLookup = () => {
         const user = auth.currentUser;
         if (!user) return;
@@ -987,7 +1620,7 @@ function bindGlobalFunctions() {
         calculateBookingTotal();
     };
 
-    window.submitManualBooking = () => {
+    window.submitManualBooking = async () => {
         const guestName = document.getElementById('mb-guest-name')?.value.trim();
         const guestContact = document.getElementById('mb-guest-contact')?.value.trim();
         const roomType = document.getElementById('mb-room-type')?.value;
@@ -1000,47 +1633,63 @@ function bindGlobalFunctions() {
         }
 
         const hotelId = getHotelId();
-        const bookingId = "bk_" + Date.now();
-        const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
+        const confirmButton = document.getElementById('mb-confirm-booking');
+        if (confirmButton) confirmButton.disabled = true;
+        try {
+            await loadCurrentTaxSettings();
+            const amounts = calculateBookingTotal();
+            if (!amounts) throw new Error('Review the room rent and discount before saving.');
 
-        const checkInDate = checkInVal ? new Date(checkInVal).getTime() : Date.now();
-        const checkOutDate = checkOutVal ? new Date(checkOutVal).getTime() : Date.now() + 86400000;
+            const bookingId = `bk_${Date.now()}`;
+            const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
+            const checkInDate = checkInVal ? new Date(checkInVal).getTime() : Date.now();
+            const checkOutDate = checkOutVal ? new Date(checkOutVal).getTime() : Date.now() + 86400000;
+            const rent = Number(document.getElementById('mb-rent')?.value || 0);
+            const advance = Number(document.getElementById('mb-advance')?.value || 0);
+            const discount = Number(document.getElementById('mb-discount')?.value || 0);
 
-        const rent = parseFloat(document.getElementById('mb-rent')?.value || 0);
-        const total = parseFloat(document.getElementById('mb-total')?.value || 0);
-        const advance = parseFloat(document.getElementById('mb-advance')?.value || 0);
+            const newBooking = {
+                id: bookingId,
+                bookingNumber: bookingNum,
+                hotelId,
+                roomNumber: roomType || '101',
+                roomType: roomType || 'Deluxe Room',
+                roomQuantity: 1,
+                guestName,
+                guestPhone: guestContact || '',
+                checkInDate,
+                checkOutDate,
+                roomRent: rent,
+                roomSubtotal: amounts.roomSubtotal,
+                discount,
+                discountAmount: amounts.discountAmount,
+                otherChargePercent: amounts.otherChargePercent,
+                otherChargeAmount: amounts.otherChargeAmount,
+                taxableAmount: amounts.taxableAmount,
+                gstRate: amounts.gstRate,
+                gstAmount: amounts.gstAmount,
+                priceIncludesTax: amounts.priceIncludesTax,
+                itcEligible: amounts.itcEligible,
+                gstNumber: currentGstNumber,
+                totalAmount: amounts.totalAmount,
+                advancePaid: advance,
+                paymentMode: 'Cash',
+                numberOfGuests: parseInt(document.getElementById('mb-adults')?.value || 2),
+                status: 'BOOKED',
+                bookingAgent: 'Manual Admin Portal',
+                isFullPay: advance >= amounts.totalAmount,
+                timestamp: Date.now()
+            };
 
-        const newBooking = {
-            id: bookingId,
-            bookingNumber: bookingNum,
-            hotelId: hotelId,
-            roomNumber: roomType || "101",
-            roomType: roomType || "Deluxe Room",
-            roomQuantity: 1,
-            guestName: guestName,
-            guestPhone: guestContact || "",
-            checkInDate: checkInDate,
-            checkOutDate: checkOutDate,
-            roomRent: rent,
-            totalAmount: total,
-            advancePaid: advance,
-            paymentMode: "Cash",
-            numberOfGuests: parseInt(document.getElementById('mb-adults')?.value || 2),
-            status: "BOOKED",
-            bookingAgent: "Manual Admin Portal",
-            discount: parseFloat(document.getElementById('mb-discount')?.value || 0),
-            isFullPay: advance >= total,
-            timestamp: Date.now()
-        };
-
-        db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking, (err) => {
-            if (err) {
-                alert("Error saving booking: " + err.message);
-            } else {
-                alert("Booking Created Successfully! ID: " + bookingNum);
-                window.closeManualBooking();
-            }
-        });
+            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking);
+            alert(`Booking Created Successfully! ID: ${bookingNum}`);
+            window.closeManualBooking();
+        } catch (error) {
+            console.error('Manual booking save failed:', error);
+            alert(`Booking could not be saved: ${error.message}`);
+        } finally {
+            if (confirmButton) confirmButton.disabled = !taxSettingsLoaded;
+        }
     };
 
     window.updateBookingStatus = (id, newStatus) => {
@@ -1059,29 +1708,64 @@ function bindGlobalFunctions() {
         const container = document.getElementById('add-room-form-container');
         if (container) {
             container.innerHTML = `
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-weight: bold; display: block; margin-bottom: 4px;">Room Type / Name</label>
-                    <input type="text" id="new-room-type" class="form-input-text" placeholder="E.g. Deluxe Room" style="width:100%; padding: 8px; border: 1px solid #CCC; border-radius: 4px;">
-                </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-weight: bold; display: block; margin-bottom: 4px;">Room Number / Identifier</label>
-                    <input type="text" id="new-room-number" class="form-input-text" placeholder="E.g. 101" style="width:100%; padding: 8px; border: 1px solid #CCC; border-radius: 4px;">
-                </div>
-                <div class="form-row-flex" style="display:flex; gap:10px; margin-bottom: 12px;">
-                    <div style="flex:1;">
-                        <label style="font-weight: bold; display: block; margin-bottom: 4px;">Base Price (₹)</label>
-                        <input type="number" id="new-room-price" class="form-input-text" value="2000" style="width:100%; padding: 8px; border: 1px solid #CCC; border-radius: 4px;">
+                <div class="room-form-grid">
+                    <div class="form-group">
+                        <label for="new-room-type">Room Type / Name</label>
+                        <input type="text" id="new-room-type" class="form-input-text" placeholder="E.g. Deluxe Room" required>
                     </div>
-                    <div style="flex:1;">
-                        <label style="font-weight: bold; display: block; margin-bottom: 4px;">Total Units</label>
-                        <input type="number" id="new-room-units" class="form-input-text" value="5" style="width:100%; padding: 8px; border: 1px solid #CCC; border-radius: 4px;">
+                    <div class="form-group">
+                        <label for="new-room-number">Room Number / Identifier</label>
+                        <input type="text" id="new-room-number" class="form-input-text" placeholder="E.g. 101" required>
                     </div>
+                    <div class="form-group">
+                        <label for="new-room-price">Base Price (₹ per night)</label>
+                        <input type="number" id="new-room-price" class="form-input-text" value="2000" min="0" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-room-units">Total Units</label>
+                        <input type="number" id="new-room-units" class="form-input-text" value="1" min="1" step="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-room-bed-type">Bed Type</label>
+                        <input type="text" id="new-room-bed-type" class="form-input-text" value="King Bed" placeholder="E.g. 1 King Bed" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-room-size">Room Size (sq. ft.)</label>
+                        <input type="number" id="new-room-size" class="form-input-text" value="250" min="1" step="0.1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-room-max-guests">Maximum Guests</label>
+                        <input type="number" id="new-room-max-guests" class="form-input-text" value="4" min="1" step="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-room-photo">Room Photo (JPG, PNG or WebP; up to 10 MB)</label>
+                        <input type="file" id="new-room-photo" class="form-input-text" accept="image/jpeg,image/png,image/webp">
+                    </div>
+                    <div class="form-group room-form-grid-full">
+                        <label for="new-room-img">Image URL (Optional alternative)</label>
+                        <input type="url" id="new-room-img" class="form-input-text" placeholder="https://...">
+                        <small class="room-form-help">An uploaded photo takes precedence over this URL.</small>
+                    </div>
+                    <fieldset class="room-specific-amenities room-form-grid-full">
+                        <legend>Room Amenities</legend>
+                        <p>Choose amenities for this room. Property-wide selections are preselected as a starting point.</p>
+                        <div class="room-specific-amenity-grid">
+                            ${ROOM_AMENITIES.map(amenity => `
+                                <label class="room-specific-amenity">
+                                    <input type="checkbox" id="new-room-amenity-${amenity.id}" ${currentRoomAmenities[amenity.id] ? 'checked' : ''}>
+                                    <span>${amenity.icon} ${amenity.label}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </fieldset>
                 </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-weight: bold; display: block; margin-bottom: 4px;">Image URL (Optional)</label>
-                    <input type="text" id="new-room-img" class="form-input-text" placeholder="https://..." style="width:100%; padding: 8px; border: 1px solid #CCC; border-radius: 4px;">
-                </div>
+                <p id="room-form-status" class="room-form-status" role="status" aria-live="polite"></p>
             `;
+
+            document.getElementById('new-room-photo')?.addEventListener('change', event => {
+                const file = event.currentTarget.files?.[0];
+                setRoomFormStatus(file ? `Selected photo: ${file.name}. It will upload when you save.` : '');
+            });
         }
         document.getElementById('add-room-modal').classList.remove('hidden');
     };
@@ -1090,35 +1774,106 @@ function bindGlobalFunctions() {
         document.getElementById('add-room-modal').classList.add('hidden');
     };
 
-    window.saveNewRoom = () => {
-        const roomType = document.getElementById('new-room-type')?.value.trim() || 'Standard Room';
-        const roomNum = document.getElementById('new-room-number')?.value.trim() || roomType.replace(/\s+/g, '_');
-        const price = parseFloat(document.getElementById('new-room-price')?.value || 2000);
-        const units = parseInt(document.getElementById('new-room-units')?.value || 1);
-        const img = document.getElementById('new-room-img')?.value.trim() || '';
+    window.saveNewRoom = async () => {
+        const roomType = document.getElementById('new-room-type')?.value.trim() || '';
+        const roomNum = document.getElementById('new-room-number')?.value.trim() || '';
+        const priceValue = document.getElementById('new-room-price')?.value ?? '';
+        const price = Number(priceValue);
+        const units = Number(document.getElementById('new-room-units')?.value);
+        const bedType = document.getElementById('new-room-bed-type')?.value.trim() || '';
+        const roomSize = Number(document.getElementById('new-room-size')?.value);
+        const maxGuests = Number(document.getElementById('new-room-max-guests')?.value);
+        const imageUrl = document.getElementById('new-room-img')?.value.trim() || '';
+        const imageFile = document.getElementById('new-room-photo')?.files?.[0] || null;
 
-        const hotelId = getHotelId();
-        const roomObj = {
-            roomNumber: roomNum,
-            roomType: roomType,
-            basePrice: price,
-            totalUnits: units,
-            hotelId: hotelId,
-            imageUrl: img,
-            isAvailable: true,
-            maxGuests: 4,
-            maxAdults: 2,
-            maxChildren: 2
-        };
-
-        db.ref(`hotels/${hotelId}/rooms/${roomNum}`).set(roomObj, (err) => {
-            if (err) {
-                alert("Error saving room: " + err.message);
-            } else {
-                alert("Room Saved Successfully!");
-                window.closeAddRoomModal();
+        if (!roomType || !roomNum || !bedType) {
+            setRoomFormStatus('Enter a room name, room number, and bed type.', true);
+            return;
+        }
+        if (!/^[A-Za-z0-9 _-]+$/.test(roomNum)) {
+            setRoomFormStatus('Use only letters, numbers, spaces, hyphens, and underscores for the room number.', true);
+            return;
+        }
+        if (allRooms.some(room => String(room.roomNumber) === roomNum)) {
+            setRoomFormStatus(`Room number ${roomNum} already exists. Choose a different identifier.`, true);
+            return;
+        }
+        if (priceValue === '' || !Number.isFinite(price) || price < 0 || !Number.isInteger(units) || units < 1 ||
+            !Number.isFinite(roomSize) || roomSize <= 0 || !Number.isInteger(maxGuests) || maxGuests < 1) {
+            setRoomFormStatus('Enter a valid price, units, room size, and guest capacity.', true);
+            return;
+        }
+        if (imageUrl) {
+            try {
+                if (new URL(imageUrl).protocol !== 'https:') throw new Error('Use an HTTPS image URL.');
+            } catch (error) {
+                setRoomFormStatus(`Enter a valid HTTPS image URL: ${error.message}`, true);
+                return;
             }
-        });
+        }
+        if (imageFile && (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) ||
+            imageFile.size <= 0 || imageFile.size > 10 * 1024 * 1024)) {
+            setRoomFormStatus('Choose a JPG, PNG, or WebP image smaller than 10 MB.', true);
+            return;
+        }
+
+        const user = imageFile ? getVerifiedRoomPhotoUploadUser() : null;
+        if (imageFile && !user) return;
+
+        const saveButton = document.getElementById('save-new-room-button');
+        const closeButton = document.getElementById('close-add-room-modal');
+        if (saveButton) saveButton.disabled = true;
+        if (closeButton) closeButton.disabled = true;
+
+        let uploadedPhoto = null;
+        const hotelId = getHotelId();
+        const amenities = normalizeRoomAmenities(Object.fromEntries(
+            ROOM_AMENITIES.map(amenity => [
+                amenity.id,
+                document.getElementById(`new-room-amenity-${amenity.id}`)?.checked === true
+            ])
+        ));
+
+        try {
+            if (imageFile) uploadedPhoto = await uploadRoomPhoto(imageFile, roomNum);
+            const roomObj = {
+                roomNumber: roomNum,
+                roomType,
+                basePrice: price,
+                totalUnits: units,
+                hotelId,
+                imageUrl: uploadedPhoto?.downloadURL || imageUrl,
+                ...(uploadedPhoto ? { imageStoragePath: uploadedPhoto.storagePath } : {}),
+                isAvailable: true,
+                maxGuests,
+                bedType,
+                roomSize,
+                amenities
+            };
+
+            setRoomFormStatus('Saving room details…');
+            await db.ref(`hotels/${hotelId}/rooms/${roomNum}`).set(roomObj);
+            setRoomFormStatus('Room details saved successfully.');
+            window.closeAddRoomModal();
+        } catch (error) {
+            console.error('Room details save failed:', error);
+            let cleanupFailed = false;
+            if (uploadedPhoto) {
+                try {
+                    await uploadedPhoto.storageRef.delete();
+                } catch (cleanupError) {
+                    cleanupFailed = true;
+                    console.error('Uploaded room photo cleanup failed:', cleanupError);
+                }
+            }
+            setRoomFormStatus(
+                `Room could not be saved: ${error.message}${cleanupFailed ? ' Uploaded photo cleanup also failed; contact support.' : ''}`,
+                true
+            );
+        } finally {
+            if (saveButton) saveButton.disabled = false;
+            if (closeButton) closeButton.disabled = false;
+        }
     };
 
     window.toggleRoomAvailability = (roomNumber) => {
@@ -1129,10 +1884,29 @@ function bindGlobalFunctions() {
         }
     };
 
-    window.deleteRoom = (roomNumber) => {
-        if (confirm(`Delete room type #${roomNumber}?`)) {
-            const hotelId = getHotelId();
-            db.ref(`hotels/${hotelId}/rooms/${roomNumber}`).remove();
+    window.deleteRoom = async roomNumber => {
+        if (!confirm(`Delete room type #${roomNumber}?`)) return;
+
+        const hotelId = getHotelId();
+        const room = allRooms.find(item => item.roomNumber === roomNumber);
+        try {
+            await db.ref(`hotels/${hotelId}/rooms/${roomNumber}`).remove();
+            if (room?.imageStoragePath) {
+                const expectedPrefix = `hotels/${hotelId}/rooms/${roomNumber}/`;
+                if (!room.imageStoragePath.startsWith(expectedPrefix)) {
+                    throw new Error('Room was deleted, but its photo path was not valid for this room.');
+                }
+                try {
+                    await getStorage().ref(room.imageStoragePath).delete();
+                } catch (error) {
+                    if (error.code !== 'storage/object-not-found') {
+                        throw new Error(`Room was deleted, but its photo could not be removed: ${error.message}`);
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Room deletion failed:', error);
+            alert(error.message);
         }
     };
 

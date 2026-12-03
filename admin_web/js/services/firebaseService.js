@@ -11,6 +11,7 @@ try {
 
 export const db = firebase.database();
 export const auth = firebase.auth();
+export const getStorage = () => firebase.storage();
 
 export const signInWithGoogle = () => {
     const provider = new firebase.auth.GoogleAuthProvider();

@@ -136,6 +136,7 @@ body { background-color: var(--bg-light); color: var(--text-dark); overflow-x: h
 
 .room-stats { display: flex; gap: 15px; margin-bottom: 15px; color: var(--text-light); font-size: 0.75rem; }
 .room-icons { display: flex; gap: 12px; margin-bottom: 20px; font-size: 14px; color: var(--text-light); }
+.room-amenities-empty { color: var(--text-light); font-size: 0.75rem; }
 
 .room-footer { display: flex; flex-direction: column; gap: 15px; border-top: 1px solid #F1EFE9; padding-top: 15px; }
 .room-price-info { display: flex; align-items: baseline; gap: 5px; }
@@ -219,6 +220,30 @@ body { background-color: var(--bg-light); color: var(--text-dark); overflow-x: h
 
 .success-card { text-align: center; }
 .success-icon { font-size: 5rem; color: var(--primary); margin-bottom: 20px; }
+.booking-tax-estimate,
+.success-booking-tax-summary {
+    color: var(--text-medium);
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+.booking-tax-estimate {
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid #F1EFE9;
+    border-radius: 4px;
+    background: var(--bg-light);
+}
+.success-booking-total {
+    margin-top: 16px;
+    color: var(--text-dark);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+.success-booking-tax-summary { margin-top: 6px; }
+.btn-confirm:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
 
 /* --- MOBILE --- */
 @media (max-width: 900px) {

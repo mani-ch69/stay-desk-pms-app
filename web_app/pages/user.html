@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Stay Desk - Home Stay's Chain</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-    <link rel="stylesheet" href="../styles/style.css">
+    <link rel="stylesheet" href="../styles/style.css?v=room-amenities">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
@@ -255,7 +255,8 @@
                             <input type="date" id="check-out-date">
                         </div>
                     </div>
-                    <button id="btn-confirm-booking" class="btn-confirm">CONFIRM BOOKING</button>
+                    <p id="booking-tax-estimate" class="booking-tax-estimate" role="status" aria-live="polite">Loading tax settings…</p>
+                    <button id="btn-confirm-booking" class="btn-confirm" disabled>CONFIRM BOOKING</button>
                 </div>
             </div>
         </div>
@@ -266,11 +267,13 @@
                 <div class="success-icon">⚜️</div>
                 <h2>Reservation Confirmed!</h2>
                 <p>Thank you for choosing Stay Desk. Your booking ID is: <span id="success-booking-id">#---</span></p>
+                <p id="success-booking-total" class="success-booking-total"></p>
+                <p id="success-booking-tax-summary" class="success-booking-tax-summary"></p>
                 <button class="btn-confirm" onclick="document.getElementById('success-modal').classList.add('hidden')">OKAY</button>
             </div>
         </div>
     </div>
-    <script type="module" src="../js/user_main.js"></script>
+    <script type="module" src="../js/user_main.js?v=room-details-v2"></script>
     <script>
         function scrollToRooms() {
             const el = document.getElementById('section-rooms');
