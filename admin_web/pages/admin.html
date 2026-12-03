@@ -7,7 +7,7 @@
     <title>Stay Desk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=20261202-visible-captcha">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=hotel-setup-onboarding">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -264,6 +264,86 @@
             <div id="phone-verification-error" class="phone-verification-error" role="alert" aria-live="assertive"></div>
             <button id="retry-phone-lookup" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneLookup()">Try again</button>
             <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
+        </div>
+    </section>
+
+    <section id="hotel-setup-view" class="auth-required-view hotel-setup-view hidden" aria-labelledby="hotel-setup-title">
+        <div class="hotel-setup-shell">
+            <div class="auth-brand" aria-label="StayDesk">
+                <svg class="auth-brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                </svg>
+                <strong>StayDesk</strong>
+                <span>Hotel Management Simplified</span>
+            </div>
+            <div class="auth-required-card hotel-setup-card">
+                <div class="hotel-setup-heading">
+                    <span class="hotel-setup-eyebrow">PROPERTY SETUP</span>
+                    <h1 id="hotel-setup-title">Set up your hotel</h1>
+                    <p>Enter your property details to continue to the dashboard.</p>
+                </div>
+                <p id="hotel-setup-status" class="hotel-setup-status" role="status" aria-live="polite">Checking your hotel setup…</p>
+                <div id="hotel-setup-loading" class="phone-verification-loading" aria-hidden="true"></div>
+                <form id="hotel-setup-form" class="hotel-setup-form hidden" onsubmit="saveHotelSetup(event)">
+                    <div class="hotel-setup-field">
+                        <label for="setup-hotel-name">Hotel / property name</label>
+                        <input id="setup-hotel-name" type="text" autocomplete="organization" maxlength="100" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-owner-name">Owner / manager name</label>
+                        <input id="setup-owner-name" type="text" autocomplete="name" maxlength="100" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-phone">Contact phone</label>
+                        <div class="phone-number-input">
+                            <span aria-hidden="true">+91</span>
+                            <input id="setup-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" required>
+                        </div>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-email">Contact email</label>
+                        <input id="setup-email" type="email" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div class="hotel-setup-field hotel-setup-field-full">
+                        <label for="setup-address">Full address</label>
+                        <textarea id="setup-address" rows="2" autocomplete="street-address" maxlength="250" required></textarea>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-city">City</label>
+                        <input id="setup-city" type="text" autocomplete="address-level2" maxlength="80" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-state">State</label>
+                        <input id="setup-state" type="text" autocomplete="address-level1" maxlength="80" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-pin-code">PIN code</label>
+                        <input id="setup-pin-code" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-property-type">Property type</label>
+                        <select id="setup-property-type" required>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Resort">Resort</option>
+                            <option value="Homestay">Homestay</option>
+                            <option value="Guest House">Guest House</option>
+                            <option value="Hostel">Hostel</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-room-count">Number of rooms</label>
+                        <input id="setup-room-count" type="number" min="1" max="500" step="1" value="5" required>
+                        <small>Room numbers will start at 101. No room names are required.</small>
+                    </div>
+                    <div id="hotel-setup-error" class="hotel-setup-error hotel-setup-field-full" role="alert" aria-live="assertive"></div>
+                    <div class="hotel-setup-actions hotel-setup-field-full">
+                        <button id="save-hotel-setup" class="btn btn-primary" type="submit">Save &amp; Continue</button>
+                        <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
+                    </div>
+                </form>
+                <button id="hotel-setup-retry" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryHotelSetupCheck()">Try again</button>
+            </div>
         </div>
     </section>
 
@@ -879,7 +959,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=20261202-visible-captcha"></script>
+    <script type="module" src="../js/admin_main.js?v=hotel-setup-onboarding"></script>
 </body>
 
 </html>

@@ -20,6 +20,12 @@ let recaptchaVerifier = null;
 let resendCountdownInterval = null;
 let pendingPhoneNumber = null;
 let pendingPhoneIsRegistered = false;
+let hotelSetupUserId = null;
+let hotelSetupRequestInProgress = false;
+let hotelSetupComplete = false;
+let hotelSetupDetails = {};
+let hotelSetupExistingRoomCount = 0;
+let hotelSetupAttempt = 0;
 const activeRealtimeListeners = [];
 
 window.onload = () => {
@@ -54,6 +60,7 @@ window.onload = () => {
         const main = document.querySelector('main.container');
         const authRequiredView = document.getElementById('auth-required-view');
         const phoneVerificationView = document.getElementById('phone-verification-view');
+        const hotelSetupView = document.getElementById('hotel-setup-view');
 
         updateProfileMenu(isAdminUser ? user : null);
 
@@ -62,6 +69,7 @@ window.onload = () => {
             phoneVerificationUserId = null;
             verifiedFirebaseUserId = null;
             resetPhoneVerification();
+            resetHotelSetupState();
             document.body.classList.remove('dashboard-theme-active');
             if (activeFirebaseUserId) {
                 stopRealtimeSync();
@@ -70,24 +78,16 @@ window.onload = () => {
             header?.classList.add('hidden');
             main?.classList.add('hidden');
             phoneVerificationView?.classList.add('hidden');
+            hotelSetupView?.classList.add('hidden');
             authRequiredView?.classList.remove('hidden');
             return;
         }
 
         authRequiredView?.classList.add('hidden');
-        if (verifiedFirebaseUserId === user.uid) {
-            header?.classList.remove('hidden');
-            phoneVerificationView?.classList.add('hidden');
-            main?.classList.remove('hidden');
-            document.body.classList.toggle(
-                'dashboard-theme-active',
-                !document.getElementById('tab-dashboard')?.classList.contains('hidden')
-            );
-            if (activeFirebaseUserId !== user.uid) {
-                stopRealtimeSync();
-                activeFirebaseUserId = user.uid;
-                startRealtimeSync();
-            }
+        if (verifiedFirebaseUserId === user.uid || user.phoneNumber) {
+            verifiedFirebaseUserId = user.uid;
+            if (hotelSetupUserId && hotelSetupUserId !== user.uid) resetHotelSetupState();
+            void continueAfterPhoneVerification(user);
             return;
         }
         document.body.classList.remove('dashboard-theme-active');
@@ -97,6 +97,7 @@ window.onload = () => {
         }
         header?.classList.add('hidden');
         main?.classList.add('hidden');
+        hotelSetupView?.classList.add('hidden');
         phoneVerificationView?.classList.remove('hidden');
         if (phoneVerificationUserId !== user.uid) {
             resetPhoneVerification();
@@ -109,6 +110,212 @@ window.onload = () => {
         showProfileAuthMessage(`Unable to check sign-in status: ${error.message}`);
     });
 };
+
+function resetHotelSetupState() {
+    hotelSetupAttempt += 1;
+    hotelSetupUserId = null;
+    hotelSetupRequestInProgress = false;
+    hotelSetupComplete = false;
+    hotelSetupDetails = {};
+    hotelSetupExistingRoomCount = 0;
+}
+
+async function continueAfterPhoneVerification(user) {
+    if (activeFirebaseUserId === user.uid) {
+        showDashboardForUser(user);
+        return;
+    }
+    if (hotelSetupUserId === user.uid) {
+        if (hotelSetupRequestInProgress) return;
+        if (hotelSetupComplete) showDashboardForUser(user);
+        else showHotelSetupForm(user, hotelSetupDetails);
+        return;
+    }
+
+    if (activeFirebaseUserId) {
+        stopRealtimeSync();
+        activeFirebaseUserId = null;
+    }
+
+    const attempt = ++hotelSetupAttempt;
+    hotelSetupUserId = user.uid;
+    hotelSetupRequestInProgress = true;
+    document.querySelector('.header-main')?.classList.add('hidden');
+    document.querySelector('main.container')?.classList.add('hidden');
+    document.getElementById('auth-required-view')?.classList.add('hidden');
+    document.getElementById('phone-verification-view')?.classList.add('hidden');
+    document.getElementById('hotel-setup-view')?.classList.remove('hidden');
+    document.getElementById('hotel-setup-form')?.classList.add('hidden');
+    document.getElementById('hotel-setup-loading')?.classList.remove('hidden');
+    document.getElementById('hotel-setup-retry')?.classList.add('hidden');
+    setHotelSetupStatus('Checking your hotel setup…');
+    setHotelSetupError('');
+
+    const hotelId = getHotelId();
+    try {
+        const [detailsSnapshot, roomsSnapshot] = await Promise.all([
+            db.ref(`hotels/${hotelId}/business_details`).once('value'),
+            db.ref(`hotels/${hotelId}/rooms`).once('value')
+        ]);
+        if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
+
+        hotelSetupDetails = detailsSnapshot.val() || {};
+        const rooms = roomsSnapshot.val() || {};
+        hotelSetupExistingRoomCount = Object.keys(rooms).length;
+        hotelSetupComplete = hotelSetupDetails.isSetupComplete === true;
+        hotelSetupRequestInProgress = false;
+
+        if (hotelSetupComplete) showDashboardForUser(user);
+        else showHotelSetupForm(user, hotelSetupDetails);
+    } catch (error) {
+        if (attempt !== hotelSetupAttempt) return;
+        console.error('Hotel setup check failed:', error);
+        hotelSetupRequestInProgress = false;
+        document.getElementById('hotel-setup-loading')?.classList.add('hidden');
+        document.getElementById('hotel-setup-form')?.classList.add('hidden');
+        document.getElementById('hotel-setup-retry')?.classList.remove('hidden');
+        setHotelSetupStatus('Unable to check hotel setup.');
+        setHotelSetupError(`Could not load hotel setup: ${error.message}`);
+    }
+}
+
+function showHotelSetupForm(user, details) {
+    const setupView = document.getElementById('hotel-setup-view');
+    if (!setupView) return;
+    document.querySelector('.header-main')?.classList.add('hidden');
+    document.querySelector('main.container')?.classList.add('hidden');
+    document.getElementById('phone-verification-view')?.classList.add('hidden');
+    document.getElementById('auth-required-view')?.classList.add('hidden');
+    setupView.classList.remove('hidden');
+    document.getElementById('hotel-setup-loading')?.classList.add('hidden');
+    document.getElementById('hotel-setup-form')?.classList.remove('hidden');
+    document.getElementById('hotel-setup-retry')?.classList.add('hidden');
+    setHotelSetupStatus('Add your property details and room count to continue.');
+
+    document.getElementById('setup-hotel-name').value = details.hotelName || '';
+    document.getElementById('setup-owner-name').value = details.ownerName || user.displayName || '';
+    document.getElementById('setup-phone').value =
+        normalizeIndianPhone(user.phoneNumber)?.local || normalizeIndianPhone(details.phone)?.local || '';
+    document.getElementById('setup-email').value = details.email || user.email || '';
+    document.getElementById('setup-address').value = details.address || '';
+    document.getElementById('setup-city').value = details.city || '';
+    document.getElementById('setup-state').value = details.state || '';
+    document.getElementById('setup-pin-code').value = details.pinCode || '';
+    document.getElementById('setup-property-type').value = details.hotelType || 'Hotel';
+    document.getElementById('setup-room-count').value =
+        details.totalRooms || hotelSetupExistingRoomCount || 5;
+    setHotelSetupError('');
+}
+
+function showDashboardForUser(user) {
+    document.getElementById('auth-required-view')?.classList.add('hidden');
+    document.getElementById('phone-verification-view')?.classList.add('hidden');
+    document.getElementById('hotel-setup-view')?.classList.add('hidden');
+    document.querySelector('.header-main')?.classList.remove('hidden');
+    document.querySelector('main.container')?.classList.remove('hidden');
+    document.body.classList.toggle(
+        'dashboard-theme-active',
+        !document.getElementById('tab-dashboard')?.classList.contains('hidden')
+    );
+    if (activeFirebaseUserId !== user.uid) {
+        stopRealtimeSync();
+        activeFirebaseUserId = user.uid;
+        startRealtimeSync();
+    }
+}
+
+function setHotelSetupStatus(message) {
+    const element = document.getElementById('hotel-setup-status');
+    if (element) element.textContent = message;
+}
+
+function setHotelSetupError(message) {
+    const element = document.getElementById('hotel-setup-error');
+    if (element) element.textContent = message;
+}
+
+async function saveHotelSetup(event) {
+    event.preventDefault();
+    setHotelSetupError('');
+
+    const user = auth.currentUser;
+    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
+        setHotelSetupError('Your verified sign-in session expired. Please sign in again.');
+        return;
+    }
+
+    const hotelName = document.getElementById('setup-hotel-name').value.trim();
+    const ownerName = document.getElementById('setup-owner-name').value.trim();
+    const phone = normalizeIndianPhone(document.getElementById('setup-phone').value);
+    const email = document.getElementById('setup-email').value.trim();
+    const address = document.getElementById('setup-address').value.trim();
+    const city = document.getElementById('setup-city').value.trim();
+    const state = document.getElementById('setup-state').value.trim();
+    const pinCode = document.getElementById('setup-pin-code').value.trim();
+    const hotelType = document.getElementById('setup-property-type').value;
+    const totalRooms = Number(document.getElementById('setup-room-count').value);
+
+    if (!hotelName || !ownerName || !phone || !email || !address || !city || !state ||
+        !/^\d{6}$/.test(pinCode) || !hotelType || !Number.isInteger(totalRooms) ||
+        totalRooms < 1 || totalRooms > 500) {
+        setHotelSetupError('Please complete all fields. Enter a valid Indian phone, 6-digit PIN code, and 1–500 rooms.');
+        return;
+    }
+
+    const saveButton = document.getElementById('save-hotel-setup');
+    if (saveButton) saveButton.disabled = true;
+    setHotelSetupStatus('Saving hotel setup…');
+
+    const hotelId = getHotelId();
+    try {
+        const roomsSnapshot = await db.ref(`hotels/${hotelId}/rooms`).once('value');
+        if (auth.currentUser?.uid !== user.uid || hotelSetupUserId !== user.uid) {
+            throw new Error('Your sign-in session changed. Please sign in again.');
+        }
+
+        const existingRooms = roomsSnapshot.val() || {};
+        const updates = {
+            [`hotels/${hotelId}/business_details/hotelName`]: hotelName,
+            [`hotels/${hotelId}/business_details/ownerName`]: ownerName,
+            [`hotels/${hotelId}/business_details/hotelType`]: hotelType,
+            [`hotels/${hotelId}/business_details/address`]: address,
+            [`hotels/${hotelId}/business_details/city`]: city,
+            [`hotels/${hotelId}/business_details/state`]: state,
+            [`hotels/${hotelId}/business_details/pinCode`]: pinCode,
+            [`hotels/${hotelId}/business_details/phone`]: phone.local,
+            [`hotels/${hotelId}/business_details/email`]: email,
+            [`hotels/${hotelId}/business_details/totalRooms`]: totalRooms,
+            [`hotels/${hotelId}/business_details/isSetupComplete`]: true
+        };
+
+        for (let index = 0; index < totalRooms; index += 1) {
+            const roomNumber = String(101 + index);
+            if (Object.prototype.hasOwnProperty.call(existingRooms, roomNumber)) continue;
+            updates[`hotels/${hotelId}/rooms/${roomNumber}`] = {
+                roomNumber,
+                roomType: `Room ${roomNumber}`,
+                totalUnits: 1,
+                hotelId,
+                isAvailable: true,
+                maxGuests: 4,
+                maxAdults: 2,
+                maxChildren: 2
+            };
+        }
+
+        await db.ref().update(updates);
+        hotelSetupDetails = { ...hotelSetupDetails, isSetupComplete: true, hotelName, totalRooms };
+        hotelSetupComplete = true;
+        setHotelSetupStatus('Setup complete. Opening your dashboard…');
+        showDashboardForUser(user);
+    } catch (error) {
+        console.error('Hotel setup save failed:', error);
+        setHotelSetupStatus('Hotel setup could not be saved.');
+        setHotelSetupError(`Could not save hotel setup: ${error.message}`);
+    } finally {
+        if (saveButton) saveButton.disabled = false;
+    }
+}
 
 function updateProfileMenu(user) {
     const nameElement = document.getElementById('profile-display-name');
@@ -410,18 +617,7 @@ async function verifyPhoneOtp() {
 
         verifiedFirebaseUserId = user.uid;
         phoneVerificationUserId = user.uid;
-        document.body.classList.toggle(
-            'dashboard-theme-active',
-            !document.getElementById('tab-dashboard')?.classList.contains('hidden')
-        );
-        document.querySelector('.header-main')?.classList.remove('hidden');
-        document.getElementById('phone-verification-view')?.classList.add('hidden');
-        document.querySelector('main.container')?.classList.remove('hidden');
-        if (activeFirebaseUserId !== user.uid) {
-            stopRealtimeSync();
-            activeFirebaseUserId = user.uid;
-            startRealtimeSync();
-        }
+        await continueAfterPhoneVerification(user);
     } catch (error) {
         console.error('Phone OTP verification failed:', error);
         setPhoneVerificationError(`Verification failed: ${error.message}`);
@@ -653,6 +849,13 @@ function bindGlobalFunctions() {
     window.submitPhoneNumber = submitPhoneNumber;
     window.sendPhoneOtp = sendPhoneOtp;
     window.verifyPhoneOtp = verifyPhoneOtp;
+    window.saveHotelSetup = saveHotelSetup;
+    window.retryHotelSetupCheck = () => {
+        const user = auth.currentUser;
+        if (!user) return;
+        resetHotelSetupState();
+        void continueAfterPhoneVerification(user);
+    };
     window.retryPhoneLookup = () => {
         const user = auth.currentUser;
         if (!user) return;

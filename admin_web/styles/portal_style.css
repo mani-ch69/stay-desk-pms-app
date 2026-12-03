@@ -2121,6 +2121,142 @@ body {
     color: var(--text-muted);
 }
 
+.hotel-setup-view {
+    overflow-y: auto;
+}
+
+.hotel-setup-shell {
+    display: flex;
+    width: min(820px, 100%);
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.hotel-setup-card {
+    width: 100%;
+    align-items: stretch;
+    gap: 0;
+    text-align: left;
+}
+
+.hotel-setup-heading {
+    text-align: center;
+}
+
+.hotel-setup-eyebrow {
+    color: var(--primary);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+.hotel-setup-heading h1 {
+    margin-top: 4px;
+}
+
+.hotel-setup-heading p {
+    margin-bottom: 12px;
+}
+
+.hotel-setup-status {
+    text-align: center;
+}
+
+.hotel-setup-card > .phone-verification-loading {
+    margin: 8px auto 16px;
+}
+
+.hotel-setup-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    width: 100%;
+}
+
+.hotel-setup-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+}
+
+.hotel-setup-field-full {
+    grid-column: 1 / -1;
+}
+
+.hotel-setup-field label {
+    color: var(--text-main);
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.hotel-setup-field input,
+.hotel-setup-field select,
+.hotel-setup-field textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.82rem;
+}
+
+.hotel-setup-field textarea {
+    min-height: 68px;
+    resize: vertical;
+}
+
+.hotel-setup-field input:focus,
+.hotel-setup-field select:focus,
+.hotel-setup-field textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+
+.hotel-setup-field .phone-number-input {
+    min-height: 42px;
+}
+
+.hotel-setup-field .phone-number-input input {
+    border: 0;
+    box-shadow: none;
+}
+
+.hotel-setup-field small {
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    line-height: 1.45;
+}
+
+.hotel-setup-error {
+    color: #b54740;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.hotel-setup-error:empty {
+    display: none;
+}
+
+.hotel-setup-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.hotel-setup-actions .btn {
+    width: 100%;
+}
+
 @media (max-width: 760px) {
     .auth-required-view {
         min-height: 100vh;
@@ -2129,6 +2265,18 @@ body {
 
     .auth-required-card {
         padding: 26px 20px;
+    }
+
+    .hotel-setup-form {
+        grid-template-columns: 1fr;
+    }
+
+    .hotel-setup-field-full {
+        grid-column: auto;
+    }
+
+    .hotel-setup-card {
+        padding: 24px 18px;
     }
 
     .auth-login-shell {
