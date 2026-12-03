@@ -1,8 +1,8 @@
 import { db, getHotelId, signInAnonymously } from './services/firebaseService.js';
-import { renderUserRooms } from './components/userUI.js';
+import { renderUserRooms } from './components/userUI.js?v=room-no-type-price';
 
 let selectedType = "";
-let selectedPrice = 1500;
+let selectedPrice = null;
 
 window.onload = async () => {
     try {
@@ -25,8 +25,13 @@ function startRealtimeSync() {
 
 function bindUserFunctions() {
     window.openBookingModal = (type, price) => {
+        if (price === undefined || price === null || price === '' ||
+            !Number.isFinite(Number(price)) || Number(price) < 0) {
+            alert('Room pricing is not configured yet. Please contact the property.');
+            return;
+        }
         selectedType = type;
-        selectedPrice = price;
+        selectedPrice = Number(price);
         document.getElementById('booking-modal').classList.remove('hidden');
     };
 

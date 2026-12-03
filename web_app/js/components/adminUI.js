@@ -295,10 +295,8 @@ export function renderRoomDetails(allRooms, container) {
 
     container.innerHTML = allRooms.map(room => {
         const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
-        const roomName = escapeRoomField(room.roomType || room.roomNumber || 'Deluxe Room');
-        const roomNumber = escapeRoomField(room.roomNumber || '101');
+        const roomName = escapeRoomField(room.roomNumber ? `Room #${room.roomNumber}` : 'Room');
         const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
-        const price = escapeRoomField(room.basePrice || room.price || 1500);
         const available = room.isAvailable !== false;
         const bedType = escapeRoomField(room.bedType || 'Not set');
         const amenities = normalizeRoomAmenities(room.amenities);
@@ -313,11 +311,9 @@ export function renderRoomDetails(allRooms, container) {
                     <img src="${roomImg}" alt="${roomName}" style="width: 100%; height: 180px; object-fit: cover;">
                     <div class="room-title-overlay" style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.8)); padding: 12px 16px; color: white;">
                         <h4 style="margin: 0; font-size: 1.1rem;">${roomName}</h4>
-                        <p style="margin: 0; font-size: 0.8rem; opacity: 0.8;">Room #${roomNumber}</p>
                     </div>
                 </div>
                 <div class="room-card-content" style="padding: 16px;">
-                    <div class="stat-row" style="margin-bottom: 6px;">Price per night: <b>₹${price}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Total Units: <b>${room.totalUnits || 1} rooms</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Bed Type: <b>${bedType}</b></div>

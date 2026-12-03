@@ -1,11 +1,11 @@
 import { db, getHotelId, signInAnonymously } from './services/firebaseService.js';
-import { renderUserRooms } from './components/userUI.js?v=room-details-v2';
+import { renderUserRooms } from './components/userUI.js?v=room-no-type-price';
 import { normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
     normalizeTaxSettings
-} from './utils/taxUtils.js?v=tax-settings';
+} from './utils/taxUtils.js?v=service-charge-label';
 
 let selectedRoomType = "";
 let selectedRoomPrice = 1500;
@@ -146,13 +146,13 @@ function updateBookingEstimate() {
         });
         const formatCurrency = amount => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
         const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
-        const otherChargeText = amounts.otherChargePercent > 0
-            ? `Other charge: ${formatCurrency(amounts.otherChargeAmount)}. `
+        const serviceChargeText = amounts.otherChargePercent > 0
+            ? `Service charge: ${formatCurrency(amounts.otherChargeAmount)}. `
             : '';
         if (estimate) {
             estimate.textContent =
                 `${nights} night(s) · ${amounts.gstRate}% GST ${taxMode} (${formatCurrency(amounts.gstAmount)}). ` +
-                `${otherChargeText}Total: ${formatCurrency(amounts.totalAmount)}. ` +
+                `${serviceChargeText}Total: ${formatCurrency(amounts.totalAmount)}. ` +
                 `${amounts.itcEligible ? 'ITC available.' : 'ITC not available.'}`;
         }
         return amounts;
@@ -166,8 +166,13 @@ function updateBookingEstimate() {
 
 function bindUserFunctions() {
     window.openBookingModal = (roomType, price, roomNumber) => {
+        if (price === undefined || price === null || price === '' ||
+            !Number.isFinite(Number(price)) || Number(price) < 0) {
+            alert('Room pricing is not configured yet. Please contact the property.');
+            return;
+        }
         selectedRoomType = roomType || "Deluxe Room";
-        selectedRoomPrice = price || 1500;
+        selectedRoomPrice = Number(price);
         selectedRoomNumber = roomNumber || "101";
 
         const typeEl = document.getElementById('modal-room-type');
@@ -266,7 +271,7 @@ function bindUserFunctions() {
                     const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
                     taxSummaryEl.textContent =
                         `${amounts.gstRate}% GST ${taxMode}: ${formatCurrency(amounts.gstAmount)}. ` +
-                        `Other charge: ${formatCurrency(amounts.otherChargeAmount)}.`;
+                        `Service charge: ${formatCurrency(amounts.otherChargeAmount)}.`;
                 }
                 const successModal = document.getElementById('success-modal');
                 if (successModal) successModal.classList.remove('hidden');

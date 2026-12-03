@@ -6,12 +6,12 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     renderPmsGrid
-} from './components/adminUI.js?v=room-details-v2';
+} from './components/adminUI.js?v=room-no-type-price';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
     normalizeTaxSettings
-} from './utils/taxUtils.js?v=tax-settings';
+} from './utils/taxUtils.js?v=service-charge-label';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 
 let allRooms = [];
@@ -31,7 +31,6 @@ let hotelSetupRequestInProgress = false;
 let hotelSetupComplete = false;
 let hotelSetupSkipped = false;
 let hotelSetupDetails = {};
-let hotelSetupExistingRoomCount = 0;
 let hotelSetupAttempt = 0;
 let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
 let currentGstNumber = '';
@@ -131,7 +130,6 @@ function resetHotelSetupState() {
     hotelSetupComplete = false;
     hotelSetupSkipped = false;
     hotelSetupDetails = {};
-    hotelSetupExistingRoomCount = 0;
     currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
     currentGstNumber = '';
     taxSettingsLoaded = false;
@@ -176,15 +174,10 @@ async function continueAfterPhoneVerification(user) {
 
     const hotelId = getHotelId();
     try {
-        const [detailsSnapshot, roomsSnapshot] = await Promise.all([
-            db.ref(`hotels/${hotelId}/business_details`).once('value'),
-            db.ref(`hotels/${hotelId}/rooms`).once('value')
-        ]);
+        const detailsSnapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
         if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
 
         hotelSetupDetails = detailsSnapshot.val() || {};
-        const rooms = roomsSnapshot.val() || {};
-        hotelSetupExistingRoomCount = Object.keys(rooms).length;
         hotelSetupComplete = hotelSetupDetails.isSetupComplete === true;
         hotelSetupSkipped = hotelSetupDetails.isSetupSkipped === true;
         hotelSetupRequestInProgress = false;
@@ -218,10 +211,10 @@ function showHotelSetupForm(user, details) {
     document.querySelector('.hotel-setup-skip-hint')?.classList.toggle('hidden', hotelSetupComplete);
     setHotelSetupStatus(
         hotelSetupComplete
-            ? 'Update your property details and room count.'
+            ? 'Update your property details.'
             : hotelSetupSkipped
                 ? 'Finish setting up your property whenever you are ready.'
-                : 'Add your property details and room count to continue.'
+                : 'Add your property details to continue.'
     );
 
     document.getElementById('setup-hotel-name').value = details.hotelName || '';
@@ -234,8 +227,6 @@ function showHotelSetupForm(user, details) {
     document.getElementById('setup-state').value = details.state || '';
     document.getElementById('setup-pin-code').value = details.pinCode || '';
     document.getElementById('setup-property-type').value = details.hotelType || 'Hotel';
-    document.getElementById('setup-room-count').value =
-        details.totalRooms || hotelSetupExistingRoomCount || 5;
     setHotelSetupError('');
 }
 
@@ -305,12 +296,9 @@ async function saveHotelSetup(event) {
     const state = document.getElementById('setup-state').value.trim();
     const pinCode = document.getElementById('setup-pin-code').value.trim();
     const hotelType = document.getElementById('setup-property-type').value;
-    const totalRooms = Number(document.getElementById('setup-room-count').value);
-
     if (!hotelName || !ownerName || !phone || !email || !address || !city || !state ||
-        !/^\d{6}$/.test(pinCode) || !hotelType || !Number.isInteger(totalRooms) ||
-        totalRooms < 1 || totalRooms > 500) {
-        setHotelSetupError('Please complete all fields. Enter a valid Indian phone, 6-digit PIN code, and 1–500 rooms.');
+        !/^\d{6}$/.test(pinCode) || !hotelType) {
+        setHotelSetupError('Please complete all fields with a valid Indian phone and 6-digit PIN code.');
         return;
     }
 
@@ -320,12 +308,10 @@ async function saveHotelSetup(event) {
 
     const hotelId = getHotelId();
     try {
-        const roomsSnapshot = await db.ref(`hotels/${hotelId}/rooms`).once('value');
         if (auth.currentUser?.uid !== user.uid || hotelSetupUserId !== user.uid) {
             throw new Error('Your sign-in session changed. Please sign in again.');
         }
 
-        const existingRooms = roomsSnapshot.val() || {};
         const updates = {
             [`hotels/${hotelId}/business_details/hotelName`]: hotelName,
             [`hotels/${hotelId}/business_details/ownerName`]: ownerName,
@@ -336,25 +322,9 @@ async function saveHotelSetup(event) {
             [`hotels/${hotelId}/business_details/pinCode`]: pinCode,
             [`hotels/${hotelId}/business_details/phone`]: phone.local,
             [`hotels/${hotelId}/business_details/email`]: email,
-            [`hotels/${hotelId}/business_details/totalRooms`]: totalRooms,
             [`hotels/${hotelId}/business_details/isSetupComplete`]: true,
             [`hotels/${hotelId}/business_details/isSetupSkipped`]: false
         };
-
-        for (let index = 0; index < totalRooms; index += 1) {
-            const roomNumber = String(101 + index);
-            if (Object.prototype.hasOwnProperty.call(existingRooms, roomNumber)) continue;
-            updates[`hotels/${hotelId}/rooms/${roomNumber}`] = {
-                roomNumber,
-                roomType: `Room ${roomNumber}`,
-                totalUnits: 1,
-                hotelId,
-                isAvailable: true,
-                maxGuests: 4,
-                maxAdults: 2,
-                maxChildren: 2
-            };
-        }
 
         await db.ref().update(updates);
         hotelSetupDetails = {
@@ -369,8 +339,7 @@ async function saveHotelSetup(event) {
             state,
             pinCode,
             phone: phone.local,
-            email,
-            totalRooms
+            email
         };
         hotelSetupComplete = true;
         hotelSetupSkipped = false;
@@ -498,7 +467,7 @@ async function saveTaxSettings(event) {
         return;
     }
     if (!Number.isFinite(otherChargePercent) || otherChargePercent < 0 || otherChargePercent > 100) {
-        setTaxSettingsError('Other charge must be between 0 and 100 percent.');
+        setTaxSettingsError('Service charge must be between 0 and 100 percent.');
         return;
     }
     if (!['included', 'exclusive'].includes(priceMode)) {
@@ -1249,9 +1218,12 @@ function populateRoomSelectModal() {
     }
 
     allRooms.forEach(r => {
-        const name = r.roomType || r.roomNumber;
-        const price = r.basePrice || r.price || 1500;
-        select.innerHTML += `<option value="${name}" data-rent="${price}">${name} (#${r.roomNumber || ''} - ₹${price})</option>`;
+        const name = r.roomNumber || r.roomType;
+        const priceValue = r.basePrice ?? r.price;
+        const price = Number(priceValue);
+        const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
+            Number.isFinite(price) && price >= 0;
+        select.innerHTML += `<option value="${name}" data-rent="${hasPrice ? price : ''}" ${hasPrice ? '' : 'disabled'}>${name} (#${r.roomNumber || ''} - ${hasPrice ? `₹${price}` : 'Price not set'})</option>`;
     });
 
     select.onchange = () => {
@@ -1310,12 +1282,12 @@ function calculateBookingTotal() {
     const formatCurrency = amount => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
     if (breakdownEl) {
         const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
-        const otherChargeText = amounts.otherChargePercent > 0
-            ? `Other charge ${amounts.otherChargePercent}%: ${formatCurrency(amounts.otherChargeAmount)}.`
-            : 'No other charge.';
+        const serviceChargeText = amounts.otherChargePercent > 0
+            ? `Service charge ${amounts.otherChargePercent}%: ${formatCurrency(amounts.otherChargeAmount)}.`
+            : 'No service charge.';
         const itcText = amounts.itcEligible ? 'ITC available.' : 'ITC not available.';
         breakdownEl.textContent =
-            `${amounts.gstRate}% GST ${taxMode} (${formatCurrency(amounts.gstAmount)}). ${otherChargeText} ${itcText}`;
+            `${amounts.gstRate}% GST ${taxMode} (${formatCurrency(amounts.gstAmount)}). ${serviceChargeText} ${itcText}`;
         if (!taxSettingsLoaded) breakdownEl.textContent = `Loading saved tax settings. ${breakdownEl.textContent}`;
     }
     if (confirmButton) confirmButton.disabled = !taxSettingsLoaded;
@@ -1710,16 +1682,8 @@ function bindGlobalFunctions() {
             container.innerHTML = `
                 <div class="room-form-grid">
                     <div class="form-group">
-                        <label for="new-room-type">Room Type / Name</label>
-                        <input type="text" id="new-room-type" class="form-input-text" placeholder="E.g. Deluxe Room" required>
-                    </div>
-                    <div class="form-group">
                         <label for="new-room-number">Room Number / Identifier</label>
                         <input type="text" id="new-room-number" class="form-input-text" placeholder="E.g. 101" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-price">Base Price (₹ per night)</label>
-                        <input type="number" id="new-room-price" class="form-input-text" value="2000" min="0" step="0.01" required>
                     </div>
                     <div class="form-group">
                         <label for="new-room-units">Total Units</label>
@@ -1775,10 +1739,7 @@ function bindGlobalFunctions() {
     };
 
     window.saveNewRoom = async () => {
-        const roomType = document.getElementById('new-room-type')?.value.trim() || '';
         const roomNum = document.getElementById('new-room-number')?.value.trim() || '';
-        const priceValue = document.getElementById('new-room-price')?.value ?? '';
-        const price = Number(priceValue);
         const units = Number(document.getElementById('new-room-units')?.value);
         const bedType = document.getElementById('new-room-bed-type')?.value.trim() || '';
         const roomSize = Number(document.getElementById('new-room-size')?.value);
@@ -1786,8 +1747,8 @@ function bindGlobalFunctions() {
         const imageUrl = document.getElementById('new-room-img')?.value.trim() || '';
         const imageFile = document.getElementById('new-room-photo')?.files?.[0] || null;
 
-        if (!roomType || !roomNum || !bedType) {
-            setRoomFormStatus('Enter a room name, room number, and bed type.', true);
+        if (!roomNum || !bedType) {
+            setRoomFormStatus('Enter a room number and bed type.', true);
             return;
         }
         if (!/^[A-Za-z0-9 _-]+$/.test(roomNum)) {
@@ -1798,9 +1759,9 @@ function bindGlobalFunctions() {
             setRoomFormStatus(`Room number ${roomNum} already exists. Choose a different identifier.`, true);
             return;
         }
-        if (priceValue === '' || !Number.isFinite(price) || price < 0 || !Number.isInteger(units) || units < 1 ||
+        if (!Number.isInteger(units) || units < 1 ||
             !Number.isFinite(roomSize) || roomSize <= 0 || !Number.isInteger(maxGuests) || maxGuests < 1) {
-            setRoomFormStatus('Enter a valid price, units, room size, and guest capacity.', true);
+            setRoomFormStatus('Enter valid units, room size, and guest capacity.', true);
             return;
         }
         if (imageUrl) {
@@ -1838,8 +1799,6 @@ function bindGlobalFunctions() {
             if (imageFile) uploadedPhoto = await uploadRoomPhoto(imageFile, roomNum);
             const roomObj = {
                 roomNumber: roomNum,
-                roomType,
-                basePrice: price,
                 totalUnits: units,
                 hotelId,
                 imageUrl: uploadedPhoto?.downloadURL || imageUrl,

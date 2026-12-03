@@ -8,7 +8,7 @@ export function normalizeTaxSettings(businessDetails = {}) {
     const otherChargePercent = Number(taxSettings.otherChargePercent ?? 0);
 
     if (!Number.isFinite(otherChargePercent) || otherChargePercent < 0 || otherChargePercent > 100) {
-        throw new RangeError('Other charge percentage must be between 0 and 100.');
+        throw new RangeError('Service charge percentage must be between 0 and 100.');
     }
 
     return {

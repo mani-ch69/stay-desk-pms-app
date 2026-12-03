@@ -24,8 +24,11 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}) {
 
     container.innerHTML = allRooms.map(room => {
         const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
-        const price = Number(room.basePrice || room.price || 1500);
-        const categoryName = room.roomType || room.roomNumber || "Standard Room";
+        const priceValue = room.basePrice ?? room.price;
+        const price = Number(priceValue);
+        const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
+            Number.isFinite(price) && price >= 0;
+        const categoryName = room.roomNumber ? `Room #${room.roomNumber}` : 'Room';
         const safeCategoryName = escapeRoomField(categoryName);
         const categoryNameArgument = escapeRoomField(JSON.stringify(String(categoryName)));
         const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
@@ -56,13 +59,9 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}) {
                     <div class="room-icons" style="display: flex; gap: 10px; font-size: 1.1rem; margin-bottom: 16px;">
                         ${amenitySummary}
                     </div>
-                    <div class="room-footer" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
-                        <div class="room-price-info">
-                            <span class="price-tag" style="font-size: 1.4rem; font-weight: 800; color: #B38E3D;">₹${price}</span>
-                            <span class="price-unit" style="font-size: 0.8rem; color: #888;">/ night</span>
-                        </div>
-                        <button class="btn-view-details" style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: pointer;" onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${roomNumberArgument})">
-                            ${isAvailable ? 'Reserve Now' : 'Check Dates'}
+                    <div class="room-footer" style="display: flex; justify-content: flex-end; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
+                        <button class="btn-view-details" ${hasPrice ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${roomNumberArgument})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${hasPrice ? 'pointer' : 'not-allowed'}; opacity: ${hasPrice ? '1' : '0.6'};">
+                            ${hasPrice ? (isAvailable ? 'Reserve Now' : 'Check Dates') : 'Contact for pricing'}
                         </button>
                     </div>
                 </div>
