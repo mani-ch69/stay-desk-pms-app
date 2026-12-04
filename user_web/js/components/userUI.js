@@ -8,8 +8,30 @@ const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char =>
     "'": '&#39;'
 })[char]);
 
-export function renderUserRooms(allRooms, container, availableAmenities = {}) {
+let roomSlideshowTimer = null;
+
+function showRoomSlide(slideshow, index) {
+    const slides = [...slideshow.querySelectorAll('.room-slide')];
+    if (slides.length < 2) return;
+
+    const activeIndex = (index + slides.length) % slides.length;
+    slides.forEach((slide, slideIndex) => {
+        const isActive = slideIndex === activeIndex;
+        slide.classList.toggle('is-active', isActive);
+        slide.setAttribute('aria-hidden', String(!isActive));
+    });
+
+    const counter = slideshow.querySelector('.room-slide-count');
+    if (counter) counter.textContent = `${activeIndex + 1} / ${slides.length}`;
+    slideshow.dataset.activeSlide = String(activeIndex);
+}
+
+export function renderUserRooms(allRooms, container, availableAmenities = {}, propertyPhotos = []) {
     if (!container) return;
+    if (roomSlideshowTimer) {
+        window.clearInterval(roomSlideshowTimer);
+        roomSlideshowTimer = null;
+    }
     container.innerHTML = '';
 
     if (!allRooms || allRooms.length === 0) {
@@ -23,16 +45,37 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}) {
     }
 
     container.innerHTML = allRooms.map(room => {
-        const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
         const priceValue = room.basePrice ?? room.price;
         const price = Number(priceValue);
         const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
             Number.isFinite(price) && price >= 0;
+        const searchActive = room.availabilityChecked === true;
+        const availableUnits = Math.max(0, Number(room.availableUnits ?? room.totalUnits ?? 1) || 0);
+        const requestedUnits = Math.max(1, Number(room.requestedUnits) || 1);
+        const guestCount = Math.max(0, Number(room.guestCount) || 0);
+        const maxGuests = Math.max(1, Number(room.maxGuests) || 2);
         const categoryName = room.roomNumber ? `Room #${room.roomNumber}` : 'Room';
         const safeCategoryName = escapeRoomField(categoryName);
         const categoryNameArgument = escapeRoomField(JSON.stringify(String(categoryName)));
         const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
-        const isAvailable = room.isAvailable !== false;
+        const isAvailable = room.isAvailable !== false && (!searchActive || availableUnits > 0);
+        const canFitGuests = !searchActive || room.canFitGuests === true;
+        const canBook = hasPrice && searchActive && isAvailable && canFitGuests;
+        const roomsToReserve = Math.min(requestedUnits, availableUnits);
+        const availabilityMarkup = searchActive
+            ? `<p class="room-availability-meta${availableUnits < requestedUnits ? ' is-limited' : ''}">${availableUnits} ${availableUnits === 1 ? 'room' : 'rooms'} available</p>`
+            : '<p class="room-availability-meta">Check your dates to see availability.</p>';
+        const reserveLabel = !hasPrice
+            ? 'Contact for pricing'
+            : !searchActive
+                ? 'Check Availability'
+                : !isAvailable
+                    ? 'Unavailable'
+                    : !canFitGuests
+                        ? 'Not enough capacity'
+                        : roomsToReserve > 1
+                            ? `Reserve ${roomsToReserve} rooms`
+                            : 'Reserve Now';
         const bedType = escapeRoomField(room.bedType || 'King Bed');
         const roomAmenities = room.amenities && typeof room.amenities === 'object'
             ? normalizeRoomAmenities(room.amenities)
@@ -42,11 +85,28 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}) {
             .map(amenity => `<span title="${amenity.label}" aria-label="${amenity.label}">${amenity.icon}</span>`)
             .join('');
         const amenitySummary = amenityMarkup || '<span class="room-amenities-empty">Amenities not listed</span>';
+        const roomPhotos = propertyPhotos.length
+            ? propertyPhotos
+            : [{ url: room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800', name: categoryName }];
+        const roomPhotoSlides = roomPhotos.map((photo, index) => `
+            <img class="room-slide${index === 0 ? ' is-active' : ''}"
+                src="${escapeRoomField(photo.url)}"
+                alt="${escapeRoomField(photo.name || `${categoryName} photo ${index + 1}`)}"
+                aria-hidden="${index !== 0}"
+                loading="${index === 0 ? 'eager' : 'lazy'}"
+                style="width: 100%; height: 100%; object-fit: cover;">
+        `).join('');
+        const slideshowControls = roomPhotos.length > 1 ? `
+            <button class="room-slide-control room-slide-prev" type="button" data-slide-step="-1" aria-label="Show previous photo">&lsaquo;</button>
+            <span class="room-slide-count" aria-live="polite">1 / ${roomPhotos.length}</span>
+            <button class="room-slide-control room-slide-next" type="button" data-slide-step="1" aria-label="Show next photo">&rsaquo;</button>
+        ` : '';
 
         return `
             <div class="room-card" style="background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); transition: 0.3s;">
                 <div class="room-img-wrapper" style="position: relative; height: 220px; overflow: hidden;">
-                    <img src="${roomImg}" alt="${safeCategoryName}" style="width: 100%; height: 100%; object-fit: cover;">
+                    ${roomPhotoSlides}
+                    ${slideshowControls}
                     ${isAvailable ? '' : '<div class="popular-badge" style="position: absolute; top: 12px; right: 12px; background: #EF4444; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">Fully Booked</div>'}
                 </div>
                 <div class="room-info" style="padding: 20px;">
@@ -59,13 +119,55 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}) {
                     <div class="room-icons" style="display: flex; gap: 10px; font-size: 1.1rem; margin-bottom: 16px;">
                         ${amenitySummary}
                     </div>
+                    ${availabilityMarkup}
                     <div class="room-footer" style="display: flex; justify-content: flex-end; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
-                        <button class="btn-view-details" ${hasPrice ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${roomNumberArgument})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${hasPrice ? 'pointer' : 'not-allowed'}; opacity: ${hasPrice ? '1' : '0.6'};">
-                            ${hasPrice ? (isAvailable ? 'Reserve Now' : 'Check Dates') : 'Contact for pricing'}
+                        <button class="btn-view-details room-reserve-button" ${canBook ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${roomNumberArgument}, ${roomsToReserve}, ${availableUnits}, ${guestCount})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${canBook ? 'pointer' : 'not-allowed'}; opacity: ${canBook ? '1' : '0.6'};">
+                            ${reserveLabel}
                         </button>
                     </div>
                 </div>
             </div>
         `;
     }).join('');
+
+    const slideshows = [...container.querySelectorAll('.room-img-wrapper')].filter(slideshow =>
+        slideshow.querySelectorAll('.room-slide').length > 1
+    );
+    slideshows.forEach(slideshow => {
+        slideshow.querySelectorAll('[data-slide-step]').forEach(button => {
+            button.addEventListener('click', () => {
+                const currentIndex = Number(slideshow.dataset.activeSlide || 0);
+                showRoomSlide(slideshow, currentIndex + Number(button.dataset.slideStep));
+            });
+        });
+    });
+
+    if (slideshows.length > 0) {
+        roomSlideshowTimer = window.setInterval(() => {
+            if (document.hidden) return;
+            slideshows.forEach(slideshow => {
+                const currentIndex = Number(slideshow.dataset.activeSlide || 0);
+                showRoomSlide(slideshow, currentIndex + 1);
+            });
+        }, 4500);
+    }
+}
+
+export function renderPropertyAmenities(savedAmenities, container) {
+    if (!container) return;
+
+    const normalizedAmenities = normalizeRoomAmenities(savedAmenities);
+    const enabledAmenities = ROOM_AMENITIES.filter(({ id }) => normalizedAmenities[id]);
+
+    if (enabledAmenities.length === 0) {
+        container.innerHTML = '<p class="amenities-placeholder">No property amenities have been added yet.</p>';
+        return;
+    }
+
+    container.innerHTML = enabledAmenities.map(amenity => `
+        <div class="amenity-item">
+            <span aria-hidden="true">${amenity.icon}</span>
+            <p>${escapeRoomField(amenity.label)}</p>
+        </div>
+    `).join('');
 }
