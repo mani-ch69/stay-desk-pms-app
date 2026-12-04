@@ -153,6 +153,89 @@ body { background-color: var(--bg-light); color: var(--text-dark); overflow-x: h
 .avail-item > input, .avail-item > select { width: 100%; border: none; font-size: 0.95rem; font-weight: 700; color: var(--text-dark); cursor: pointer; outline: none; }
 .avail-divider { width: 1px; height: 40px; background: #EEE; }
 
+.availability-dates { position: relative; }
+.date-range-trigger {
+    display: flex;
+    width: 100%;
+    min-width: 240px;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-dark);
+    text-align: left;
+    cursor: pointer;
+}
+.date-range-icon { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: #707782; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.date-range-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.date-range-label { color: #707782; font-size: 0.7rem; font-weight: 400; }
+.date-range-copy strong { overflow: hidden; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.date-range-popover {
+    position: absolute;
+    top: auto;
+    bottom: calc(100% + 17px);
+    left: 0;
+    z-index: 40;
+    width: 590px;
+    max-width: calc(100vw - 32px);
+    padding: 20px 18px 14px;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    background: #FFF;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    text-align: left;
+}
+.date-range-calendar-wrap { position: relative; padding: 0 34px; }
+.date-range-calendars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.date-range-month h3 { margin: 0 0 14px; color: #111827; font-size: 0.9rem; font-weight: 600; text-align: center; }
+.date-range-weekdays, .date-range-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.date-range-weekdays { margin-bottom: 7px; color: #707782; font-size: 0.68rem; text-align: center; }
+.date-range-days { row-gap: 2px; }
+.date-range-empty-day, .date-range-day { width: 100%; max-width: 36px; aspect-ratio: 1; justify-self: center; }
+.date-range-day {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #111827;
+    font: inherit;
+    font-size: 0.76rem;
+    cursor: pointer;
+}
+.date-range-day:hover:not(:disabled) { background: #F3F4F6; }
+.date-range-day.is-today { box-shadow: inset 0 0 0 1px #B38E3D; }
+.date-range-day.is-in-range { border-radius: 0; background: #F3F4F6; }
+.date-range-day.is-range-start, .date-range-day.is-range-end {
+    border-radius: 50%;
+    background: #B38E3D;
+    color: #FFF;
+    box-shadow: none;
+}
+.date-range-day:disabled { color: #C4C8CE; cursor: not-allowed; }
+.date-range-month-nav {
+    position: absolute;
+    top: -4px;
+    z-index: 1;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 1px solid #E5E7EB;
+    border-radius: 50%;
+    background: #FFF;
+    color: #374151;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.date-range-month-nav:first-child { left: 0; }
+.date-range-month-nav:last-child { right: 0; }
+.date-range-month-nav:disabled { color: #C4C8CE; cursor: not-allowed; }
+.date-range-selection-summary { margin-top: 15px; padding-top: 12px; border-top: 1px solid #E5E7EB; color: #4B5563; font-size: 0.78rem; text-align: center; }
+
 .availability-guests { position: relative; }
 .guest-selector-trigger {
     display: flex;
@@ -462,6 +545,11 @@ body { background-color: var(--bg-light); color: var(--text-dark); overflow-x: h
     .availability-bar { position: relative; bottom: 0; width: 100%; margin: 20px auto; flex-direction: column; gap: 20px; }
     .availability-message { position: relative; bottom: auto; margin: 0 auto 16px; padding: 0 16px; }
     .avail-divider { display: none; }
+    .availability-dates, .availability-guests { width: 100%; }
+    .date-range-trigger, .guest-selector-trigger { min-width: 0; }
+    .date-range-popover { position: fixed; top: 50%; right: auto; bottom: auto; left: 50%; max-height: calc(100vh - 24px); overflow-y: auto; transform: translate(-50%, -50%); }
+    .date-range-calendars { grid-template-columns: minmax(0, 1fr); }
+    .date-range-month:nth-child(2) { display: none; }
     .footer-grid { grid-template-columns: 1fr; gap: 40px; }
     .amenities-grid { grid-template-columns: repeat(2, 1fr); gap: 20px; }
     .testimonial-grid { grid-template-columns: 1fr; }

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Stay Desk - Home Stay's Chain</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-    <link rel="stylesheet" href="styles/style.css?v=guest-dropdown-layer">
+    <link rel="stylesheet" href="styles/style.css?v=guest-date-range-picker">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
@@ -68,14 +68,29 @@
 
             <!-- AVAILABILITY BAR -->
             <div class="availability-bar">
-                <div class="avail-item">
-                    <label>Check-in</label>
-                    <input type="date" id="hero-check-in">
-                </div>
-                <div class="avail-divider"></div>
-                <div class="avail-item">
-                    <label>Check-out</label>
-                    <input type="date" id="hero-check-out">
+                <div class="avail-item availability-dates">
+                    <button id="hero-dates-trigger" class="date-range-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="availability-date-popover">
+                        <svg class="date-range-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                            <path d="M16 3v4M8 3v4M3 10h18"></path>
+                        </svg>
+                        <span class="date-range-copy">
+                            <span class="date-range-label">Select dates</span>
+                            <strong id="hero-dates-summary">Check-in date — Check-out date</strong>
+                        </span>
+                    </button>
+                    <input type="hidden" id="hero-check-in">
+                    <input type="hidden" id="hero-check-out">
+                    <div id="availability-date-popover" class="date-range-popover hidden" role="dialog" aria-label="Select check-in and check-out dates">
+                        <div class="date-range-calendar-wrap">
+                            <button id="calendar-prev-month" class="date-range-month-nav" type="button" aria-label="Show previous month">‹</button>
+                            <div id="date-range-calendars" class="date-range-calendars"></div>
+                            <button id="calendar-next-month" class="date-range-month-nav" type="button" aria-label="Show next month">›</button>
+                        </div>
+                        <div id="date-range-selection-summary" class="date-range-selection-summary" aria-live="polite">
+                            Check-in date — Check-out date
+                        </div>
+                    </div>
                 </div>
                 <div class="avail-divider"></div>
                 <div class="avail-item availability-guests">

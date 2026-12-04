@@ -91,14 +91,10 @@ function refreshRoomResults() {
 window.onload = async () => {
     console.log("Guest Website Initializing...");
 
-    // Prefill dates
+    // Keep availability dates empty until the guest selects a range.
     const today = localDateInputValue(new Date());
     const tomorrow = addDateInputDays(today, 1);
 
-    if (document.getElementById('check-in-date')) document.getElementById('check-in-date').value = today;
-    if (document.getElementById('check-out-date')) document.getElementById('check-out-date').value = tomorrow;
-    if (document.getElementById('hero-check-in')) document.getElementById('hero-check-in').value = today;
-    if (document.getElementById('hero-check-out')) document.getElementById('hero-check-out').value = tomorrow;
     for (const id of ['check-in-date', 'hero-check-in']) {
         const input = document.getElementById(id);
         if (input) input.min = today;
@@ -258,14 +254,152 @@ function bindUserFunctions() {
         setAvailabilityMessage('Check availability to update the rooms for your selection.');
         refreshRoomResults();
     };
+    const checkInInput = document.getElementById('hero-check-in');
+    const checkOutInput = document.getElementById('hero-check-out');
+    const dateTrigger = document.getElementById('hero-dates-trigger');
+    const datePopover = document.getElementById('availability-date-popover');
+    const dateSummary = document.getElementById('hero-dates-summary');
+    const dateSelectionSummary = document.getElementById('date-range-selection-summary');
+    const calendarContainer = document.getElementById('date-range-calendars');
+    const previousMonthButton = document.getElementById('calendar-prev-month');
+    const nextMonthButton = document.getElementById('calendar-next-month');
+    const currentDate = localDateInputValue(new Date());
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
+    let visibleMonth = new Date(currentMonth);
+    const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
+    const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+    const longDateFormatter = new Intl.DateTimeFormat('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+    });
+    const parseDateInput = value => {
+        const [year, month, day] = value.split('-').map(Number);
+        return new Date(year, month - 1, day);
+    };
+    const formatDateInput = value => dateFormatter.format(parseDateInput(value));
+    const closeDatePopover = () => {
+        datePopover?.classList.add('hidden');
+        dateTrigger?.setAttribute('aria-expanded', 'false');
+    };
+    const updateDateSummary = () => {
+        const checkIn = checkInInput?.value || '';
+        const checkOut = checkOutInput?.value || '';
+        const summary = checkIn && checkOut
+            ? `${formatDateInput(checkIn)} — ${formatDateInput(checkOut)}`
+            : checkIn
+                ? `${formatDateInput(checkIn)} — Check-out date`
+                : 'Check-in date — Check-out date';
+        if (dateSummary) dateSummary.textContent = summary;
+        if (dateSelectionSummary) {
+            dateSelectionSummary.textContent = checkIn && !checkOut
+                ? `Select check-out date after ${formatDateInput(checkIn)}`
+                : summary;
+        }
+    };
+    const renderDateCalendars = () => {
+        if (!calendarContainer) return;
+
+        const checkIn = checkInInput?.value || '';
+        const checkOut = checkOutInput?.value || '';
+        calendarContainer.innerHTML = [0, 1].map(monthOffset => {
+            const month = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + monthOffset, 1);
+            const firstWeekday = month.getDay();
+            const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+            const leadingDays = Array.from(
+                { length: firstWeekday },
+                () => '<span class="date-range-empty-day" aria-hidden="true"></span>'
+            ).join('');
+            const days = Array.from({ length: daysInMonth }, (_, index) => {
+                const day = index + 1;
+                const dateValue = localDateInputValue(new Date(month.getFullYear(), month.getMonth(), day));
+                const isStart = dateValue === checkIn;
+                const isEnd = dateValue === checkOut;
+                const isInRange = checkIn && checkOut && dateValue > checkIn && dateValue < checkOut;
+                const isToday = dateValue === currentDate;
+                const classes = ['date-range-day'];
+                if (isStart) classes.push('is-range-start');
+                if (isEnd) classes.push('is-range-end');
+                if (isInRange) classes.push('is-in-range');
+                if (isToday) classes.push('is-today');
+                return `<button type="button" class="${classes.join(' ')}" data-calendar-date="${dateValue}" aria-label="${longDateFormatter.format(parseDateInput(dateValue))}" aria-pressed="${isStart || isEnd}"${dateValue < currentDate ? ' disabled' : ''}>${day}</button>`;
+            }).join('');
+
+            return `
+                <section class="date-range-month" aria-label="${monthFormatter.format(month)}">
+                    <h3>${monthFormatter.format(month)}</h3>
+                    <div class="date-range-weekdays" aria-hidden="true">
+                        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+                    </div>
+                    <div class="date-range-days">${leadingDays}${days}</div>
+                </section>
+            `;
+        }).join('');
+
+        if (previousMonthButton) {
+            previousMonthButton.disabled =
+                visibleMonth.getFullYear() === currentMonth.getFullYear() &&
+                visibleMonth.getMonth() === currentMonth.getMonth();
+        }
+    };
 
     occupancyTrigger?.addEventListener('click', () => {
         const isOpen = occupancyPopover && !occupancyPopover.classList.contains('hidden');
         if (isOpen) {
             closeOccupancyPopover();
         } else {
+            closeDatePopover();
             occupancyPopover?.classList.remove('hidden');
             occupancyTrigger.setAttribute('aria-expanded', 'true');
+        }
+    });
+    dateTrigger?.addEventListener('click', () => {
+        const isOpen = datePopover && !datePopover.classList.contains('hidden');
+        if (isOpen) {
+            closeDatePopover();
+        } else {
+            closeOccupancyPopover();
+            const selectedCheckIn = checkInInput?.value;
+            visibleMonth = selectedCheckIn ? parseDateInput(selectedCheckIn) : new Date(currentMonth);
+            visibleMonth.setDate(1);
+            datePopover?.classList.remove('hidden');
+            dateTrigger.setAttribute('aria-expanded', 'true');
+            updateDateSummary();
+            renderDateCalendars();
+        }
+    });
+    previousMonthButton?.addEventListener('click', () => {
+        visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+        renderDateCalendars();
+    });
+    nextMonthButton?.addEventListener('click', () => {
+        visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+        renderDateCalendars();
+    });
+    calendarContainer?.addEventListener('click', event => {
+        const dayButton = event.target.closest('[data-calendar-date]');
+        if (!dayButton || dayButton.disabled || !checkInInput || !checkOutInput) return;
+        event.stopPropagation();
+
+        const selectedDate = dayButton.dataset.calendarDate;
+        const completesRange = Boolean(checkInInput.value && !checkOutInput.value && selectedDate > checkInInput.value);
+        if (!checkInInput.value || checkOutInput.value || selectedDate <= checkInInput.value) {
+            checkInInput.value = selectedDate;
+            checkOutInput.value = '';
+            checkOutInput.min = addDateInputDays(selectedDate, 1);
+        } else {
+            checkOutInput.value = selectedDate;
+        }
+
+        updateDateSummary();
+        renderDateCalendars();
+        invalidateAvailabilitySearch();
+        if (completesRange) {
+            closeDatePopover();
+            dateTrigger?.focus();
         }
     });
     document.querySelectorAll('[data-count-target]').forEach(button => {
@@ -287,26 +421,17 @@ function bindUserFunctions() {
     });
     document.addEventListener('click', event => {
         if (!event.target.closest('.availability-guests')) closeOccupancyPopover();
+        if (!event.target.closest('.availability-dates')) closeDatePopover();
     });
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') closeOccupancyPopover();
+        if (event.key === 'Escape') {
+            closeOccupancyPopover();
+            closeDatePopover();
+        }
     });
 
-    const checkInInput = document.getElementById('hero-check-in');
-    const checkOutInput = document.getElementById('hero-check-out');
-    const updateSearchDateLimits = () => {
-        if (checkInInput && checkOutInput) {
-            const checkInTime = parseDateValue(checkInInput.value);
-            if (Number.isFinite(checkInTime)) {
-                const minCheckOut = addDateInputDays(checkInInput.value, 1);
-                checkOutInput.min = minCheckOut;
-                if (checkOutInput.value && checkOutInput.value < minCheckOut) checkOutInput.value = minCheckOut;
-            }
-        }
-        invalidateAvailabilitySearch();
-    };
-    checkInInput?.addEventListener('change', updateSearchDateLimits);
-    checkOutInput?.addEventListener('change', invalidateAvailabilitySearch);
+    updateDateSummary();
+    renderDateCalendars();
     updateOccupancy();
 
     document.getElementById('btn-check-availability')?.addEventListener('click', async () => {
