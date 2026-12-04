@@ -1871,7 +1871,7 @@ function bindGlobalFunctions() {
 
     window.viewLiveWebsite = () => {
         const hotelId = getHotelId();
-        window.open(`user.html?hotel=${hotelId}`, '_blank');
+        window.open(`https://stay-desk-pms-app.onrender.com/?hotel=${encodeURIComponent(hotelId)}`, '_blank');
     };
 
     window.pmsShift = (days) => {
