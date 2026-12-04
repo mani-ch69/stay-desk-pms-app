@@ -3,10 +3,11 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stay Desk - Guest Portal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stay Desk - Home Stay's Chain</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-    <link rel="stylesheet" href="../styles/style.css">
+    <link rel="stylesheet" href="../styles/style.css?v=property-amenities">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
@@ -14,21 +15,266 @@
 
 <body>
     <div id="app">
+        <!-- NAVIGATION -->
         <nav class="navbar">
             <div class="nav-container">
                 <div class="nav-logo">
-                    <h1 id="hotel-name">STAY DESK</h1>
+                    <div class="user-brand-mark" aria-hidden="true">
+                        <svg class="user-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                        </svg>
+                    </div>
+                    <div class="user-brand-copy">
+                        <h1 id="hotel-name" class="user-brand-name">Stay Desk</h1>
+                        <small>Powered by Stay Desk</small>
+                    </div>
+                </div>
+                <ul class="nav-links">
+                    <li><a href="#" class="active">Home</a></li>
+                    <li><a href="#section-rooms">Rooms</a></li>
+                    <li><a href="#section-amenities">Amenities</a></li>
+                    <li><a href="#">Offers</a></li>
+                    <li><a href="#">Gallery</a></li>
+                    <li><a href="#">About Us</a></li>
+                    <li><a href="#">Contact</a></li>
+                </ul>
+                <div class="guest-account-wrap">
+                    <button id="guest-account-trigger" class="btn-account" type="button" aria-label="Login or profile" title="Login or profile" aria-expanded="false" aria-controls="guest-profile-menu">
+                        <svg id="guest-profile-icon" class="guest-profile-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
+                        </svg>
+                        <span id="guest-profile-initials" class="guest-profile-initials hidden" aria-hidden="true"></span>
+                        <img id="guest-profile-photo" class="guest-profile-photo hidden" alt="Profile photo">
+                    </button>
+                    <div id="guest-profile-menu" class="guest-profile-menu hidden">
+                        <strong id="guest-profile-name">Guest</strong>
+                        <span id="guest-profile-email"></span>
+                        <button id="guest-sign-out" type="button">Sign out</button>
+                    </div>
                 </div>
             </div>
         </nav>
 
-        <main class="container" style="padding-top: 100px;">
-            <section id="section-rooms">
-                <h2 class="title-with-line">Our Rooms</h2>
-                <div id="rooms-grid" class="rooms-grid"></div>
+        <!-- HERO SECTION -->
+        <header class="hero">
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+                <p class="hero-welcome">WELCOME TO</p>
+                <h2 class="hero-title">Stay Desk<br>Home Stay's Chain</h2>
+                <p class="hero-subtitle">Experience the perfect blend of comfort, luxury and hospitality in the spiritual city of Varanasi.</p>
+                <button class="btn-explore" onclick="scrollToRooms()">Explore Rooms ➔</button>
+            </div>
+
+            <!-- AVAILABILITY BAR -->
+            <div class="availability-bar">
+                <div class="avail-item">
+                    <label>Check-in</label>
+                    <input type="date" id="hero-check-in">
+                </div>
+                <div class="avail-divider"></div>
+                <div class="avail-item">
+                    <label>Check-out</label>
+                    <input type="date" id="hero-check-out">
+                </div>
+                <div class="avail-divider"></div>
+                <div class="avail-item availability-guests">
+                    <button id="hero-guests-trigger" class="guest-selector-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guest-occupancy-popover">
+                        <svg class="guest-selector-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
+                        </svg>
+                        <span class="guest-selector-copy">
+                            <span class="guest-selector-label">Select occupancy</span>
+                            <strong id="hero-guests-summary">2 adults · 0 children · 1 room</strong>
+                        </span>
+                        <svg class="guest-selector-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                    </button>
+                    <div id="guest-occupancy-popover" class="guest-occupancy-popover hidden" role="dialog" aria-label="Select occupancy">
+                        <div class="occupancy-row">
+                            <span>Adults</span>
+                            <div class="occupancy-stepper">
+                                <button type="button" data-count-target="adults" data-adjust="-1" aria-label="Remove one adult">−</button>
+                                <span id="adults-count" aria-live="polite">2</span>
+                                <button type="button" data-count-target="adults" data-adjust="1" aria-label="Add one adult">+</button>
+                            </div>
+                        </div>
+                        <div class="occupancy-row">
+                            <span>Children</span>
+                            <div class="occupancy-stepper">
+                                <button type="button" data-count-target="children" data-adjust="-1" aria-label="Remove one child" disabled>−</button>
+                                <span id="children-count" aria-live="polite">0</span>
+                                <button type="button" data-count-target="children" data-adjust="1" aria-label="Add one child">+</button>
+                            </div>
+                        </div>
+                        <div class="occupancy-row">
+                            <span>Rooms</span>
+                            <div class="occupancy-stepper">
+                                <button type="button" data-count-target="rooms" data-adjust="-1" aria-label="Remove one room" disabled>−</button>
+                                <span id="rooms-count" aria-live="polite">1</span>
+                                <button type="button" data-count-target="rooms" data-adjust="1" aria-label="Add one room">+</button>
+                            </div>
+                        </div>
+                        <div class="occupancy-options">
+                            <label class="occupancy-toggle-row" for="travelling-for-work">
+                                <span>Travelling for work?</span>
+                                <span class="occupancy-switch">
+                                    <input id="travelling-for-work" type="checkbox">
+                                    <span aria-hidden="true"></span>
+                                </span>
+                            </label>
+                            <label class="occupancy-toggle-row" for="travelling-with-pets">
+                                <span>Travelling with pets?</span>
+                                <span class="occupancy-switch">
+                                    <input id="travelling-with-pets" type="checkbox">
+                                    <span aria-hidden="true"></span>
+                                </span>
+                            </label>
+                        </div>
+                        <p class="assistance-animal-note">Assistance animals aren’t considered pets.</p>
+                        <button id="guest-occupancy-done" class="occupancy-done" type="button">Done</button>
+                    </div>
+                </div>
+                <button class="btn-check-avail" onclick="scrollToRooms()">Check Availability</button>
+            </div>
+        </header>
+
+        <main>
+            <!-- ROOMS SECTION -->
+            <section id="section-rooms" class="rooms-section">
+                <div class="container">
+                    <div class="section-header">
+                        <h2 class="title-with-line">Our Rooms</h2>
+                    </div>
+                    <div id="rooms-grid" class="rooms-grid">
+                        <div style="text-align:center; padding:40px; color:#666; grid-column: 1/-1;">
+                            <p>Searching for best rooms...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RECENT BOOKINGS -->
+            <section id="section-recent-bookings" class="recent-bookings">
+                <div class="container">
+                    <div class="section-header">
+                        <h2 class="title-with-line">Recent Bookings</h2>
+                    </div>
+                    <div id="recent-bookings-list" class="recent-bookings-list">
+                        Loading recent bookings...
+                    </div>
+                </div>
+            </section>
+
+            <!-- AMENITIES SECTION -->
+            <section id="section-amenities" class="amenities-section">
+                <div class="container">
+                    <div class="section-header">
+                        <h2 class="title-with-line">Our Amenities</h2>
+                    </div>
+                    <div id="property-amenities-grid" class="amenities-grid" aria-live="polite">
+                        <p class="amenities-placeholder">Loading property amenities…</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- OFFER BANNER -->
+            <section class="offer-banner">
+                <div class="offer-content">
+                    <h3>Special Summer Offer</h3>
+                    <p>Get up to 20% off on your stay</p>
+                    <button class="btn-book-now" onclick="scrollToRooms()">Book Now</button>
+                </div>
+            </section>
+
+            <!-- TESTIMONIALS -->
+            <section class="testimonials">
+                <div class="container">
+                    <div class="section-header">
+                        <h2 class="title-with-line">What Our Guests Say</h2>
+                    </div>
+                    <div class="testimonial-grid">
+                        <div class="testimonial-card">
+                            <div class="stars">★★★★★</div>
+                            <p>"Excellent stay! The staff was very cooperative and the location is perfect."</p>
+                            <div class="user-info">
+                                <img src="https://i.pravatar.cc/100?img=11" alt="Rahul">
+                                <span>Rahul Sharma</span>
+                            </div>
+                        </div>
+                        <div class="testimonial-card">
+                            <div class="stars">★★★★★</div>
+                            <p>"Beautiful Ganga view and very comfortable rooms. Highly recommended!"</p>
+                            <div class="user-info">
+                                <img src="https://i.pravatar.cc/100?img=22" alt="Priya">
+                                <span>Priya Verma</span>
+                            </div>
+                        </div>
+                        <div class="testimonial-card">
+                            <div class="stars">★★★★★</div>
+                            <p>"Clean rooms, great service and delicious food. Will visit again."</p>
+                            <div class="user-info">
+                                <img src="https://i.pravatar.cc/100?img=33" alt="Amit">
+                                <span>Amit Kumar</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </section>
         </main>
 
+        <!-- FOOTER -->
+        <footer class="footer">
+            <div class="container">
+                <div class="footer-grid">
+                    <div class="footer-about">
+                        <div class="footer-logo">
+                            <span class="logo-icon">⚜️</span>
+                            <div class="logo-text">
+                                <h3>STAY DESK</h3>
+                                <p>HOME STAY'S CHAIN</p>
+                            </div>
+                        </div>
+                        <p class="footer-desc">A premium hotel in Varanasi offering comfort, luxury and spiritual experience.</p>
+                        <div class="social-links">
+                            <a href="#">f</a> <a href="#">ig</a> <a href="#">w</a>
+                        </div>
+                    </div>
+                    <div class="footer-links">
+                        <h4>Quick Links</h4>
+                        <ul>
+                            <li><a href="#">Home</a></li>
+                            <li><a href="#section-rooms">Rooms</a></li>
+                            <li><a href="#section-amenities">Amenities</a></li>
+                            <li><a href="#">Offers</a></li>
+                            <li><a href="#">Gallery</a></li>
+                            <li><a href="#">Contact Us</a></li>
+                        </ul>
+                    </div>
+                    <div class="footer-contact">
+                        <h4>Contact Info</h4>
+                        <p>📞 +91 12345 67890</p>
+                        <p>✉️ info@staydesk.com</p>
+                        <p>📍 B-1/150, Assi Ghat Road, Varanasi, Uttar Pradesh 221005</p>
+                    </div>
+                    <div class="footer-newsletter">
+                        <h4>Newsletter</h4>
+                        <p>Subscribe to get updates and exclusive offers.</p>
+                        <div class="newsletter-form">
+                            <input type="email" placeholder="Enter your email">
+                            <button>Subscribe</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="footer-bottom">
+                    <p>© 2026 Stay Desk Home Stay's Chain. All Rights Reserved.</p>
+                </div>
+            </div>
+        </footer>
+
+        <!-- BOOKING MODAL (PREMIUM) -->
         <div id="booking-modal" class="modal hidden">
             <div class="modal-content card">
                 <div class="modal-header">
@@ -37,12 +283,12 @@
                 </div>
                 <div class="booking-form">
                     <div class="form-group">
-                        <label>Guest Name</label>
-                        <input type="text" id="guest-name" placeholder="Full name">
+                        <label>Guest Full Name</label>
+                        <input type="text" id="guest-name" placeholder="E.g. Rahul Sharma">
                     </div>
                     <div class="form-group">
                         <label>Phone Number</label>
-                        <input type="tel" id="guest-phone" placeholder="Phone">
+                        <input type="tel" id="guest-phone" placeholder="+91 XXXXX XXXXX">
                     </div>
                     <div class="form-row">
                         <div class="form-group">
@@ -54,19 +300,68 @@
                             <input type="date" id="check-out-date">
                         </div>
                     </div>
-                    <button id="btn-confirm-booking" class="btn-confirm">CONFIRM BOOKING</button>
+                    <p id="booking-tax-estimate" class="booking-tax-estimate" role="status" aria-live="polite">Loading tax settings…</p>
+                    <button id="btn-confirm-booking" class="btn-confirm" disabled>CONFIRM BOOKING</button>
                 </div>
             </div>
         </div>
 
+        <div id="guest-auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guest-auth-title">
+            <div class="modal-content guest-auth-card">
+                <div class="modal-header">
+                    <h2 id="guest-auth-title">Welcome</h2>
+                    <button id="guest-auth-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <form id="guest-login-form" class="guest-auth-form">
+                    <label for="guest-login-email">Email</label>
+                    <input id="guest-login-email" type="email" autocomplete="username" required>
+                    <label for="guest-login-password">Password</label>
+                    <input id="guest-login-password" type="password" autocomplete="current-password" required>
+                    <button class="btn-confirm" type="submit">Log in</button>
+                    <p class="guest-auth-switch">New here? <button id="show-guest-signup" type="button">Create an account</button></p>
+                </form>
+                <form id="guest-signup-form" class="guest-auth-form hidden">
+                    <label for="guest-signup-name">Full name</label>
+                    <input id="guest-signup-name" type="text" autocomplete="name" required>
+                    <label for="guest-signup-email">Email</label>
+                    <input id="guest-signup-email" type="email" autocomplete="email" required>
+                    <label for="guest-signup-password">Password</label>
+                    <input id="guest-signup-password" type="password" autocomplete="new-password" minlength="6" required>
+                    <button class="btn-confirm" type="submit">Create account</button>
+                    <p class="guest-auth-switch">Already have an account? <button id="show-guest-login" type="button">Log in</button></p>
+                </form>
+                <div class="guest-auth-divider"><span>or</span></div>
+                <button id="guest-google-login" class="guest-google-login" type="button">Continue with Google</button>
+                <p id="guest-auth-message" class="guest-auth-message" role="status" aria-live="polite"></p>
+            </div>
+        </div>
+
+        <!-- SUCCESS MODAL -->
         <div id="success-modal" class="modal hidden">
             <div class="modal-content success-card">
+                <div class="success-icon">⚜️</div>
                 <h2>Reservation Confirmed!</h2>
-                <p>Booking ID: <span id="success-booking-id">#---</span></p>
-                <button class="btn-confirm" onclick="document.getElementById('success-modal').classList.add('hidden')">OK</button>
+                <p>Thank you for choosing Stay Desk. Your booking ID is: <span id="success-booking-id">#---</span></p>
+                <p id="success-booking-total" class="success-booking-total"></p>
+                <p id="success-booking-tax-summary" class="success-booking-tax-summary"></p>
+                <button class="btn-confirm" onclick="document.getElementById('success-modal').classList.add('hidden')">OKAY</button>
             </div>
         </div>
     </div>
-    <script type="module" src="../js/user_main.js?v=room-no-type-price"></script>
+    <script type="module" src="../js/user_main.js?v=property-amenities"></script>
+    <script>
+        function scrollToRooms() {
+            const el = document.getElementById('section-rooms');
+            if (el) el.scrollIntoView({
+                behavior: 'smooth'
+            });
+        }
+
+        function closeBookingModal() {
+            const modal = document.getElementById('booking-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+    </script>
 </body>
+
 </html>
