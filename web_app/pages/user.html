@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Stay Desk - Home Stay's Chain</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-    <link rel="stylesheet" href="../styles/style.css?v=property-amenities">
+    <link rel="stylesheet" href="../styles/style.css?v=room-amenities">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
@@ -19,14 +19,10 @@
         <nav class="navbar">
             <div class="nav-container">
                 <div class="nav-logo">
-                    <div class="user-brand-mark" aria-hidden="true">
-                        <svg class="user-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
-                        </svg>
-                    </div>
-                    <div class="user-brand-copy">
-                        <h1 id="hotel-name" class="user-brand-name">Stay Desk</h1>
-                        <small>Powered by Stay Desk</small>
+                    <span class="logo-icon" style="color: #0052FF;">🏨</span>
+                    <div class="logo-text">
+                        <h1 id="hotel-name" style="color: #0052FF;">STAY DESK</h1>
+                        <p id="user-display-id" style="font-size: 10px; color: #999;">ID: StayDesk_001</p>
                     </div>
                 </div>
                 <ul class="nav-links">
@@ -38,21 +34,7 @@
                     <li><a href="#">About Us</a></li>
                     <li><a href="#">Contact</a></li>
                 </ul>
-                <div class="guest-account-wrap">
-                    <button id="guest-account-trigger" class="btn-account" type="button" aria-label="Login or profile" title="Login or profile" aria-expanded="false" aria-controls="guest-profile-menu">
-                        <svg id="guest-profile-icon" class="guest-profile-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="8" r="4"></circle>
-                            <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
-                        </svg>
-                        <span id="guest-profile-initials" class="guest-profile-initials hidden" aria-hidden="true"></span>
-                        <img id="guest-profile-photo" class="guest-profile-photo hidden" alt="Profile photo">
-                    </button>
-                    <div id="guest-profile-menu" class="guest-profile-menu hidden">
-                        <strong id="guest-profile-name">Guest</strong>
-                        <span id="guest-profile-email"></span>
-                        <button id="guest-sign-out" type="button">Sign out</button>
-                    </div>
-                </div>
+                <button class="btn-book-nav" onclick="scrollToRooms()">Book Now</button>
             </div>
         </nav>
 
@@ -78,64 +60,14 @@
                     <input type="date" id="hero-check-out">
                 </div>
                 <div class="avail-divider"></div>
-                <div class="avail-item availability-guests">
-                    <button id="hero-guests-trigger" class="guest-selector-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="guest-occupancy-popover">
-                        <svg class="guest-selector-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="8" r="4"></circle>
-                            <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
-                        </svg>
-                        <span class="guest-selector-copy">
-                            <span class="guest-selector-label">Select occupancy</span>
-                            <strong id="hero-guests-summary">2 adults · 0 children · 1 room</strong>
-                        </span>
-                        <svg class="guest-selector-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="m6 9 6 6 6-6"></path>
-                        </svg>
-                    </button>
-                    <div id="guest-occupancy-popover" class="guest-occupancy-popover hidden" role="dialog" aria-label="Select occupancy">
-                        <div class="occupancy-row">
-                            <span>Adults</span>
-                            <div class="occupancy-stepper">
-                                <button type="button" data-count-target="adults" data-adjust="-1" aria-label="Remove one adult">−</button>
-                                <span id="adults-count" aria-live="polite">2</span>
-                                <button type="button" data-count-target="adults" data-adjust="1" aria-label="Add one adult">+</button>
-                            </div>
-                        </div>
-                        <div class="occupancy-row">
-                            <span>Children</span>
-                            <div class="occupancy-stepper">
-                                <button type="button" data-count-target="children" data-adjust="-1" aria-label="Remove one child" disabled>−</button>
-                                <span id="children-count" aria-live="polite">0</span>
-                                <button type="button" data-count-target="children" data-adjust="1" aria-label="Add one child">+</button>
-                            </div>
-                        </div>
-                        <div class="occupancy-row">
-                            <span>Rooms</span>
-                            <div class="occupancy-stepper">
-                                <button type="button" data-count-target="rooms" data-adjust="-1" aria-label="Remove one room" disabled>−</button>
-                                <span id="rooms-count" aria-live="polite">1</span>
-                                <button type="button" data-count-target="rooms" data-adjust="1" aria-label="Add one room">+</button>
-                            </div>
-                        </div>
-                        <div class="occupancy-options">
-                            <label class="occupancy-toggle-row" for="travelling-for-work">
-                                <span>Travelling for work?</span>
-                                <span class="occupancy-switch">
-                                    <input id="travelling-for-work" type="checkbox">
-                                    <span aria-hidden="true"></span>
-                                </span>
-                            </label>
-                            <label class="occupancy-toggle-row" for="travelling-with-pets">
-                                <span>Travelling with pets?</span>
-                                <span class="occupancy-switch">
-                                    <input id="travelling-with-pets" type="checkbox">
-                                    <span aria-hidden="true"></span>
-                                </span>
-                            </label>
-                        </div>
-                        <p class="assistance-animal-note">Assistance animals aren’t considered pets.</p>
-                        <button id="guest-occupancy-done" class="occupancy-done" type="button">Done</button>
-                    </div>
+                <div class="avail-item">
+                    <label>Guests</label>
+                    <select id="hero-guests">
+                        <option>1 Guest</option>
+                        <option selected>2 Guests</option>
+                        <option>3 Guests</option>
+                        <option>4 Guests</option>
+                    </select>
                 </div>
                 <button class="btn-check-avail" onclick="scrollToRooms()">Check Availability</button>
             </div>
@@ -174,8 +106,31 @@
                     <div class="section-header">
                         <h2 class="title-with-line">Our Amenities</h2>
                     </div>
-                    <div id="property-amenities-grid" class="amenities-grid" aria-live="polite">
-                        <p class="amenities-placeholder">Loading property amenities…</p>
+                    <div class="amenities-grid">
+                        <div class="amenity-item"><span>📶</span>
+                            <p>Free Wi-Fi</p>
+                        </div>
+                        <div class="amenity-item"><span>🛎️</span>
+                            <p>Stay Desk</p>
+                        </div>
+                        <div class="amenity-item"><span>❄️</span>
+                            <p>Air Conditioning</p>
+                        </div>
+                        <div class="amenity-item"><span>🍴</span>
+                            <p>Restaurant</p>
+                        </div>
+                        <div class="amenity-item"><span>🗺️</span>
+                            <p>Travel Desk</p>
+                        </div>
+                        <div class="amenity-item"><span>🌊</span>
+                            <p>Ganga View</p>
+                        </div>
+                        <div class="amenity-item"><span>🅿️</span>
+                            <p>Parking</p>
+                        </div>
+                        <div class="amenity-item"><span>⚡</span>
+                            <p>Power Backup</p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -306,36 +261,6 @@
             </div>
         </div>
 
-        <div id="guest-auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guest-auth-title">
-            <div class="modal-content guest-auth-card">
-                <div class="modal-header">
-                    <h2 id="guest-auth-title">Welcome</h2>
-                    <button id="guest-auth-close" class="close-icon" type="button" aria-label="Close">&times;</button>
-                </div>
-                <form id="guest-login-form" class="guest-auth-form">
-                    <label for="guest-login-email">Email</label>
-                    <input id="guest-login-email" type="email" autocomplete="username" required>
-                    <label for="guest-login-password">Password</label>
-                    <input id="guest-login-password" type="password" autocomplete="current-password" required>
-                    <button class="btn-confirm" type="submit">Log in</button>
-                    <p class="guest-auth-switch">New here? <button id="show-guest-signup" type="button">Create an account</button></p>
-                </form>
-                <form id="guest-signup-form" class="guest-auth-form hidden">
-                    <label for="guest-signup-name">Full name</label>
-                    <input id="guest-signup-name" type="text" autocomplete="name" required>
-                    <label for="guest-signup-email">Email</label>
-                    <input id="guest-signup-email" type="email" autocomplete="email" required>
-                    <label for="guest-signup-password">Password</label>
-                    <input id="guest-signup-password" type="password" autocomplete="new-password" minlength="6" required>
-                    <button class="btn-confirm" type="submit">Create account</button>
-                    <p class="guest-auth-switch">Already have an account? <button id="show-guest-login" type="button">Log in</button></p>
-                </form>
-                <div class="guest-auth-divider"><span>or</span></div>
-                <button id="guest-google-login" class="guest-google-login" type="button">Continue with Google</button>
-                <p id="guest-auth-message" class="guest-auth-message" role="status" aria-live="polite"></p>
-            </div>
-        </div>
-
         <!-- SUCCESS MODAL -->
         <div id="success-modal" class="modal hidden">
             <div class="modal-content success-card">
@@ -348,7 +273,7 @@
             </div>
         </div>
     </div>
-    <script type="module" src="../js/user_main.js?v=property-amenities"></script>
+    <script type="module" src="../js/user_main.js?v=room-no-type-price"></script>
     <script>
         function scrollToRooms() {
             const el = document.getElementById('section-rooms');

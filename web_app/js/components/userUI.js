@@ -8,30 +8,8 @@ const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char =>
     "'": '&#39;'
 })[char]);
 
-let roomSlideshowTimer = null;
-
-function showRoomSlide(slideshow, index) {
-    const slides = [...slideshow.querySelectorAll('.room-slide')];
-    if (slides.length < 2) return;
-
-    const activeIndex = (index + slides.length) % slides.length;
-    slides.forEach((slide, slideIndex) => {
-        const isActive = slideIndex === activeIndex;
-        slide.classList.toggle('is-active', isActive);
-        slide.setAttribute('aria-hidden', String(!isActive));
-    });
-
-    const counter = slideshow.querySelector('.room-slide-count');
-    if (counter) counter.textContent = `${activeIndex + 1} / ${slides.length}`;
-    slideshow.dataset.activeSlide = String(activeIndex);
-}
-
-export function renderUserRooms(allRooms, container, availableAmenities = {}, propertyPhotos = []) {
+export function renderUserRooms(allRooms, container, availableAmenities = {}) {
     if (!container) return;
-    if (roomSlideshowTimer) {
-        window.clearInterval(roomSlideshowTimer);
-        roomSlideshowTimer = null;
-    }
     container.innerHTML = '';
 
     if (!allRooms || allRooms.length === 0) {
@@ -45,6 +23,7 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
     }
 
     container.innerHTML = allRooms.map(room => {
+        const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
         const priceValue = room.basePrice ?? room.price;
         const price = Number(priceValue);
         const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
@@ -63,28 +42,11 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
             .map(amenity => `<span title="${amenity.label}" aria-label="${amenity.label}">${amenity.icon}</span>`)
             .join('');
         const amenitySummary = amenityMarkup || '<span class="room-amenities-empty">Amenities not listed</span>';
-        const roomPhotos = propertyPhotos.length
-            ? propertyPhotos
-            : [{ url: room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800', name: categoryName }];
-        const roomPhotoSlides = roomPhotos.map((photo, index) => `
-            <img class="room-slide${index === 0 ? ' is-active' : ''}"
-                src="${escapeRoomField(photo.url)}"
-                alt="${escapeRoomField(photo.name || `${categoryName} photo ${index + 1}`)}"
-                aria-hidden="${index !== 0}"
-                loading="${index === 0 ? 'eager' : 'lazy'}"
-                style="width: 100%; height: 100%; object-fit: cover;">
-        `).join('');
-        const slideshowControls = roomPhotos.length > 1 ? `
-            <button class="room-slide-control room-slide-prev" type="button" data-slide-step="-1" aria-label="Show previous photo">&lsaquo;</button>
-            <span class="room-slide-count" aria-live="polite">1 / ${roomPhotos.length}</span>
-            <button class="room-slide-control room-slide-next" type="button" data-slide-step="1" aria-label="Show next photo">&rsaquo;</button>
-        ` : '';
 
         return `
             <div class="room-card" style="background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); transition: 0.3s;">
                 <div class="room-img-wrapper" style="position: relative; height: 220px; overflow: hidden;">
-                    ${roomPhotoSlides}
-                    ${slideshowControls}
+                    <img src="${roomImg}" alt="${safeCategoryName}" style="width: 100%; height: 100%; object-fit: cover;">
                     ${isAvailable ? '' : '<div class="popular-badge" style="position: absolute; top: 12px; right: 12px; background: #EF4444; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">Fully Booked</div>'}
                 </div>
                 <div class="room-info" style="padding: 20px;">
@@ -106,45 +68,4 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
             </div>
         `;
     }).join('');
-
-    const slideshows = [...container.querySelectorAll('.room-img-wrapper')].filter(slideshow =>
-        slideshow.querySelectorAll('.room-slide').length > 1
-    );
-    slideshows.forEach(slideshow => {
-        slideshow.querySelectorAll('[data-slide-step]').forEach(button => {
-            button.addEventListener('click', () => {
-                const currentIndex = Number(slideshow.dataset.activeSlide || 0);
-                showRoomSlide(slideshow, currentIndex + Number(button.dataset.slideStep));
-            });
-        });
-    });
-
-    if (slideshows.length > 0) {
-        roomSlideshowTimer = window.setInterval(() => {
-            if (document.hidden) return;
-            slideshows.forEach(slideshow => {
-                const currentIndex = Number(slideshow.dataset.activeSlide || 0);
-                showRoomSlide(slideshow, currentIndex + 1);
-            });
-        }, 4500);
-    }
-}
-
-export function renderPropertyAmenities(savedAmenities, container) {
-    if (!container) return;
-
-    const normalizedAmenities = normalizeRoomAmenities(savedAmenities);
-    const enabledAmenities = ROOM_AMENITIES.filter(({ id }) => normalizedAmenities[id]);
-
-    if (enabledAmenities.length === 0) {
-        container.innerHTML = '<p class="amenities-placeholder">No property amenities have been added yet.</p>';
-        return;
-    }
-
-    container.innerHTML = enabledAmenities.map(amenity => `
-        <div class="amenity-item">
-            <span aria-hidden="true">${amenity.icon}</span>
-            <p>${escapeRoomField(amenity.label)}</p>
-        </div>
-    `).join('');
 }
