@@ -112,7 +112,7 @@ body { background-color: var(--bg-light); color: var(--text-dark); overflow-x: h
 /* --- HERO --- */
 .hero {
     height: 85vh;
-    background: url('https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&q=80&w=1920') center/cover no-repeat;
+    background: url('../assets/Varanasi87.jpg') center 43%/cover no-repeat;
     position: relative;
     display: flex;
     flex-direction: column;
