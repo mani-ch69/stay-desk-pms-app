@@ -97,7 +97,7 @@ export function renderDashBookings(container, bookings) {
     container.innerHTML = recent.map(b => `
         <tr>
             <td><b>${b.bookingNumber || (b.id ? b.id.slice(-8) : '—')}</b></td>
-            <td><b>${b.guestName || 'Guest'}</b></td>
+            <td><b>${escapeRoomField(b.guestName || 'Guest')}</b></td>
             <td>${b.roomNumber || b.roomType || 'Standard'}</td>
             <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
             <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
@@ -136,8 +136,8 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
         return `
             <tr>
                 <td>
-                    <strong>${b.guestName || 'Guest'}</strong><br>
-                    <small style="color:#666">${b.guestPhone || 'No contact'}</small>
+                    <strong>${escapeRoomField(b.guestName || 'Guest')}</strong><br>
+                    <small style="color:#666">${escapeRoomField(b.guestPhone || 'No contact')}</small>
                 </td>
                 <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>

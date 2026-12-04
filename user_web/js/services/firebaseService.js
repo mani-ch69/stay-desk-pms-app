@@ -1,6 +1,6 @@
 import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js';
 
-// Initialize Firebase Realtime Database and Auth
+// Initialize Firebase Auth and callable Functions
 try {
     if (!firebase.apps.length) {
         firebase.initializeApp(FIREBASE_CONFIG);
@@ -9,9 +9,16 @@ try {
     console.error("Firebase Init Error:", e);
 }
 
-export const db = firebase.database();
 export const auth = firebase.auth();
+export const functions = firebase.app().functions('asia-southeast1');
 export const getStorage = () => firebase.storage();
+
+const callGuestFunction = name => data =>
+    functions.httpsCallable(name)(data).then(result => result.data);
+
+export const getGuestSiteData = callGuestFunction('getGuestSiteData');
+export const checkGuestAvailability = callGuestFunction('checkGuestAvailability');
+export const createGuestBooking = callGuestFunction('createGuestBooking');
 
 export const signInWithGoogle = () => {
     const provider = new firebase.auth.GoogleAuthProvider();

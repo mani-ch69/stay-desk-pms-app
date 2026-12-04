@@ -1,8 +1,10 @@
 import {
     auth,
+    checkGuestAvailability,
     createEmailAccount,
-    db,
+    createGuestBooking,
     getHotelId,
+    getGuestSiteData,
     signInAnonymously,
     signInWithEmail,
     signInWithGoogle,
@@ -10,7 +12,6 @@ import {
 } from './services/firebaseService.js';
 import { renderPropertyAmenities, renderUserRooms } from './components/userUI.js?v=property-amenities';
 import { normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
-import { getRoomAvailableUnits, normalizeRoomIdentifier } from './utils/availabilityUtils.js?v=guest-availability';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -21,18 +22,17 @@ let selectedRoomType = "";
 let selectedRoomPrice = 1500;
 let selectedRoomNumber = "";
 let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
-let currentGstNumber = '';
 let taxSettingsReady = false;
 let taxSettingsError = '';
 let currentRoomAmenities = normalizeRoomAmenities();
 let availableRooms = [];
 let propertyPhotos = [];
-let allBookings = [];
 let roomsLoaded = false;
 let roomsLoadError = '';
-let bookingsLoaded = false;
-let bookingsLoadError = '';
 let availabilitySearch = null;
+let availabilityResults = null;
+let availabilityLoading = false;
+let availabilityRequestId = 0;
 let selectedRoomQuantity = 1;
 let selectedGuestCount = 2;
 const guestOccupancy = { adults: 2, children: 0, rooms: 1 };
@@ -68,46 +68,24 @@ function refreshRoomResults() {
         return;
     }
 
-    if (!bookingsLoaded) {
+    if (availabilityLoading) {
         renderUserRooms([], document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
-        setAvailabilityMessage(bookingsLoadError
-            ? `Unable to load current bookings: ${bookingsLoadError}`
-            : 'Loading current bookings…', bookingsLoadError ? 'error' : '');
+        setAvailabilityMessage('Checking room availability…');
         return;
     }
 
-    const { checkInTime, checkOutTime, adults, children, rooms } = availabilitySearch;
-    const guestCount = adults + children;
-    const roomsForDates = availableRooms.map(room => {
-        const availableUnits = getRoomAvailableUnits(room, allBookings, checkInTime, checkOutTime);
-        const requestedUnits = Math.min(rooms, availableUnits);
-        const maxGuests = Math.max(1, Number(room.maxGuests) || 2);
-        return {
-            ...room,
-            availabilityChecked: true,
-            availableUnits,
-            requestedUnits,
-            guestCount,
-            canFitGuests: requestedUnits > 0 && maxGuests * requestedUnits >= guestCount
-        };
-    }).filter(room => room.availableUnits > 0);
-
-    const totalAvailable = roomsForDates.reduce((total, room) => total + room.availableUnits, 0);
-    const hasCapacity = roomsForDates.some(room => room.canFitGuests);
-    renderUserRooms(roomsForDates, document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
-
-    if (totalAvailable === 0) {
-        setAvailabilityMessage('No rooms are available for your selected dates.', 'error');
-    } else if (totalAvailable < rooms) {
-        setAvailabilityMessage(
-            `We have only ${totalAvailable} ${totalAvailable === 1 ? 'room' : 'rooms'} available for your selected dates.`,
-            'error'
-        );
-    } else if (!hasCapacity) {
-        setAvailabilityMessage('Rooms are available, but they cannot accommodate all selected guests in this room selection.', 'error');
-    } else {
-        setAvailabilityMessage(`${totalAvailable} ${totalAvailable === 1 ? 'room' : 'rooms'} available for your selected dates.`, 'success');
+    if (!availabilityResults) {
+        renderUserRooms([], document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
+        return;
     }
+
+    renderUserRooms(
+        availabilityResults.rooms,
+        document.getElementById('rooms-grid'),
+        currentRoomAmenities,
+        propertyPhotos
+    );
+    setAvailabilityMessage(availabilityResults.message, availabilityResults.state);
 }
 
 window.onload = async () => {
@@ -132,10 +110,11 @@ window.onload = async () => {
 
     try {
         await signInAnonymously();
-        startRealtimeSync();
+        await loadGuestHotelData();
     } catch (e) {
         console.error("Firebase Connection Error:", e);
-        taxSettingsError = `Unable to load hotel tax settings: ${e.message}`;
+        taxSettingsError = `Unable to load hotel data: ${e.message}`;
+        roomsLoadError = e.message || 'Unknown connection error';
         const estimate = document.getElementById('booking-tax-estimate');
         if (estimate) estimate.textContent = taxSettingsError;
         const confirmButton = document.getElementById('btn-confirm-booking');
@@ -146,117 +125,47 @@ window.onload = async () => {
     bindUserFunctions();
 };
 
-function startRealtimeSync() {
+async function loadGuestHotelData() {
     const hotelId = getHotelId();
-
-    // Business Details Sync
-    db.ref(`hotels/${hotelId}/business_details`).on('value', snap => {
-        const d = snap.val() || { hotelName: "Stay Desk" };
-        currentRoomAmenities = normalizeRoomAmenities(d.roomAmenities);
+    try {
+        const data = await getGuestSiteData({ hotelId });
+        const details = data.businessDetails || {};
+        currentRoomAmenities = normalizeRoomAmenities(details.roomAmenities);
         renderPropertyAmenities(currentRoomAmenities, document.getElementById('property-amenities-grid'));
-        refreshRoomResults();
-        try {
-            currentTaxSettings = normalizeTaxSettings(d);
-            currentGstNumber = d.gstNumber || '';
-            taxSettingsReady = true;
-            taxSettingsError = '';
-            const confirmButton = document.getElementById('btn-confirm-booking');
-            if (confirmButton) confirmButton.disabled = false;
-            updateBookingEstimate();
-        } catch (error) {
-            console.error('Unable to load hotel tax settings:', error);
-            taxSettingsReady = false;
-            taxSettingsError = `Unable to load hotel tax settings: ${error.message}`;
-            const confirmButton = document.getElementById('btn-confirm-booking');
-            if (confirmButton) confirmButton.disabled = true;
-            const estimate = document.getElementById('booking-tax-estimate');
-            if (estimate) estimate.textContent = taxSettingsError;
-        }
-        const hotelName = typeof d.hotelName === 'string' && d.hotelName.trim() ? d.hotelName.trim() : 'Stay Desk';
+        currentTaxSettings = normalizeTaxSettings(details);
+        taxSettingsReady = true;
+        taxSettingsError = '';
+        availableRooms = Array.isArray(data.rooms) ? data.rooms : [];
+        propertyPhotos = Array.isArray(data.propertyPhotos) ? data.propertyPhotos : [];
+        roomsLoaded = true;
+        roomsLoadError = '';
+
+        const hotelName = typeof details.hotelName === 'string' && details.hotelName.trim()
+            ? details.hotelName.trim()
+            : 'Stay Desk';
         const hotelNameElement = document.getElementById('hotel-name');
         if (hotelNameElement) hotelNameElement.textContent = hotelName;
         const heroHotelName = document.getElementById('hero-hotel-name');
         if (heroHotelName) heroHotelName.textContent = hotelName;
-    }, error => {
-        console.error('Hotel tax settings read failed:', error);
+        const confirmButton = document.getElementById('btn-confirm-booking');
+        if (confirmButton) confirmButton.disabled = false;
+        refreshRoomResults();
+        updateBookingEstimate();
+    } catch (error) {
+        console.error('Guest hotel data request failed:', error);
         taxSettingsReady = false;
-        taxSettingsError = `Unable to load hotel tax settings: ${error.message}`;
+        roomsLoadError = error.message || 'Unknown database error';
+        taxSettingsError = `Unable to load hotel data: ${error.message}`;
         const confirmButton = document.getElementById('btn-confirm-booking');
         if (confirmButton) confirmButton.disabled = true;
         const estimate = document.getElementById('booking-tax-estimate');
         if (estimate) estimate.textContent = taxSettingsError;
         const amenitiesGrid = document.getElementById('property-amenities-grid');
-        if (amenitiesGrid) {
-            amenitiesGrid.innerHTML = '<p class="amenities-placeholder">Unable to load property amenities.</p>';
-        }
-    });
-
-    // Rooms Sync
-    db.ref(`hotels/${hotelId}/rooms`).on('value', snap => {
-        availableRooms = [];
-        if (snap.exists()) {
-            snap.forEach(c => {
-                const room = c.val() || {};
-                availableRooms.push({ ...room, roomNumber: room.roomNumber || c.key });
-            });
-        }
-        roomsLoaded = true;
-        roomsLoadError = '';
+        if (amenitiesGrid) amenitiesGrid.innerHTML = '<p class="amenities-placeholder">Unable to load property amenities.</p>';
+        setAvailabilityMessage(`Unable to load hotel data: ${error.message}`, 'error');
         refreshRoomResults();
-    }, error => {
-        console.error('Hotel room inventory read failed:', error);
-        roomsLoadError = error.message || 'Unknown database error';
-        setAvailabilityMessage(`Unable to load room inventory: ${error.message}`, 'error');
-    });
-
-    // Property gallery photos are shared by the guest room cards.
-    db.ref(`hotels/${hotelId}/property_photos/main_gallery`).on('value', snap => {
-        propertyPhotos = [];
-        if (snap.exists()) {
-            snap.forEach(photoSnapshot => {
-                const photo = photoSnapshot.val();
-                if (!photo || typeof photo.downloadURL !== 'string') return;
-
-                let imageUrl;
-                try {
-                    imageUrl = new URL(photo.downloadURL);
-                } catch {
-                    console.error('Skipping property photo with an invalid download URL:', photoSnapshot.key);
-                    return;
-                }
-                if (imageUrl.protocol !== 'https:') {
-                    console.error('Skipping property photo with an unsupported download URL:', photoSnapshot.key);
-                    return;
-                }
-
-                propertyPhotos.push({
-                    url: imageUrl.href,
-                    name: photo.name || 'Property photo'
-                });
-            });
-        }
-        refreshRoomResults();
-    }, error => {
-        console.error('Property photo gallery read failed:', error);
-    });
-
-    db.ref(`hotels/${hotelId}/bookings`).on('value', snap => {
-        allBookings = [];
-        if (snap.exists()) {
-            snap.forEach(c => {
-                const booking = c.val() || {};
-                allBookings.push({ ...booking, id: booking.id || c.key });
-            });
-        }
-        bookingsLoaded = true;
-        bookingsLoadError = '';
-        refreshRoomResults();
-    }, error => {
-        console.error('Hotel booking availability read failed:', error);
-        bookingsLoadError = error.message || 'Unknown database error';
-        bookingsLoaded = false;
-        refreshRoomResults();
-    });
+        throw error;
+    }
 }
 
 function updateBookingEstimate() {
@@ -342,7 +251,10 @@ function bindUserFunctions() {
         }
     };
     const invalidateAvailabilitySearch = () => {
+        availabilityRequestId += 1;
         availabilitySearch = null;
+        availabilityResults = null;
+        availabilityLoading = false;
         setAvailabilityMessage('Check availability to update the rooms for your selection.');
         refreshRoomResults();
     };
@@ -397,16 +309,13 @@ function bindUserFunctions() {
     checkOutInput?.addEventListener('change', invalidateAvailabilitySearch);
     updateOccupancy();
 
-    document.getElementById('btn-check-availability')?.addEventListener('click', () => {
+    document.getElementById('btn-check-availability')?.addEventListener('click', async () => {
+        const requestId = ++availabilityRequestId;
         if (roomsLoadError) {
             setAvailabilityMessage(`Unable to load room inventory: ${roomsLoadError}`, 'error');
             return;
         }
-        if (bookingsLoadError) {
-            setAvailabilityMessage(`Unable to load current bookings: ${bookingsLoadError}`, 'error');
-            return;
-        }
-        if (!roomsLoaded || !bookingsLoaded) {
+        if (!roomsLoaded) {
             setAvailabilityMessage('Room availability is still loading. Please try again shortly.');
             return;
         }
@@ -432,14 +341,35 @@ function bindUserFunctions() {
         availabilitySearch = {
             checkInDate,
             checkOutDate,
-            checkInTime,
-            checkOutTime,
             adults: occupancy.adults,
             children: occupancy.children,
             rooms: occupancy.rooms
         };
+        availabilityResults = null;
+        availabilityLoading = true;
         refreshRoomResults();
         window.scrollToRooms?.();
+        try {
+            const result = await checkGuestAvailability({
+                hotelId: getHotelId(),
+                checkInDate,
+                checkOutDate,
+                adults: occupancy.adults,
+                children: occupancy.children,
+                rooms: occupancy.rooms
+            });
+            if (requestId !== availabilityRequestId) return;
+            availabilityResults = result;
+        } catch (error) {
+            if (requestId !== availabilityRequestId) return;
+            console.error('Guest availability request failed:', error);
+            setAvailabilityMessage(`Unable to check availability: ${error.message}`, 'error');
+        } finally {
+            if (requestId === availabilityRequestId) {
+                availabilityLoading = false;
+                refreshRoomResults();
+            }
+        }
     });
 
     const accountTrigger = document.getElementById('guest-account-trigger');
@@ -678,14 +608,9 @@ function bindUserFunctions() {
                 alert('Select valid check-in and check-out dates before booking.');
                 return;
             }
-            if (!bookingsLoaded) {
-                alert('Current room availability could not be verified. Please try again shortly.');
-                return;
-            }
             const diffDays = Math.round((checkOutTime - checkInTime) / 86400000);
-            let amounts;
             try {
-                amounts = calculateBookingAmounts({
+                calculateBookingAmounts({
                     roomRent: selectedRoomPrice,
                     nights: diffDays,
                     roomQuantity: selectedRoomQuantity,
@@ -698,104 +623,34 @@ function bindUserFunctions() {
             }
 
             const hotelId = getHotelId();
-            const bookingsPath = `hotels/${hotelId}/bookings`;
-            try {
-                const [roomsSnapshot, bookingsSnapshot] = await Promise.all([
-                    db.ref(`hotels/${hotelId}/rooms`).once('value'),
-                    db.ref(bookingsPath).once('value')
-                ]);
-                let selectedRoom = null;
-                if (roomsSnapshot.exists()) {
-                    roomsSnapshot.forEach(roomSnapshot => {
-                        const room = roomSnapshot.val() || {};
-                        const roomNumber = room.roomNumber || roomSnapshot.key;
-                        if (normalizeRoomIdentifier(roomNumber) === normalizeRoomIdentifier(selectedRoomNumber)) {
-                            selectedRoom = { ...room, roomNumber };
-                        }
-                    });
-                }
-                if (!selectedRoom || selectedRoom.isAvailable === false) {
-                    alert('This room is no longer available. Please search again.');
-                    return;
-                }
-                const livePrice = Number(selectedRoom.basePrice ?? selectedRoom.price);
-                if (!Number.isFinite(livePrice) || livePrice !== selectedRoomPrice) {
-                    alert('The room price has changed. Please search again to review the current price.');
-                    return;
-                }
-                const latestBookings = [];
-                if (bookingsSnapshot.exists()) {
-                    bookingsSnapshot.forEach(bookingSnapshot => latestBookings.push(bookingSnapshot.val() || {}));
-                }
-                const liveAvailability = getRoomAvailableUnits(selectedRoom, latestBookings, checkInTime, checkOutTime);
-                if (liveAvailability < selectedRoomQuantity) {
-                    alert(`We have only ${liveAvailability} ${liveAvailability === 1 ? 'room' : 'rooms'} left for these dates. Please search again.`);
-                    return;
-                }
-                const liveMaxGuests = Math.max(1, Number(selectedRoom.maxGuests) || 2);
-                if (liveMaxGuests * selectedRoomQuantity < selectedGuestCount) {
-                    alert('This room selection cannot accommodate all selected guests. Please choose another room or change the occupancy.');
-                    return;
-                }
-            } catch (error) {
-                console.error('Guest booking availability recheck failed:', error);
-                alert(`Unable to verify room availability: ${error.message}`);
-                return;
-            }
-
-            const bookingId = "web_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-            const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
-
-            const bookingData = {
-                id: bookingId,
-                bookingNumber: bookingNum,
-                hotelId: hotelId,
-                roomNumber: selectedRoomNumber || selectedRoomType,
-                roomType: selectedRoomType,
-                roomQuantity: selectedRoomQuantity,
-                guestName: guestName,
-                guestPhone: guestPhone,
-                checkInDate: checkInTime,
-                checkOutDate: checkOutTime,
-                roomRent: selectedRoomPrice,
-                roomSubtotal: amounts.roomSubtotal,
-                discountAmount: amounts.discountAmount,
-                otherChargePercent: amounts.otherChargePercent,
-                otherChargeAmount: amounts.otherChargeAmount,
-                taxableAmount: amounts.taxableAmount,
-                gstRate: amounts.gstRate,
-                gstAmount: amounts.gstAmount,
-                priceIncludesTax: amounts.priceIncludesTax,
-                itcEligible: amounts.itcEligible,
-                gstNumber: currentGstNumber,
-                totalAmount: amounts.totalAmount,
-                advancePaid: 0.0,
-                paymentMode: "Online / At Desk",
-                numberOfGuests: selectedGuestCount,
-                numberOfAdults: guestOccupancy.adults,
-                numberOfChildren: guestOccupancy.children,
-                travellingForWork: document.getElementById('travelling-for-work')?.checked === true,
-                travellingWithPets: document.getElementById('travelling-with-pets')?.checked === true,
-                status: "BOOKED",
-                bookingAgent: "Website Direct",
-                timestamp: Date.now()
-            };
-
             confirmBtn.disabled = true;
             try {
-                await db.ref(`${bookingsPath}/${bookingId}`).set(bookingData);
+                const bookingResult = await createGuestBooking({
+                    hotelId,
+                    roomNumber: selectedRoomNumber || selectedRoomType,
+                    expectedRoomPrice: selectedRoomPrice,
+                    roomQuantity: selectedRoomQuantity,
+                    checkInDate: checkInVal,
+                    checkOutDate: checkOutVal,
+                    adults: guestOccupancy.adults,
+                    children: guestOccupancy.children,
+                    guestName,
+                    guestPhone,
+                    travellingForWork: document.getElementById('travelling-for-work')?.checked === true,
+                    travellingWithPets: document.getElementById('travelling-with-pets')?.checked === true
+                });
                 window.closeBookingModal();
                 const formatCurrency = amount => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
                 const idSpan = document.getElementById('success-booking-id');
-                if (idSpan) idSpan.innerText = `#${bookingNum}`;
+                if (idSpan) idSpan.innerText = `#${bookingResult.bookingNumber}`;
                 const totalEl = document.getElementById('success-booking-total');
-                if (totalEl) totalEl.textContent = `Total: ${formatCurrency(amounts.totalAmount)}`;
+                if (totalEl) totalEl.textContent = `Total: ${formatCurrency(bookingResult.totalAmount)}`;
                 const taxSummaryEl = document.getElementById('success-booking-tax-summary');
                 if (taxSummaryEl) {
-                    const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
+                    const taxMode = bookingResult.priceIncludesTax ? 'included' : 'added';
                     taxSummaryEl.textContent =
-                        `${amounts.gstRate}% GST ${taxMode}: ${formatCurrency(amounts.gstAmount)}. ` +
-                        `Service charge: ${formatCurrency(amounts.otherChargeAmount)}.`;
+                        `${bookingResult.gstRate}% GST ${taxMode}: ${formatCurrency(bookingResult.gstAmount)}. ` +
+                        `Service charge: ${formatCurrency(bookingResult.otherChargeAmount)}.`;
                 }
                 const successModal = document.getElementById('success-modal');
                 if (successModal) successModal.classList.remove('hidden');
