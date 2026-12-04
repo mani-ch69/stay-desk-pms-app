@@ -1,5 +1,14 @@
-import { db, getHotelId, signInAnonymously } from './services/firebaseService.js';
-import { renderUserRooms } from './components/userUI.js?v=room-no-type-price';
+import {
+    auth,
+    createEmailAccount,
+    db,
+    getHotelId,
+    signInAnonymously,
+    signInWithEmail,
+    signInWithGoogle,
+    signOut
+} from './services/firebaseService.js';
+import { renderPropertyAmenities, renderUserRooms } from './components/userUI.js?v=property-amenities';
 import { normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import {
     DEFAULT_TAX_SETTINGS,
@@ -16,13 +25,10 @@ let taxSettingsReady = false;
 let taxSettingsError = '';
 let currentRoomAmenities = normalizeRoomAmenities();
 let availableRooms = [];
+let propertyPhotos = [];
 
 window.onload = async () => {
     console.log("Guest Website Initializing...");
-
-    const hotelId = getHotelId();
-    const idEl = document.getElementById('user-display-id');
-    if (idEl) idEl.innerText = `ID: ${hotelId}`;
 
     // Prefill dates
     const today = new Date().toISOString().split('T')[0];
@@ -55,7 +61,8 @@ function startRealtimeSync() {
     db.ref(`hotels/${hotelId}/business_details`).on('value', snap => {
         const d = snap.val() || { hotelName: "Stay Desk" };
         currentRoomAmenities = normalizeRoomAmenities(d.roomAmenities);
-        renderUserRooms(availableRooms, document.getElementById('rooms-grid'), currentRoomAmenities);
+        renderPropertyAmenities(currentRoomAmenities, document.getElementById('property-amenities-grid'));
+        renderUserRooms(availableRooms, document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
         try {
             currentTaxSettings = normalizeTaxSettings(d);
             currentGstNumber = d.gstNumber || '';
@@ -73,7 +80,11 @@ function startRealtimeSync() {
             const estimate = document.getElementById('booking-tax-estimate');
             if (estimate) estimate.textContent = taxSettingsError;
         }
-        if (document.getElementById('hotel-name')) document.getElementById('hotel-name').innerText = (d.hotelName || "STAY DESK").toUpperCase();
+        const hotelNameElement = document.getElementById('hotel-name');
+        if (hotelNameElement) {
+            const hotelName = (d.hotelName || 'Stay Desk').trim() || 'Stay Desk';
+            hotelNameElement.textContent = hotelName;
+        }
         const heroTitle = document.querySelector('.hero-title');
         if (heroTitle && d.hotelName) heroTitle.innerHTML = `${d.hotelName}<br>Home Stay's Chain`;
     }, error => {
@@ -84,6 +95,10 @@ function startRealtimeSync() {
         if (confirmButton) confirmButton.disabled = true;
         const estimate = document.getElementById('booking-tax-estimate');
         if (estimate) estimate.textContent = taxSettingsError;
+        const amenitiesGrid = document.getElementById('property-amenities-grid');
+        if (amenitiesGrid) {
+            amenitiesGrid.innerHTML = '<p class="amenities-placeholder">Unable to load property amenities.</p>';
+        }
     });
 
     // Rooms Sync
@@ -92,7 +107,38 @@ function startRealtimeSync() {
         if (snap.exists()) {
             snap.forEach(c => availableRooms.push(c.val()));
         }
-        renderUserRooms(availableRooms, document.getElementById('rooms-grid'), currentRoomAmenities);
+        renderUserRooms(availableRooms, document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
+    });
+
+    // Property gallery photos are shared by the guest room cards.
+    db.ref(`hotels/${hotelId}/property_photos/main_gallery`).on('value', snap => {
+        propertyPhotos = [];
+        if (snap.exists()) {
+            snap.forEach(photoSnapshot => {
+                const photo = photoSnapshot.val();
+                if (!photo || typeof photo.downloadURL !== 'string') return;
+
+                let imageUrl;
+                try {
+                    imageUrl = new URL(photo.downloadURL);
+                } catch {
+                    console.error('Skipping property photo with an invalid download URL:', photoSnapshot.key);
+                    return;
+                }
+                if (imageUrl.protocol !== 'https:') {
+                    console.error('Skipping property photo with an unsupported download URL:', photoSnapshot.key);
+                    return;
+                }
+
+                propertyPhotos.push({
+                    url: imageUrl.href,
+                    name: photo.name || 'Property photo'
+                });
+            });
+        }
+        renderUserRooms(availableRooms, document.getElementById('rooms-grid'), currentRoomAmenities, propertyPhotos);
+    }, error => {
+        console.error('Property photo gallery read failed:', error);
     });
 
     // Recent Bookings Sync
@@ -165,6 +211,236 @@ function updateBookingEstimate() {
 }
 
 function bindUserFunctions() {
+    const occupancy = { adults: 2, children: 0, rooms: 1 };
+    const occupancyLimits = {
+        adults: { min: 1, max: 20 },
+        children: { min: 0, max: 20 },
+        rooms: { min: 1, max: 10 }
+    };
+    const occupancyTrigger = document.getElementById('hero-guests-trigger');
+    const occupancyPopover = document.getElementById('guest-occupancy-popover');
+    const occupancySummary = document.getElementById('hero-guests-summary');
+    const closeOccupancyPopover = () => {
+        occupancyPopover?.classList.add('hidden');
+        occupancyTrigger?.setAttribute('aria-expanded', 'false');
+    };
+    const updateOccupancy = () => {
+        Object.entries(occupancy).forEach(([key, count]) => {
+            const countElement = document.getElementById(`${key}-count`);
+            if (countElement) countElement.textContent = String(count);
+            document.querySelectorAll(`[data-count-target="${key}"]`).forEach(button => {
+                const adjustment = Number(button.dataset.adjust);
+                button.disabled = adjustment < 0
+                    ? count <= occupancyLimits[key].min
+                    : count >= occupancyLimits[key].max;
+            });
+        });
+
+        if (occupancySummary) {
+            const childrenLabel = occupancy.children === 1 ? 'child' : 'children';
+            occupancySummary.textContent =
+                `${occupancy.adults} ${occupancy.adults === 1 ? 'adult' : 'adults'} · ` +
+                `${occupancy.children} ${childrenLabel} · ` +
+                `${occupancy.rooms} ${occupancy.rooms === 1 ? 'room' : 'rooms'}`;
+        }
+    };
+
+    occupancyTrigger?.addEventListener('click', () => {
+        const isOpen = occupancyPopover && !occupancyPopover.classList.contains('hidden');
+        if (isOpen) {
+            closeOccupancyPopover();
+        } else {
+            occupancyPopover?.classList.remove('hidden');
+            occupancyTrigger.setAttribute('aria-expanded', 'true');
+        }
+    });
+    document.querySelectorAll('[data-count-target]').forEach(button => {
+        button.addEventListener('click', () => {
+            const key = button.dataset.countTarget;
+            const adjustment = Number(button.dataset.adjust);
+            if (!Object.prototype.hasOwnProperty.call(occupancy, key)) return;
+            occupancy[key] = Math.min(
+                occupancyLimits[key].max,
+                Math.max(occupancyLimits[key].min, occupancy[key] + adjustment)
+            );
+            updateOccupancy();
+        });
+    });
+    document.getElementById('guest-occupancy-done')?.addEventListener('click', () => {
+        closeOccupancyPopover();
+        occupancyTrigger?.focus();
+    });
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.availability-guests')) closeOccupancyPopover();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeOccupancyPopover();
+    });
+
+    const accountTrigger = document.getElementById('guest-account-trigger');
+    const profileMenu = document.getElementById('guest-profile-menu');
+    const authModal = document.getElementById('guest-auth-modal');
+    const authMessage = document.getElementById('guest-auth-message');
+    const profileIcon = document.getElementById('guest-profile-icon');
+    const profileInitials = document.getElementById('guest-profile-initials');
+    const profilePhoto = document.getElementById('guest-profile-photo');
+
+    const getProfileInitials = user => {
+        const name = user.displayName || user.email || '';
+        return name.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+    };
+
+    const updateAccountUI = user => {
+        const signedInUser = user && !user.isAnonymous ? user : null;
+        if (accountTrigger) {
+            const label = signedInUser ? `Profile for ${signedInUser.displayName || signedInUser.email}` : 'Login or profile';
+            accountTrigger.setAttribute('aria-label', label);
+            accountTrigger.title = label;
+            accountTrigger.setAttribute('aria-expanded', 'false');
+        }
+        if (profileMenu) profileMenu.classList.add('hidden');
+        const name = document.getElementById('guest-profile-name');
+        const email = document.getElementById('guest-profile-email');
+        if (name) name.textContent = signedInUser?.displayName || signedInUser?.email || 'Guest';
+        if (email) email.textContent = signedInUser?.email || '';
+        profilePhoto?.classList.add('hidden');
+        profileInitials?.classList.add('hidden');
+        profileIcon?.classList.toggle('hidden', Boolean(signedInUser));
+        if (signedInUser?.photoURL && profilePhoto) {
+            profilePhoto.src = signedInUser.photoURL;
+            profilePhoto.classList.remove('hidden');
+        } else if (signedInUser && profileInitials) {
+            profileInitials.textContent = getProfileInitials(signedInUser);
+            profileInitials.classList.remove('hidden');
+        }
+    };
+
+    profilePhoto?.addEventListener('error', () => {
+        profilePhoto.classList.add('hidden');
+        if (auth.currentUser && !auth.currentUser.isAnonymous && profileInitials) {
+            profileInitials.textContent = getProfileInitials(auth.currentUser);
+            profileInitials.classList.remove('hidden');
+        } else {
+            profileIcon?.classList.remove('hidden');
+        }
+    });
+
+    const closeGuestAuth = () => {
+        authModal?.classList.add('hidden');
+        if (authMessage) authMessage.textContent = '';
+    };
+
+    const showGuestAuthMessage = error => {
+        if (authMessage) authMessage.textContent = error.message || 'Unable to sign in. Please try again.';
+    };
+
+    const setGuestAuthBusy = busy => {
+        document.querySelectorAll('.guest-auth-form button[type="submit"], #guest-google-login').forEach(button => {
+            button.disabled = busy;
+        });
+    };
+
+    accountTrigger?.addEventListener('click', () => {
+        if (!auth.currentUser || auth.currentUser.isAnonymous) {
+            authModal?.classList.remove('hidden');
+            document.getElementById('guest-login-email')?.focus();
+            return;
+        }
+        profileMenu?.classList.toggle('hidden');
+        accountTrigger.setAttribute('aria-expanded', String(!profileMenu?.classList.contains('hidden')));
+    });
+
+    document.getElementById('guest-auth-close')?.addEventListener('click', closeGuestAuth);
+    authModal?.addEventListener('click', event => {
+        if (event.target === authModal) closeGuestAuth();
+    });
+    document.getElementById('show-guest-signup')?.addEventListener('click', () => {
+        document.getElementById('guest-login-form')?.classList.add('hidden');
+        document.getElementById('guest-signup-form')?.classList.remove('hidden');
+        document.getElementById('guest-auth-title').textContent = 'Create your account';
+        if (authMessage) authMessage.textContent = '';
+    });
+    document.getElementById('show-guest-login')?.addEventListener('click', () => {
+        document.getElementById('guest-signup-form')?.classList.add('hidden');
+        document.getElementById('guest-login-form')?.classList.remove('hidden');
+        document.getElementById('guest-auth-title').textContent = 'Welcome back';
+        if (authMessage) authMessage.textContent = '';
+    });
+
+    document.getElementById('guest-login-form')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        setGuestAuthBusy(true);
+        try {
+            await signInWithEmail(
+                document.getElementById('guest-login-email').value.trim(),
+                document.getElementById('guest-login-password').value
+            );
+            closeGuestAuth();
+        } catch (error) {
+            console.error('Guest email login failed:', error);
+            showGuestAuthMessage(error);
+        } finally {
+            setGuestAuthBusy(false);
+        }
+    });
+
+    document.getElementById('guest-signup-form')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        setGuestAuthBusy(true);
+        try {
+            const credential = await createEmailAccount(
+                document.getElementById('guest-signup-email').value.trim(),
+                document.getElementById('guest-signup-password').value
+            );
+            try {
+                await credential.user.updateProfile({
+                    displayName: document.getElementById('guest-signup-name').value.trim()
+                });
+            } catch (error) {
+                console.error('Guest profile name update failed:', error);
+                showGuestAuthMessage(`Account created, but the profile name could not be saved: ${error.message}`);
+                return;
+            }
+            closeGuestAuth();
+            updateAccountUI(credential.user);
+        } catch (error) {
+            console.error('Guest account creation failed:', error);
+            showGuestAuthMessage(error);
+        } finally {
+            setGuestAuthBusy(false);
+        }
+    });
+
+    document.getElementById('guest-google-login')?.addEventListener('click', async () => {
+        setGuestAuthBusy(true);
+        try {
+            await signInWithGoogle();
+            closeGuestAuth();
+        } catch (error) {
+            console.error('Guest Google login failed:', error);
+            showGuestAuthMessage(error);
+        } finally {
+            setGuestAuthBusy(false);
+        }
+    });
+
+    document.getElementById('guest-sign-out')?.addEventListener('click', async () => {
+        try {
+            await signOut();
+            await signInAnonymously();
+            profileMenu?.classList.add('hidden');
+        } catch (error) {
+            console.error('Guest sign out failed:', error);
+            if (authMessage) {
+                authMessage.textContent = `Unable to sign out: ${error.message}`;
+                authModal?.classList.remove('hidden');
+            }
+        }
+    });
+
+    auth.onAuthStateChanged(updateAccountUI);
+    updateAccountUI(auth.currentUser);
+
     window.openBookingModal = (roomType, price, roomNumber) => {
         if (price === undefined || price === null || price === '' ||
             !Number.isFinite(Number(price)) || Number(price) < 0) {

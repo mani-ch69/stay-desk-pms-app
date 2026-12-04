@@ -38,14 +38,17 @@ export const getHotelId = () => {
 
 export const signInAnonymously = () => {
     return new Promise((resolve, reject) => {
-        auth.onAuthStateChanged(user => {
+        let unsubscribe = () => {};
+        unsubscribe = auth.onAuthStateChanged(user => {
+            unsubscribe();
             if (user) {
                 resolve(user);
-            } else {
-                auth.signInAnonymously()
-                    .then(({ user }) => resolve(user))
-                    .catch(reject);
+                return;
             }
+            auth.signInAnonymously().then(({ user: anonymousUser }) => resolve(anonymousUser), reject);
+        }, error => {
+            unsubscribe();
+            reject(error);
         });
     });
 };
