@@ -16,6 +16,7 @@ object HotelSession {
         if (_hotelId.value == id) return 
         _hotelId.value = id
         if (id != null) {
+            com.example.staydesk.utils.AnalyticsHelper.setUserHotelProperty(id)
             scope.launch {
                 // Only keep existing and relevant repositories
                 BusinessDetailsRepository.startListening(id)

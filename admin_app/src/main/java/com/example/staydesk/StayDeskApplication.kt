@@ -12,6 +12,7 @@ class StayDeskApplication : Application() {
         try {
             com.example.staydesk.data.BusinessDetailsRepository.init(this)
             FirebaseApp.initializeApp(this)
+            com.example.staydesk.utils.AnalyticsHelper.init(this)
             
             // Explicitly set database URL & 100 MB Offline Disk Cache for long-term offline usage
             val db = FirebaseDatabase.getInstance("https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app/")

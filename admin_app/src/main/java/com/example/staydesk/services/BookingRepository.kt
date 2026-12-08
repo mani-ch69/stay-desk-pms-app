@@ -59,6 +59,9 @@ object BookingRepository {
         val targetDb = FirebaseDatabase.getInstance(dbUrl).getReference("hotels").child(hId).child("bookings")
         targetDb.child(finalBooking.id).setValue(finalBooking)
         
+        // Log event to Google Analytics
+        com.example.staydesk.utils.AnalyticsHelper.logBookingCreated(finalBooking.id, finalBooking.totalAmount, finalBooking.roomType)
+        
         // Optimistic UI update
         val currentList = _bookings.value.toMutableList()
         val index = currentList.indexOfFirst { it.id == finalBooking.id }
