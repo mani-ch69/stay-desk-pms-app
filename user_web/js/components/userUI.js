@@ -54,10 +54,12 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
         const requestedUnits = Math.max(1, Number(room.requestedUnits) || 1);
         const guestCount = Math.max(0, Number(room.guestCount) || 0);
         const maxGuests = Math.max(1, Number(room.maxGuests) || 2);
-        const categoryName = room.roomNumber ? `Room #${room.roomNumber}` : 'Room';
+        const categoryName = room.roomType || 'Standard Room';
         const safeCategoryName = escapeRoomField(categoryName);
         const categoryNameArgument = escapeRoomField(JSON.stringify(String(categoryName)));
-        const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
+        const categoryIdArgument = escapeRoomField(JSON.stringify(String(
+            room.roomCategoryId || room.roomNumber || room.roomType || ''
+        )));
         const isAvailable = room.isAvailable !== false && (!searchActive || availableUnits > 0);
         const canFitGuests = !searchActive || room.canFitGuests === true;
         const canBook = hasPrice && searchActive && isAvailable && canFitGuests;
@@ -112,7 +114,7 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
                 <div class="room-info" style="padding: 20px;">
                     <h3 style="font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 10px; color: #1A1A1A;">${safeCategoryName}</h3>
                     <div class="room-stats" style="display: flex; gap: 15px; font-size: 0.85rem; color: #666; margin-bottom: 12px;">
-                        <span>👤 ${room.maxGuests || 2} Guests</span>
+                        <span>👤 ${room.maxAdults ?? room.maxGuests ?? 2} Adults${room.maxChildren > 0 ? `, ${room.maxChildren} children` : ''}</span>
                         <span>🛏️ ${bedType}</span>
                         <span>📏 ${room.roomSize ? `${room.roomSize} sq. ft.` : '250 sq. ft.'}</span>
                     </div>
@@ -121,7 +123,7 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
                     </div>
                     ${availabilityMarkup}
                     <div class="room-footer" style="display: flex; justify-content: flex-end; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
-                        <button class="btn-view-details room-reserve-button" ${canBook ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${roomNumberArgument}, ${roomsToReserve}, ${availableUnits}, ${guestCount})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${canBook ? 'pointer' : 'not-allowed'}; opacity: ${canBook ? '1' : '0.6'};">
+                        <button class="btn-view-details room-reserve-button" ${canBook ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${categoryIdArgument}, ${roomsToReserve}, ${availableUnits}, ${guestCount})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${canBook ? 'pointer' : 'not-allowed'}; opacity: ${canBook ? '1' : '0.6'};">
                             ${reserveLabel}
                         </button>
                     </div>

@@ -10,7 +10,7 @@ import {
     signInWithGoogle,
     signOut
 } from './services/firebaseService.js';
-import { renderPropertyAmenities, renderUserRooms } from './components/userUI.js?v=property-amenities';
+import { renderPropertyAmenities, renderUserRooms } from './components/userUI.js?v=category-inventory';
 import { normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import {
     DEFAULT_TAX_SETTINGS,
@@ -20,7 +20,7 @@ import {
 
 let selectedRoomType = "";
 let selectedRoomPrice = 1500;
-let selectedRoomNumber = "";
+let selectedRoomCategoryId = "";
 let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
 let taxSettingsReady = false;
 let taxSettingsError = '';
@@ -661,7 +661,7 @@ function bindUserFunctions() {
     auth.onAuthStateChanged(updateAccountUI);
     updateAccountUI(auth.currentUser);
 
-    window.openBookingModal = (roomType, price, roomNumber, roomQuantity, availableUnits, guestCount) => {
+    window.openBookingModal = (roomType, price, roomCategoryId, roomQuantity, availableUnits, guestCount) => {
         if (price === undefined || price === null || price === '' ||
             !Number.isFinite(Number(price)) || Number(price) < 0) {
             alert('Room pricing is not configured yet. Please contact the property.');
@@ -675,7 +675,7 @@ function bindUserFunctions() {
         }
         selectedRoomType = roomType || "Deluxe Room";
         selectedRoomPrice = Number(price);
-        selectedRoomNumber = roomNumber || "101";
+        selectedRoomCategoryId = roomCategoryId || roomType;
         selectedRoomQuantity = quantity;
         selectedGuestCount = Math.max(1, Number(guestCount) || guestOccupancy.adults + guestOccupancy.children);
 
@@ -752,7 +752,7 @@ function bindUserFunctions() {
             try {
                 const bookingResult = await createGuestBooking({
                     hotelId,
-                    roomNumber: selectedRoomNumber || selectedRoomType,
+                    roomCategoryId: selectedRoomCategoryId || selectedRoomType,
                     expectedRoomPrice: selectedRoomPrice,
                     roomQuantity: selectedRoomQuantity,
                     checkInDate: checkInVal,

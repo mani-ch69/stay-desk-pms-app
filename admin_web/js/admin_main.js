@@ -13,6 +13,7 @@ import {
     normalizeTaxSettings
 } from './utils/taxUtils.js?v=service-charge-label';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
+import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=category-inventory';
 
 let allRooms = [];
 let allBookings = [];
@@ -54,12 +55,18 @@ window.onload = () => {
         flatpickr("#mb-check-in", {
             dateFormat: "Y-m-d",
             defaultDate: "today",
-            onChange: calculateBookingTotal
+            onChange: () => {
+                refreshManualRoomAvailability();
+                calculateBookingTotal();
+            }
         });
         flatpickr("#mb-check-out", {
             dateFormat: "Y-m-d",
             defaultDate: new Date().setDate(new Date().getDate() + 1),
-            onChange: calculateBookingTotal
+            onChange: () => {
+                refreshManualRoomAvailability();
+                calculateBookingTotal();
+            }
         });
     }
 
@@ -879,7 +886,7 @@ function startRealtimeSync() {
     watchRealtime(db.ref(`hotels/${hotelId}/rooms`), snap => {
         allRooms = [];
         if (snap.exists()) {
-            snap.forEach(c => allRooms.push(c.val()));
+            snap.forEach(c => allRooms.push({ ...c.val(), roomCategoryId: c.val().roomCategoryId || c.key }));
         }
 
         renderRoomDetails(allRooms, document.getElementById('room-details-container'));
@@ -895,6 +902,7 @@ function startRealtimeSync() {
             snap.forEach(c => allBookings.push(c.val()));
         }
 
+        populateRoomSelectModal();
         renderDashboardStats(allBookings, allRooms);
         renderDashBookings(document.getElementById('dash-recent-bookings'), allBookings);
         renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
@@ -1206,33 +1214,77 @@ function stopRealtimeSync() {
     renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
 }
 
+function getManualStayRange() {
+    const checkInTime = Date.parse(document.getElementById('mb-check-in')?.value || '');
+    const checkOutTime = Date.parse(document.getElementById('mb-check-out')?.value || '');
+    return Number.isFinite(checkInTime) && Number.isFinite(checkOutTime) && checkOutTime > checkInTime
+        ? { checkInTime, checkOutTime }
+        : null;
+}
+
+function getRoomCategoryId(room) {
+    return String(room.roomCategoryId || room.roomNumber || '');
+}
+
 function populateRoomSelectModal() {
     const select = document.getElementById('mb-room-type');
     if (!select) return;
 
-    select.innerHTML = '<option value="">Select Room Type</option>';
-    if (allRooms.length === 0) {
-        select.innerHTML += '<option value="Deluxe Room" data-rent="1500">Deluxe Room (₹1500)</option>';
-        select.innerHTML += '<option value="Executive Suite" data-rent="2500">Executive Suite (₹2500)</option>';
-        return;
-    }
-
+    const selectedCategoryId = select.value;
+    select.replaceChildren(new Option('Select room category', ''));
+    const stay = getManualStayRange();
     allRooms.forEach(r => {
-        const name = r.roomNumber || r.roomType;
+        const categoryId = getRoomCategoryId(r);
+        const name = r.roomType || 'Standard Room';
         const priceValue = r.basePrice ?? r.price;
         const price = Number(priceValue);
         const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
             Number.isFinite(price) && price >= 0;
-        select.innerHTML += `<option value="${name}" data-rent="${hasPrice ? price : ''}" ${hasPrice ? '' : 'disabled'}>${name} (#${r.roomNumber || ''} - ${hasPrice ? `₹${price}` : 'Price not set'})</option>`;
+        const availableUnits = stay
+            ? getRoomAvailableUnits(r, allBookings, stay.checkInTime, stay.checkOutTime)
+            : Math.max(0, Number(r.totalUnits) || 1);
+        const option = new Option(
+            `${name} · ${availableUnits} of ${Number(r.totalUnits) || 1} available${hasPrice ? ` · ₹${price}/night` : ' · Price not set'}`,
+            categoryId
+        );
+        option.dataset.rent = hasPrice ? String(price) : '';
+        option.dataset.available = String(availableUnits);
+        option.disabled = availableUnits < 1;
+        select.add(option);
     });
+
+    if ([...select.options].some(option => option.value === selectedCategoryId)) {
+        select.value = selectedCategoryId;
+    }
 
     select.onchange = () => {
         const selected = select.options[select.selectedIndex];
-        if (selected && selected.dataset.rent) {
+        if (selected?.dataset.rent) {
             document.getElementById('mb-rent').value = selected.dataset.rent;
-            calculateBookingTotal();
         }
+        updateManualRoomQuantityOptions();
+        calculateBookingTotal();
     };
+    updateManualRoomQuantityOptions();
+}
+
+function refreshManualRoomAvailability() {
+    populateRoomSelectModal();
+}
+
+function updateManualRoomQuantityOptions() {
+    const categorySelect = document.getElementById('mb-room-type');
+    const quantitySelect = document.getElementById('mb-room-quantity');
+    if (!categorySelect || !quantitySelect) return;
+    const availableUnits = Number(categorySelect.options[categorySelect.selectedIndex]?.dataset.available) || 0;
+    const previousQuantity = Number(quantitySelect.value) || 1;
+    quantitySelect.replaceChildren(new Option('Select rooms', ''));
+    for (let quantity = 1; quantity <= Math.min(availableUnits, 50); quantity += 1) {
+        quantitySelect.add(new Option(String(quantity), String(quantity)));
+    }
+    if (quantitySelect.options.length > 1) {
+        quantitySelect.value = String(Math.min(previousQuantity, quantitySelect.options.length - 1));
+    }
 }
 
 function calculateBookingTotal() {
@@ -1252,12 +1304,15 @@ function calculateBookingTotal() {
 
     const rent = Number(document.getElementById('mb-rent')?.value);
     const discount = Number(document.getElementById('mb-discount')?.value);
+    const roomQuantity = Number(document.getElementById('mb-room-quantity')?.value);
     const totalEl = document.getElementById('mb-total');
     const breakdownEl = document.getElementById('mb-tax-breakdown');
     const confirmButton = document.getElementById('mb-confirm-booking');
-    if (!Number.isFinite(rent) || rent < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) {
+    if (!document.getElementById('mb-room-type')?.value ||
+        !Number.isInteger(roomQuantity) || roomQuantity < 1 ||
+        !Number.isFinite(rent) || rent < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) {
         if (totalEl) totalEl.value = '';
-        if (breakdownEl) breakdownEl.textContent = 'Enter a valid room rent and discount (0–100%).';
+        if (breakdownEl) breakdownEl.textContent = 'Select a room category and quantity, then enter a valid room rent and discount (0–100%).';
         if (confirmButton) confirmButton.disabled = true;
         return null;
     }
@@ -1267,6 +1322,7 @@ function calculateBookingTotal() {
         amounts = calculateBookingAmounts({
             roomRent: rent,
             nights,
+            roomQuantity,
             discountPercent: discount,
             taxSettings: currentTaxSettings
         });
@@ -1313,6 +1369,15 @@ function setRoomFormStatus(message, isError = false) {
     status.classList.toggle('is-error', isError);
 }
 
+function makeRoomCategoryId(roomType) {
+    const normalized = roomType.trim().toLowerCase();
+    const slug = normalized.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'room';
+    const hash = [...normalized].reduce((value, character) =>
+        (value * 31 + character.charCodeAt(0)) >>> 0, 0
+    ).toString(36);
+    return `category-${slug}-${hash}`;
+}
+
 function getVerifiedRoomPhotoUploadUser() {
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
@@ -1322,13 +1387,13 @@ function getVerifiedRoomPhotoUploadUser() {
     return user;
 }
 
-async function uploadRoomPhoto(file, roomNumber) {
+async function uploadRoomPhoto(file, roomCategoryId) {
     const hotelId = getHotelId();
     const imageId = db.ref(`hotels/${hotelId}/room_images`).push().key;
     if (!imageId) throw new Error('Could not create an image identifier.');
 
     const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
-    const storagePath = `hotels/${hotelId}/rooms/${roomNumber}/${imageId}.${extension}`;
+    const storagePath = `hotels/${hotelId}/rooms/${roomCategoryId}/${imageId}.${extension}`;
     const storageRef = getStorage().ref(storagePath);
     const uploadTask = storageRef.put(file, { contentType: file.type });
 
@@ -1595,12 +1660,29 @@ function bindGlobalFunctions() {
     window.submitManualBooking = async () => {
         const guestName = document.getElementById('mb-guest-name')?.value.trim();
         const guestContact = document.getElementById('mb-guest-contact')?.value.trim();
-        const roomType = document.getElementById('mb-room-type')?.value;
+        const roomCategoryId = document.getElementById('mb-room-type')?.value;
+        const roomQuantity = Number(document.getElementById('mb-room-quantity')?.value);
+        const adults = Number(document.getElementById('mb-adults')?.value);
+        const children = Number(document.getElementById('mb-children')?.value);
         const checkInVal = document.getElementById('mb-check-in')?.value;
         const checkOutVal = document.getElementById('mb-check-out')?.value;
 
         if (!guestName) {
             alert("Please enter guest name.");
+            return;
+        }
+        const selectedRoom = allRooms.find(room => getRoomCategoryId(room) === roomCategoryId);
+        const checkInDate = Date.parse(checkInVal || '');
+        const checkOutDate = Date.parse(checkOutVal || '');
+        if (!selectedRoom || !Number.isInteger(roomQuantity) || roomQuantity < 1 ||
+            !Number.isFinite(checkInDate) || !Number.isFinite(checkOutDate) || checkOutDate <= checkInDate) {
+            alert('Select a room category, available room quantity, and valid stay dates.');
+            return;
+        }
+        if (!Number.isInteger(adults) || adults < 1 || !Number.isInteger(children) || children < 0 ||
+            adults > Number(selectedRoom.maxAdults || selectedRoom.maxGuests || 2) * roomQuantity ||
+            children > Number(selectedRoom.maxChildren || 0) * roomQuantity) {
+            alert('Guest count exceeds the selected room capacity.');
             return;
         }
 
@@ -1614,8 +1696,8 @@ function bindGlobalFunctions() {
 
             const bookingId = `bk_${Date.now()}`;
             const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
-            const checkInDate = checkInVal ? new Date(checkInVal).getTime() : Date.now();
-            const checkOutDate = checkOutVal ? new Date(checkOutVal).getTime() : Date.now() + 86400000;
+            const checkInTimestamp = new Date(checkInVal).getTime();
+            const checkOutTimestamp = new Date(checkOutVal).getTime();
             const rent = Number(document.getElementById('mb-rent')?.value || 0);
             const advance = Number(document.getElementById('mb-advance')?.value || 0);
             const discount = Number(document.getElementById('mb-discount')?.value || 0);
@@ -1624,13 +1706,13 @@ function bindGlobalFunctions() {
                 id: bookingId,
                 bookingNumber: bookingNum,
                 hotelId,
-                roomNumber: roomType || '101',
-                roomType: roomType || 'Deluxe Room',
-                roomQuantity: 1,
+                roomCategoryId,
+                roomType: selectedRoom.roomType || 'Standard Room',
+                roomQuantity,
                 guestName,
                 guestPhone: guestContact || '',
-                checkInDate,
-                checkOutDate,
+                checkInDate: checkInTimestamp,
+                checkOutDate: checkOutTimestamp,
                 roomRent: rent,
                 roomSubtotal: amounts.roomSubtotal,
                 discount,
@@ -1646,14 +1728,34 @@ function bindGlobalFunctions() {
                 totalAmount: amounts.totalAmount,
                 advancePaid: advance,
                 paymentMode: 'Cash',
-                numberOfGuests: parseInt(document.getElementById('mb-adults')?.value || 2),
+                numberOfGuests: adults + children,
+                numberOfAdults: adults,
+                numberOfChildren: children,
                 status: 'BOOKED',
                 bookingAgent: 'Manual Admin Portal',
                 isFullPay: advance >= amounts.totalAmount,
                 timestamp: Date.now()
             };
 
-            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking);
+            const roomSnapshot = await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).once('value');
+            const currentRoom = roomSnapshot.val();
+            if (!currentRoom || currentRoom.isAvailable === false) {
+                throw new Error('This room category is no longer available.');
+            }
+            const bookingsRef = db.ref(`hotels/${hotelId}/bookings`);
+            const transaction = await bookingsRef.transaction(current => {
+                const availableUnits = getRoomAvailableUnits(
+                    currentRoom,
+                    bookingsFromValue(current),
+                    checkInTimestamp,
+                    checkOutTimestamp
+                );
+                if (availableUnits < roomQuantity) return;
+                return { ...(current || {}), [bookingId]: newBooking };
+            });
+            if (!transaction.committed) {
+                throw new Error('Not enough rooms are available for those dates. Please choose another quantity or date.');
+            }
             alert(`Booking Created Successfully! ID: ${bookingNum}`);
             window.closeManualBooking();
         } catch (error) {
@@ -1680,52 +1782,168 @@ function bindGlobalFunctions() {
         const container = document.getElementById('add-room-form-container');
         if (container) {
             container.innerHTML = `
-                <div class="room-form-grid">
-                    <div class="form-group">
-                        <label for="new-room-number">Room Number / Identifier</label>
-                        <input type="text" id="new-room-number" class="form-input-text" placeholder="E.g. 101" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-units">Total Units</label>
-                        <input type="number" id="new-room-units" class="form-input-text" value="1" min="1" step="1" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-bed-type">Bed Type</label>
-                        <input type="text" id="new-room-bed-type" class="form-input-text" value="King Bed" placeholder="E.g. 1 King Bed" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-size">Room Size (sq. ft.)</label>
-                        <input type="number" id="new-room-size" class="form-input-text" value="250" min="1" step="0.1" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-max-guests">Maximum Guests</label>
-                        <input type="number" id="new-room-max-guests" class="form-input-text" value="4" min="1" step="1" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-room-photo">Room Photo (JPG, PNG or WebP; up to 10 MB)</label>
-                        <input type="file" id="new-room-photo" class="form-input-text" accept="image/jpeg,image/png,image/webp">
-                    </div>
-                    <div class="form-group room-form-grid-full">
-                        <label for="new-room-img">Image URL (Optional alternative)</label>
-                        <input type="url" id="new-room-img" class="form-input-text" placeholder="https://...">
-                        <small class="room-form-help">An uploaded photo takes precedence over this URL.</small>
-                    </div>
-                    <fieldset class="room-specific-amenities room-form-grid-full">
-                        <legend>Room Amenities</legend>
-                        <p>Choose amenities for this room. Property-wide selections are preselected as a starting point.</p>
-                        <div class="room-specific-amenity-grid">
-                            ${ROOM_AMENITIES.map(amenity => `
-                                <label class="room-specific-amenity">
-                                    <input type="checkbox" id="new-room-amenity-${amenity.id}" ${currentRoomAmenities[amenity.id] ? 'checked' : ''}>
-                                    <span>${amenity.icon} ${amenity.label}</span>
-                                </label>
-                            `).join('')}
+                <section class="room-form-section">
+                    <h3>Room Category</h3>
+                    <div class="room-form-grid">
+                        <div class="form-group">
+                            <label for="new-room-type">Room type</label>
+                            <select id="new-room-type" class="form-select" required>
+                                <option value="">Please select</option>
+                                <option>Single Room</option>
+                                <option>Double Room</option>
+                                <option>Twin Room</option>
+                                <option>Deluxe Room</option>
+                                <option>Family Room</option>
+                                <option>Suite</option>
+                                <option value="custom">Other room type</option>
+                            </select>
+                            <input type="text" id="new-room-custom-type" class="form-input-text room-custom-type hidden" maxlength="60" placeholder="Enter room type">
                         </div>
-                    </fieldset>
-                </div>
+                        <div class="form-group">
+                            <label for="new-room-units">Number of rooms in this category</label>
+                            <select id="new-room-units" class="form-select" required>
+                                ${Array.from({ length: 50 }, (_, index) => `<option value="${index + 1}" ${index === 0 ? 'selected' : ''}>${index + 1}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="room-form-section">
+                    <h3>Bed options</h3>
+                    <div id="room-bed-arrangements">
+                        <div class="room-bed-row">
+                            <div class="form-group">
+                                <label>Bed arrangement</label>
+                                <select class="form-select room-bed-type" required>
+                                    <option value="">Please select</option>
+                                    <option>Single bed</option>
+                                    <option>Twin beds</option>
+                                    <option>Double bed</option>
+                                    <option>Queen bed</option>
+                                    <option>King bed</option>
+                                    <option>Bunk beds</option>
+                                    <option>Sofa bed</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Number of beds</label>
+                                <select class="form-select room-bed-count">
+                                    ${Array.from({ length: 10 }, (_, index) => `<option value="${index + 1}" ${index === 0 ? 'selected' : ''}>${index + 1}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" id="add-room-bed">+ Add another bed</button>
+                </section>
+
+                <section class="room-form-section">
+                    <h3>Guest capacity</h3>
+                    <div class="room-form-grid">
+                        <div class="form-group">
+                            <label for="new-room-max-adults">Maximum number of adults (per room)</label>
+                            <select id="new-room-max-adults" class="form-select" required>
+                                ${Array.from({ length: 20 }, (_, index) => `<option value="${index + 1}" ${index === 1 ? 'selected' : ''}>${index + 1}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="new-room-max-children">Maximum number of children (per room)</label>
+                            <select id="new-room-max-children" class="form-select" required>
+                                ${Array.from({ length: 21 }, (_, index) => `<option value="${index}" ${index === 0 ? 'selected' : ''}>${index}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="form-group room-form-grid-full">
+                            <label for="new-room-size">Room size (sq. ft.)</label>
+                            <input type="number" id="new-room-size" class="form-input-text" value="250" min="1" step="0.1" required>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="room-form-section">
+                    <h3>Bathroom options</h3>
+                    <div class="room-form-grid">
+                        <div class="form-group">
+                            <label for="new-room-bathrooms">Number of bathrooms (per room)</label>
+                            <select id="new-room-bathrooms" class="form-select" required>
+                                ${Array.from({ length: 11 }, (_, index) => `<option value="${index}" ${index === 1 ? 'selected' : ''}>${index}</option>`).join('')}
+                            </select>
+                        </div>
+                        <fieldset class="form-group room-private-bathroom">
+                            <legend>Is the bathroom private?</legend>
+                            <label><input type="radio" name="room-bathroom-private" value="yes" required> Yes</label>
+                            <label><input type="radio" name="room-bathroom-private" value="no" required> No</label>
+                        </fieldset>
+                    </div>
+                </section>
+
+                <section class="room-form-section">
+                    <h3>Photos and amenities</h3>
+                    <div class="room-form-grid">
+                        <div class="form-group room-form-grid-full">
+                            <label for="new-room-photo">Room photo (JPG, PNG or WebP; up to 10 MB)</label>
+                            <input type="file" id="new-room-photo" class="form-input-text" accept="image/jpeg,image/png,image/webp">
+                        </div>
+                        <div class="form-group room-form-grid-full">
+                            <label for="new-room-img">Image URL (optional alternative)</label>
+                            <input type="url" id="new-room-img" class="form-input-text" placeholder="https://...">
+                            <small class="room-form-help">An uploaded photo takes precedence over this URL.</small>
+                        </div>
+                        <fieldset class="room-specific-amenities room-form-grid-full">
+                            <legend>Room amenities</legend>
+                            <p>Choose amenities for this room. Property-wide selections are preselected as a starting point.</p>
+                            <div class="room-specific-amenity-grid">
+                                ${ROOM_AMENITIES.map(amenity => `
+                                    <label class="room-specific-amenity">
+                                        <input type="checkbox" id="new-room-amenity-${amenity.id}" ${currentRoomAmenities[amenity.id] ? 'checked' : ''}>
+                                        <span>${amenity.icon} ${amenity.label}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </fieldset>
+                    </div>
+                </section>
                 <p id="room-form-status" class="room-form-status" role="status" aria-live="polite"></p>
             `;
 
+            const typeSelect = document.getElementById('new-room-type');
+            const existingTypes = [...new Set(allRooms.map(room => room.roomType).filter(Boolean))];
+            existingTypes.forEach(roomType => {
+                if (![...typeSelect.options].some(option => option.value === roomType)) {
+                    typeSelect.add(new Option(roomType, roomType), typeSelect.options.length - 1);
+                }
+            });
+            typeSelect.addEventListener('change', () => {
+                const customType = document.getElementById('new-room-custom-type');
+                customType.classList.toggle('hidden', typeSelect.value !== 'custom');
+                if (typeSelect.value !== 'custom') customType.value = '';
+            });
+            document.getElementById('add-room-bed')?.addEventListener('click', () => {
+                const row = document.createElement('div');
+                row.className = 'room-bed-row';
+                row.innerHTML = `
+                    <div class="form-group">
+                        <label>Bed arrangement</label>
+                        <select class="form-select room-bed-type" required>
+                            <option value="">Please select</option>
+                            <option>Single bed</option>
+                            <option>Twin beds</option>
+                            <option>Double bed</option>
+                            <option>Queen bed</option>
+                            <option>King bed</option>
+                            <option>Bunk beds</option>
+                            <option>Sofa bed</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Number of beds</label>
+                        <select class="form-select room-bed-count">
+                            ${Array.from({ length: 10 }, (_, index) => `<option value="${index + 1}">${index + 1}</option>`).join('')}
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-danger btn-sm room-bed-remove" aria-label="Remove bed arrangement">Remove</button>
+                `;
+                row.querySelector('.room-bed-remove').addEventListener('click', () => row.remove());
+                document.getElementById('room-bed-arrangements').append(row);
+            });
             document.getElementById('new-room-photo')?.addEventListener('change', event => {
                 const file = event.currentTarget.files?.[0];
                 setRoomFormStatus(file ? `Selected photo: ${file.name}. It will upload when you save.` : '');
@@ -1739,29 +1957,36 @@ function bindGlobalFunctions() {
     };
 
     window.saveNewRoom = async () => {
-        const roomNum = document.getElementById('new-room-number')?.value.trim() || '';
+        const typeChoice = document.getElementById('new-room-type')?.value || '';
+        const roomType = typeChoice === 'custom'
+            ? document.getElementById('new-room-custom-type')?.value.trim() || ''
+            : typeChoice;
         const units = Number(document.getElementById('new-room-units')?.value);
-        const bedType = document.getElementById('new-room-bed-type')?.value.trim() || '';
+        const bedArrangements = [...document.querySelectorAll('#room-bed-arrangements .room-bed-row')]
+            .map(row => ({
+                type: row.querySelector('.room-bed-type')?.value || '',
+                count: Number(row.querySelector('.room-bed-count')?.value)
+            }));
+        const maxAdults = Number(document.getElementById('new-room-max-adults')?.value);
+        const maxChildren = Number(document.getElementById('new-room-max-children')?.value);
+        const numberOfBathrooms = Number(document.getElementById('new-room-bathrooms')?.value);
+        const bathroomPrivate = document.querySelector('input[name="room-bathroom-private"]:checked')?.value === 'yes';
         const roomSize = Number(document.getElementById('new-room-size')?.value);
-        const maxGuests = Number(document.getElementById('new-room-max-guests')?.value);
         const imageUrl = document.getElementById('new-room-img')?.value.trim() || '';
         const imageFile = document.getElementById('new-room-photo')?.files?.[0] || null;
 
-        if (!roomNum || !bedType) {
-            setRoomFormStatus('Enter a room number and bed type.', true);
-            return;
-        }
-        if (!/^[A-Za-z0-9 _-]+$/.test(roomNum)) {
-            setRoomFormStatus('Use only letters, numbers, spaces, hyphens, and underscores for the room number.', true);
-            return;
-        }
-        if (allRooms.some(room => String(room.roomNumber) === roomNum)) {
-            setRoomFormStatus(`Room number ${roomNum} already exists. Choose a different identifier.`, true);
+        if (!roomType || roomType.length > 60) {
+            setRoomFormStatus('Select or enter a valid room category.', true);
             return;
         }
         if (!Number.isInteger(units) || units < 1 ||
-            !Number.isFinite(roomSize) || roomSize <= 0 || !Number.isInteger(maxGuests) || maxGuests < 1) {
-            setRoomFormStatus('Enter valid units, room size, and guest capacity.', true);
+            !Number.isFinite(roomSize) || roomSize <= 0 ||
+            !Number.isInteger(maxAdults) || maxAdults < 1 ||
+            !Number.isInteger(maxChildren) || maxChildren < 0 ||
+            !Number.isInteger(numberOfBathrooms) || numberOfBathrooms < 0 ||
+            bedArrangements.length === 0 || bedArrangements.some(bed => !bed.type || !Number.isInteger(bed.count) || bed.count < 1) ||
+            !document.querySelector('input[name="room-bathroom-private"]:checked')) {
+            setRoomFormStatus('Complete the room quantity, bed arrangement, guest capacity, room size, and bathroom options.', true);
             return;
         }
         if (imageUrl) {
@@ -1778,6 +2003,10 @@ function bindGlobalFunctions() {
             return;
         }
 
+        const existingRoom = allRooms.find(room =>
+            String(room.roomType || '').trim().toLowerCase() === roomType.toLowerCase()
+        );
+        const roomCategoryId = existingRoom ? getRoomCategoryId(existingRoom) : makeRoomCategoryId(roomType);
         const user = imageFile ? getVerifiedRoomPhotoUploadUser() : null;
         if (imageFile && !user) return;
 
@@ -1796,22 +2025,34 @@ function bindGlobalFunctions() {
         ));
 
         try {
-            if (imageFile) uploadedPhoto = await uploadRoomPhoto(imageFile, roomNum);
+            if (imageFile) uploadedPhoto = await uploadRoomPhoto(imageFile, roomCategoryId);
+            const bedType = bedArrangements.map(bed => `${bed.count} x ${bed.type}`).join(' + ');
             const roomObj = {
-                roomNumber: roomNum,
+                roomCategoryId,
+                roomType,
                 totalUnits: units,
                 hotelId,
-                imageUrl: uploadedPhoto?.downloadURL || imageUrl,
-                ...(uploadedPhoto ? { imageStoragePath: uploadedPhoto.storagePath } : {}),
-                isAvailable: true,
-                maxGuests,
+                imageUrl: uploadedPhoto?.downloadURL || imageUrl || existingRoom?.imageUrl || '',
+                ...(uploadedPhoto
+                    ? { imageStoragePath: uploadedPhoto.storagePath }
+                    : existingRoom?.imageStoragePath
+                        ? { imageStoragePath: existingRoom.imageStoragePath }
+                        : {}),
+                isAvailable: existingRoom?.isAvailable !== false,
+                maxAdults,
+                maxChildren,
+                maxGuests: maxAdults + maxChildren,
                 bedType,
+                bedArrangements,
+                numberOfBeds: bedArrangements.reduce((total, bed) => total + bed.count, 0),
+                numberOfBathrooms,
+                bathroomPrivate,
                 roomSize,
                 amenities
             };
 
             setRoomFormStatus('Saving room details…');
-            await db.ref(`hotels/${hotelId}/rooms/${roomNum}`).set(roomObj);
+            await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).set(roomObj);
             setRoomFormStatus('Room details saved successfully.');
             window.closeAddRoomModal();
         } catch (error) {
@@ -1835,23 +2076,23 @@ function bindGlobalFunctions() {
         }
     };
 
-    window.toggleRoomAvailability = (roomNumber) => {
+    window.toggleRoomAvailability = (roomCategoryId) => {
         const hotelId = getHotelId();
-        const room = allRooms.find(r => r.roomNumber === roomNumber);
+        const room = allRooms.find(r => getRoomCategoryId(r) === roomCategoryId);
         if (room) {
-            db.ref(`hotels/${hotelId}/rooms/${roomNumber}/isAvailable`).set(!room.isAvailable);
+            db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}/isAvailable`).set(!room.isAvailable);
         }
     };
 
-    window.deleteRoom = async roomNumber => {
-        if (!confirm(`Delete room type #${roomNumber}?`)) return;
+    window.deleteRoom = async roomCategoryId => {
+        const room = allRooms.find(item => getRoomCategoryId(item) === roomCategoryId);
+        if (!confirm(`Delete ${room?.roomType || 'this room category'}?`)) return;
 
         const hotelId = getHotelId();
-        const room = allRooms.find(item => item.roomNumber === roomNumber);
         try {
-            await db.ref(`hotels/${hotelId}/rooms/${roomNumber}`).remove();
+            await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).remove();
             if (room?.imageStoragePath) {
-                const expectedPrefix = `hotels/${hotelId}/rooms/${roomNumber}/`;
+                const expectedPrefix = `hotels/${hotelId}/rooms/${roomCategoryId}/`;
                 if (!room.imageStoragePath.startsWith(expectedPrefix)) {
                     throw new Error('Room was deleted, but its photo path was not valid for this room.');
                 }

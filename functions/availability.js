@@ -9,6 +9,10 @@ function normalizeRoomIdentifier(value) {
 }
 
 function bookingMatchesRoom(booking, room) {
+    const categoryId = normalizeRoomIdentifier(room.roomCategoryId);
+    const bookingCategoryId = normalizeRoomIdentifier(booking.roomCategoryId);
+    if (categoryId && bookingCategoryId) return categoryId === bookingCategoryId;
+
     const roomIdentifiers = new Set(
         [room.roomNumber, room.roomType]
             .map(normalizeRoomIdentifier)
@@ -17,6 +21,17 @@ function bookingMatchesRoom(booking, room) {
     return [booking.roomNumber, booking.roomType]
         .map(normalizeRoomIdentifier)
         .some(identifier => identifier && roomIdentifiers.has(identifier));
+}
+
+function roomCanFitGuests(room, adults, children, roomQuantity) {
+    const maxAdults = Number(room.maxAdults);
+    const maxChildren = Number(room.maxChildren);
+    if (Number.isInteger(maxAdults) && maxAdults >= 0 &&
+        Number.isInteger(maxChildren) && maxChildren >= 0) {
+        return adults <= maxAdults * roomQuantity && children <= maxChildren * roomQuantity;
+    }
+
+    return Number(room.maxGuests || 2) * roomQuantity >= adults + children;
 }
 
 function toTimestamp(value) {
@@ -62,5 +77,6 @@ function bookingsFromValue(value) {
 module.exports = {
     bookingsFromValue,
     getRoomAvailableUnits,
-    normalizeRoomIdentifier
+    normalizeRoomIdentifier,
+    roomCanFitGuests
 };

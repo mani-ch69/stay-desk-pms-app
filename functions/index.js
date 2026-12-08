@@ -7,7 +7,8 @@ const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const {
     bookingsFromValue,
     getRoomAvailableUnits,
-    normalizeRoomIdentifier
+    normalizeRoomIdentifier,
+    roomCanFitGuests
 } = require('./availability');
 
 initializeApp({
@@ -105,11 +106,13 @@ function validHttpsUrl(value) {
 }
 
 function publicRoom(room, key) {
-    const roomNumber = String(room.roomNumber || key);
+    const roomCategoryId = String(room.roomCategoryId || key || room.roomNumber || '');
     const priceValue = Number(room.basePrice ?? room.price);
     const result = {
-        roomNumber,
-        roomType: typeof room.roomType === 'string' ? room.roomType : '',
+        roomCategoryId,
+        roomType: typeof room.roomType === 'string' && room.roomType.trim()
+            ? room.roomType.trim()
+            : 'Standard Room',
         totalUnits: Number.isInteger(Number(room.totalUnits)) && Number(room.totalUnits) > 0
             ? Math.floor(Number(room.totalUnits))
             : 1,
@@ -117,6 +120,19 @@ function publicRoom(room, key) {
         maxGuests: Number.isInteger(Number(room.maxGuests)) && Number(room.maxGuests) > 0
             ? Number(room.maxGuests)
             : 2,
+        maxAdults: Number.isInteger(Number(room.maxAdults)) && Number(room.maxAdults) >= 0
+            ? Number(room.maxAdults)
+            : null,
+        maxChildren: Number.isInteger(Number(room.maxChildren)) && Number(room.maxChildren) >= 0
+            ? Number(room.maxChildren)
+            : null,
+        numberOfBeds: Number.isInteger(Number(room.numberOfBeds)) && Number(room.numberOfBeds) > 0
+            ? Number(room.numberOfBeds)
+            : 1,
+        numberOfBathrooms: Number.isInteger(Number(room.numberOfBathrooms)) && Number(room.numberOfBathrooms) >= 0
+            ? Number(room.numberOfBathrooms)
+            : 0,
+        bathroomPrivate: room.bathroomPrivate === true,
         bedType: typeof room.bedType === 'string' ? room.bedType : '',
         roomSize: Number.isFinite(Number(room.roomSize)) && Number(room.roomSize) > 0
             ? Number(room.roomSize)
@@ -156,7 +172,11 @@ function getRoomEntries(snapshot) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
     return Object.entries(value)
         .filter(([, room]) => room && typeof room === 'object' && !Array.isArray(room))
-        .map(([key, room]) => ({ ...room, roomNumber: room.roomNumber || key }));
+        .map(([key, room]) => ({
+            ...room,
+            roomCategoryId: room.roomCategoryId || key,
+            roomNumber: room.roomNumber || key
+        }));
 }
 
 function getPublicPhotos(snapshot) {
@@ -202,9 +222,12 @@ function calculateBookingAmounts(roomRent, nights, roomQuantity, taxSettings) {
     };
 }
 
-function findRoom(rooms, roomNumber) {
-    const selectedIdentifier = normalizeRoomIdentifier(roomNumber);
-    return rooms.find(room => normalizeRoomIdentifier(room.roomNumber) === selectedIdentifier);
+function findRoom(rooms, roomCategoryId) {
+    const selectedIdentifier = normalizeRoomIdentifier(roomCategoryId);
+    return rooms.find(room =>
+        normalizeRoomIdentifier(room.roomCategoryId) === selectedIdentifier ||
+        normalizeRoomIdentifier(room.roomNumber) === selectedIdentifier
+    );
 }
 
 function getAvailableRoomResults(rooms, bookings, stay, occupancy) {
@@ -217,13 +240,13 @@ function getAvailableRoomResults(rooms, bookings, stay, occupancy) {
         );
         const requestedUnits = Math.min(occupancy.rooms, availableUnits);
         return {
-            ...publicRoom(room, room.roomNumber),
+            ...publicRoom(room, room.roomCategoryId),
             availabilityChecked: true,
             availableUnits,
             requestedUnits,
             guestCount: occupancy.guestCount,
             canFitGuests: requestedUnits > 0 &&
-                Number(room.maxGuests || 2) * requestedUnits >= occupancy.guestCount
+                roomCanFitGuests(room, occupancy.adults, occupancy.children, requestedUnits)
         };
     }).filter(room => room.availableUnits > 0);
 }
@@ -309,8 +332,12 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         rooms: data.roomQuantity
     });
     const { guestName, guestPhone } = validateGuestDetails(data);
-    const roomNumber = typeof data.roomNumber === 'string' ? data.roomNumber.trim() : '';
-    if (!roomNumber || roomNumber.length > 80) {
+    const roomCategoryId = typeof data.roomCategoryId === 'string'
+        ? data.roomCategoryId.trim()
+        : typeof data.roomNumber === 'string'
+            ? data.roomNumber.trim()
+            : '';
+    if (!roomCategoryId || roomCategoryId.length > 240) {
         throw new HttpsError('invalid-argument', 'A valid room selection is required.');
     }
 
@@ -319,7 +346,7 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         database.ref(`hotels/${hotelId}/rooms`).once('value')
     ]);
     const details = detailsSnapshot.val() || {};
-    const room = findRoom(getRoomEntries(roomsSnapshot), roomNumber);
+    const room = findRoom(getRoomEntries(roomsSnapshot), roomCategoryId);
     if (!room || room.isAvailable === false) {
         throw new HttpsError('failed-precondition', 'This room is no longer available.');
     }
@@ -335,7 +362,7 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
             'The room price has changed. Please search again to review the current price.'
         );
     }
-    if (Number(room.maxGuests || 2) * occupancy.rooms < occupancy.guestCount) {
+    if (!roomCanFitGuests(room, occupancy.adults, occupancy.children, occupancy.rooms)) {
         throw new HttpsError('failed-precondition', 'This room selection cannot accommodate all selected guests.');
     }
 
@@ -352,8 +379,8 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         id: bookingId,
         bookingNumber,
         hotelId,
-        roomNumber: room.roomNumber,
-        roomType: room.roomType || `Room #${room.roomNumber}`,
+        roomCategoryId: room.roomCategoryId,
+        roomType: room.roomType || 'Standard Room',
         roomQuantity: occupancy.rooms,
         guestName,
         guestPhone,

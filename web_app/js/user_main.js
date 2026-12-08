@@ -1,5 +1,5 @@
 import { db, getHotelId, signInAnonymously } from './services/firebaseService.js';
-import { renderUserRooms } from './components/userUI.js?v=room-no-type-price';
+import { renderUserRooms } from './components/userUI.js?v=category-inventory';
 import { normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import {
     DEFAULT_TAX_SETTINGS,
@@ -9,7 +9,7 @@ import {
 
 let selectedRoomType = "";
 let selectedRoomPrice = 1500;
-let selectedRoomNumber = "";
+let selectedRoomCategoryId = "";
 let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
 let currentGstNumber = '';
 let taxSettingsReady = false;
@@ -165,7 +165,7 @@ function updateBookingEstimate() {
 }
 
 function bindUserFunctions() {
-    window.openBookingModal = (roomType, price, roomNumber) => {
+    window.openBookingModal = (roomType, price, roomCategoryId) => {
         if (price === undefined || price === null || price === '' ||
             !Number.isFinite(Number(price)) || Number(price) < 0) {
             alert('Room pricing is not configured yet. Please contact the property.');
@@ -173,7 +173,7 @@ function bindUserFunctions() {
         }
         selectedRoomType = roomType || "Deluxe Room";
         selectedRoomPrice = Number(price);
-        selectedRoomNumber = roomNumber || "101";
+        selectedRoomCategoryId = roomCategoryId || roomType;
 
         const typeEl = document.getElementById('modal-room-type');
         if (typeEl) typeEl.innerText = `${selectedRoomType} (₹${selectedRoomPrice}/night)`;
@@ -230,7 +230,7 @@ function bindUserFunctions() {
                 id: bookingId,
                 bookingNumber: bookingNum,
                 hotelId: hotelId,
-                roomNumber: selectedRoomNumber || selectedRoomType,
+                roomCategoryId: selectedRoomCategoryId || selectedRoomType,
                 roomType: selectedRoomType,
                 roomQuantity: 1,
                 guestName: guestName,

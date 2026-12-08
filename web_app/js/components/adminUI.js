@@ -98,7 +98,7 @@ export function renderDashBookings(container, bookings) {
         <tr>
             <td><b>${b.bookingNumber || (b.id ? b.id.slice(-8) : '—')}</b></td>
             <td><b>${escapeRoomField(b.guestName || 'Guest')}</b></td>
-            <td>${b.roomNumber || b.roomType || 'Standard'}</td>
+            <td>${b.roomType || b.roomCategoryId || 'Standard'}</td>
             <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
             <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
             <td>${UI.badge(b.status || 'BOOKED')}</td>
@@ -141,7 +141,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 </td>
                 <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
-                <td>${b.roomNumber || b.roomType || 'Deluxe Room'}</td>
+                <td>${b.roomType || b.roomCategoryId || 'Deluxe Room'}</td>
                 <td>${b.timestamp ? new Date(b.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td>${UI.badge(status)}</td>
                 <td><strong>₹${(b.totalAmount || 0).toLocaleString('en-IN')}</strong><br><small style="color:${b.advancePaid >= b.totalAmount ? 'green' : 'red'}">${b.advancePaid >= b.totalAmount ? 'Paid' : 'Due: ₹' + ((b.totalAmount || 0) - (b.advancePaid || 0))}</small></td>
@@ -226,8 +226,8 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
             booking.guestPhone,
             booking.guestEmail,
             booking.bookingNumber,
-            booking.roomNumber,
-            booking.roomType
+            booking.roomType,
+            booking.roomCategoryId
         ].filter(Boolean).join(' ').toLowerCase();
         return statusMatches && (!query || searchable.includes(query));
     }).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
@@ -259,7 +259,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                     <small class="ledger-muted">${escapeHtml(booking.guestPhone || booking.guestEmail || 'No contact added')}</small>
                     <small class="ledger-booking-ref">#${escapeHtml(booking.bookingNumber || booking.id || '—')}</small>
                 </td>
-                <td><span class="ledger-room">${escapeHtml(booking.roomNumber || booking.roomType || '—')}</span></td>
+                <td><span class="ledger-room">${escapeHtml(booking.roomType || '—')}</span></td>
                 <td>
                     <div class="ledger-stay-dates">${formatDate(booking.checkInDate)} – ${formatDate(booking.checkOutDate)}</div>
                     <small class="ledger-muted">${nights ? `${nights} night${nights === 1 ? '' : 's'}` : 'Dates not set'}</small>
@@ -295,8 +295,9 @@ export function renderRoomDetails(allRooms, container) {
 
     container.innerHTML = allRooms.map(room => {
         const roomImg = escapeRoomField(room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800');
-        const roomName = escapeRoomField(room.roomNumber ? `Room #${room.roomNumber}` : 'Room');
-        const roomNumberArgument = escapeRoomField(JSON.stringify(String(room.roomNumber || '')));
+        const roomName = escapeRoomField(room.roomType || 'Standard Room');
+        const roomCategoryId = String(room.roomCategoryId || room.roomNumber || '');
+        const roomCategoryArgument = escapeRoomField(JSON.stringify(roomCategoryId));
         const available = room.isAvailable !== false;
         const bedType = escapeRoomField(room.bedType || 'Not set');
         const amenities = normalizeRoomAmenities(room.amenities);
@@ -315,15 +316,16 @@ export function renderRoomDetails(allRooms, container) {
                 </div>
                 <div class="room-card-content" style="padding: 16px;">
                     <div class="stat-row" style="margin-bottom: 6px;">Total Units: <b>${room.totalUnits || 1} rooms</b></div>
-                    <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests</b></div>
+                    <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests per room</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Bed Type: <b>${bedType}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Room Size: <b>${room.roomSize ? `${room.roomSize} sq. ft.` : 'Not set'}</b></div>
+                    <div class="stat-row" style="margin-bottom: 6px;">Bathrooms: <b>${room.numberOfBathrooms ?? 'Not set'}${room.bathroomPrivate ? ' (private)' : ''}</b></div>
                     <div class="room-detail-amenities">${amenityMarkup}</div>
                     <div class="stat-row" style="margin-bottom: 12px;">Status: <b style="color: ${available ? '#10B981' : '#EF4444'}">${available ? 'Available' : 'Closed/Blocked'}</b></div>
 
                     <div class="room-card-actions-v2" style="display: flex; gap: 8px;">
-                        <button class="btn btn-outline btn-sm" style="flex: 1;" onclick="window.toggleRoomAvailability(${roomNumberArgument})">${available ? 'Close Room' : 'Make Available'}</button>
-                        <button class="btn btn-danger btn-sm" onclick="window.deleteRoom(${roomNumberArgument})">Delete</button>
+                        <button class="btn btn-outline btn-sm" style="flex: 1;" onclick="window.toggleRoomAvailability(${roomCategoryArgument})">${available ? 'Close Category' : 'Open Category'}</button>
+                        <button class="btn btn-danger btn-sm" onclick="window.deleteRoom(${roomCategoryArgument})">Delete</button>
                     </div>
                 </div>
             </div>
@@ -365,27 +367,36 @@ export function renderPmsGrid(container, rooms, bookings, startDate = new Date()
         </div>
     `).join('');
 
-    const displayRooms = rooms.length ? rooms : [{ roomNumber: '101', roomType: 'Deluxe Room' }];
+    const displayRooms = rooms;
 
     timelineContent.innerHTML = displayRooms.map(r => {
-        const roomBookings = bookings.filter(b => b.roomNumber === r.roomNumber || b.roomType === r.roomType);
+        const roomCategoryId = r.roomCategoryId || r.roomNumber;
+        const roomBookings = bookings.filter(b =>
+            b.roomCategoryId
+                ? b.roomCategoryId === roomCategoryId
+                : b.roomNumber === r.roomNumber || b.roomType === r.roomType
+        );
 
         return `
             <div class="pms-row" style="display: flex; height: 50px; border-bottom: 1px solid #E2E8F0; align-items: center;">
                 <div class="pms-room-title" style="width: 140px; padding: 8px 12px; font-weight: bold; font-size: 0.85rem; border-right: 1px solid #E2E8F0; background: #F8FAFC;">
-                    ${r.roomNumber || r.roomType}
+                    ${escapeRoomField(r.roomType || 'Standard Room')} (${r.totalUnits || 1})
                 </div>
                 <div class="pms-days-cells" style="flex: 1; display: flex; position: relative; height: 100%;">
                     ${dates.map(d => {
-                        const isBooked = roomBookings.some(b => {
+                        const bookedUnits = roomBookings.reduce((total, b) => {
                             const inTime = b.checkInDate || 0;
                             const outTime = b.checkOutDate || 0;
-                            return d.getTime() >= inTime && d.getTime() < outTime && (b.status || 'BOOKED') !== 'CANCELLED';
-                        });
+                            const isBooked = d.getTime() >= inTime && d.getTime() < outTime &&
+                                !['CANCELLED', 'CANCELED'].includes(String(b.status || 'BOOKED').toUpperCase());
+                            return total + (isBooked ? Math.max(1, Number(b.roomQuantity) || 1) : 0);
+                        }, 0);
+                        const capacity = Number(r.totalUnits) || 1;
+                        const isBooked = bookedUnits >= capacity;
 
                         return `
-                            <div class="pms-cell" style="flex: 1; min-width: 60px; border-right: 1px solid #E2E8F0; background: ${isBooked ? '#FEE2E2' : '#FFFFFF'}; display: flex; align-items: center; justify-content: center;">
-                                ${isBooked ? '<span style="font-size: 0.7rem; color: #DC2626; font-weight: bold;">Booked</span>' : ''}
+                            <div class="pms-cell" style="flex: 1; min-width: 60px; border-right: 1px solid #E2E8F0; background: ${isBooked ? '#FEE2E2' : bookedUnits > 0 ? '#FEF3C7' : '#FFFFFF'}; display: flex; align-items: center; justify-content: center;">
+                                ${bookedUnits > 0 ? `<span style="font-size: 0.7rem; color: ${isBooked ? '#DC2626' : '#92400E'}; font-weight: bold;">${bookedUnits}/${capacity}</span>` : ''}
                             </div>
                         `;
                     }).join('')}

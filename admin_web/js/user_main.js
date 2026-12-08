@@ -3,6 +3,7 @@ import { renderUserRooms } from './components/userUI.js?v=room-no-type-price';
 
 let selectedType = "";
 let selectedPrice = null;
+let selectedCategoryId = "";
 
 window.onload = async () => {
     try {
@@ -24,7 +25,7 @@ function startRealtimeSync() {
 }
 
 function bindUserFunctions() {
-    window.openBookingModal = (type, price) => {
+    window.openBookingModal = (type, price, categoryId) => {
         if (price === undefined || price === null || price === '' ||
             !Number.isFinite(Number(price)) || Number(price) < 0) {
             alert('Room pricing is not configured yet. Please contact the property.');
@@ -32,6 +33,7 @@ function bindUserFunctions() {
         }
         selectedType = type;
         selectedPrice = Number(price);
+        selectedCategoryId = categoryId || type;
         document.getElementById('booking-modal').classList.remove('hidden');
     };
 
@@ -56,6 +58,7 @@ function bindUserFunctions() {
                 hotelId: hotelId,
                 guestName: name,
                 guestPhone: phone,
+                roomCategoryId: selectedCategoryId,
                 roomType: selectedType,
                 totalAmount: selectedPrice,
                 status: "BOOKED",

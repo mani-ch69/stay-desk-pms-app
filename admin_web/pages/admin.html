@@ -2,6 +2,12 @@
 <html lang="en">
 
 <head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=G-FP1R9GQR1E"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Stay Desk | Hotel Admin Portal</title>
@@ -909,7 +915,7 @@
                 <!-- Form content injected by JS -->
             </div>
             <div class="modal-footer">
-                <div class="info-alert">Add the room's capacity, bed, size, photo, and amenities before saving.</div>
+                <div class="info-alert">Set the room category, total rooms, guest capacity, beds, bathroom privacy, photos, and amenities.</div>
                 <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
             </div>
         </div>
@@ -950,14 +956,24 @@
                             <option value="">Select type</option>
                         </select>
                     </div>
+                    <div class="form-group booking-room-field">
+                        <label for="mb-room-quantity">Number of rooms</label>
+                        <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
+                            <option value="">Select rooms</option>
+                        </select>
+                    </div>
                     <div class="form-row-flex booking-person-row">
                         <div class="form-group">
                             <label>Adults</label>
-                            <input type="number" id="mb-adults" class="form-input-text" min="1" value="2">
+                            <select id="mb-adults" class="form-select">
+                                <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label>Children</label>
-                            <input type="number" id="mb-children" class="form-input-text" min="0" value="0">
+                            <select id="mb-children" class="form-select">
+                                <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                            </select>
                         </div>
                     </div>
                     </section>
@@ -1016,7 +1032,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=room-no-type-price"></script>
+    <script type="module" src="../js/admin_main.js?v=category-inventory"></script>
 </body>
 
 </html>
