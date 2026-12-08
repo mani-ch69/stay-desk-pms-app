@@ -463,6 +463,36 @@ fun AdminMoreContent(
             }
         }
 
+        // 3. ONLINE WEB PORTALS
+        Text(
+            text = "Online Web Portals",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF64748B),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column {
+                WebPortalMenuItem(
+                    label = "User Web Portal",
+                    subtitle = "Live Guest Booking Website",
+                    icon = Icons.Default.Language,
+                    url = "https://stay-desk-pms-app.onrender.com/#section-rooms"
+                )
+                WebPortalMenuItem(
+                    label = "Admin Web Portal",
+                    subtitle = "Online Admin PMS Dashboard",
+                    icon = Icons.Default.AdminPanelSettings,
+                    url = "https://stay-desk-admin.onrender.com/pages/admin.html"
+                )
+            }
+        }
+
         Spacer(Modifier.height(40.dp))
     }
 }
@@ -559,6 +589,76 @@ fun RatesAvailabilityMenu(onItemClick: (String) -> Unit = {}) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item { MoreMenuItem("Pricing per guest", Icons.Default.Groups, { onItemClick("pricing_guest") }) }
     }
+}
+
+@Composable
+fun WebPortalMenuItem(
+    label: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    url: String
+) {
+    val context = LocalContext.current
+
+    Surface(
+        onClick = {
+            try {
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                context.startActivity(intent)
+            } catch (e: Exception) {
+                Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = Color.Black, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(subtitle, color = Color.Gray, fontSize = 11.sp)
+            }
+            // Share Button
+            IconButton(
+                onClick = {
+                    try {
+                        val sendIntent = android.content.Intent().apply {
+                            action = android.content.Intent.ACTION_SEND
+                            putExtra(android.content.Intent.EXTRA_TEXT, "$label: $url")
+                            type = "text/plain"
+                        }
+                        val shareIntent = android.content.Intent.createChooser(sendIntent, "Share $label")
+                        context.startActivity(shareIntent)
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Could not share link", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Share,
+                    contentDescription = "Share $label",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Default.OpenInNew, null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(18.dp))
+        }
+    }
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.3f))
 }
 
 
