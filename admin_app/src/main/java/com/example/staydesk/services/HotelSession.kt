@@ -13,20 +13,19 @@ object HotelSession {
     val hotelId: StateFlow<String?> = _hotelId
 
     fun setHotelId(id: String?) {
-        if (_hotelId.value == id) return 
-        _hotelId.value = id
-        if (id != null) {
-            com.example.staydesk.utils.AnalyticsHelper.setUserHotelProperty(id)
-            scope.launch {
-                // Only keep existing and relevant repositories
-                BusinessDetailsRepository.startListening(id)
-                delay(50)
-                RoomRepository.startListening(id)
-                delay(50)
-                BookingRepository.startListening(id)
-                delay(50)
-                NotificationRepository.startListening(id)
-            }
+        val targetId = id?.ifBlank { "StayDesk_001" } ?: "StayDesk_001"
+        _hotelId.value = targetId
+        com.example.staydesk.utils.AnalyticsHelper.setUserHotelProperty(targetId)
+        scope.launch {
+            BusinessDetailsRepository.startListening(targetId)
+            delay(30)
+            RoomRepository.startListening(targetId)
+            delay(30)
+            BookingRepository.startListening(targetId)
+            delay(30)
+            NotificationRepository.startListening(targetId)
+            delay(30)
+            FoodServicesRepository.startListening(targetId)
         }
     }
 
@@ -36,5 +35,6 @@ object HotelSession {
         RoomRepository.clearData()
         BookingRepository.clearData()
         NotificationRepository.clearData()
+        FoodServicesRepository.clearData()
     }
 }
