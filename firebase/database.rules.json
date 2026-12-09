@@ -1,0 +1,45 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "adminAccess": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "admins": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".indexOn": ["email"],
+      "$uid": {
+        ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+        ".write": "auth != null && auth.uid === $uid && root.child('adminAccess').child(auth.uid).val() === true"
+      }
+    },
+    "business_details": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+    },
+    "rooms": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+    },
+    "notifications": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+    },
+    "food_services": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+    },
+    "staff_lookup": {
+      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+    },
+    "hotels": {
+      "$hotelId": {
+        ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      }
+    }
+  }
+}

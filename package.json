@@ -1,8 +1,13 @@
 {
   "name": "stay-desk-pms-app",
   "version": "1.0.0",
-  "description": "Stay Desk Hotel PMS Web App",
+  "description": "Stay Desk Hotel PMS Monorepo Workspaces",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "build": "echo Static site build complete"
+    "build": "echo Monorepo build complete"
   }
 }
