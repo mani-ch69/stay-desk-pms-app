@@ -243,7 +243,7 @@ fun AdminMenuScreen(
                     onCalendarViewTypeChange = { calendarViewType = it }
                 )
                 "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
-                "orders" -> com.example.staydesk.screens.FoodServicesScreen()
+                "orders" -> com.example.staydesk.screens.LiveOrdersScreen()
                 "rooms" -> RoomManagementScreen { selectedBottomTab = "home" }
                 "settings" -> {
                     when (moreTabSubScreen) {
