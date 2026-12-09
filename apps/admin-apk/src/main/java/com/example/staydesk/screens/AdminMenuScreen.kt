@@ -34,7 +34,7 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import android.widget.Toast
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(androidx.camera.core.ExperimentalGetImage::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AdminMenuScreen(
     staffName: String = "Admin Profile",
@@ -83,6 +83,7 @@ fun AdminMenuScreen(
     var showAddBookingDialog by remember { mutableStateOf(false) }
     var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
     var showAddRoomDialog by remember { mutableStateOf(false) }
+    var showQRScanner by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color(0xFFF8FAFC),
@@ -251,6 +252,7 @@ fun AdminMenuScreen(
                             onFoodServicesClick = { moreTabSubScreen = "food_services" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
+                            onDeviceLinkClick = { showQRScanner = true },
                             onLogoutClick = onLogoutClick
                         )
                         "finance_reports" -> com.example.staydesk.screens.FinanceReportsScreen(bookings = bookings, rooms = rooms)
@@ -332,6 +334,10 @@ fun AdminMenuScreen(
                     }
                 )
             }
+
+            if (showQRScanner) {
+                com.example.staydesk.components.WebQRScannerDialog(onDismiss = { showQRScanner = false })
+            }
         }
     }
 }
@@ -345,6 +351,7 @@ fun AdminMoreContent(
     onFoodServicesClick: () -> Unit,
     onGeneralSettingsClick: () -> Unit,
     onSecuritySettingsClick: () -> Unit,
+    onDeviceLinkClick: () -> Unit = {},
     onLogoutClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -478,6 +485,13 @@ fun AdminMoreContent(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column {
+                MoreMenuItem(
+                    label = "Device Link",
+                    icon = Icons.Default.QrCodeScanner,
+                    onClick = onDeviceLinkClick,
+                    tint = Color(0xFF0066FF),
+                    subtitle = "Scan QR Code on Admin Web to link & login"
+                )
                 WebPortalMenuItem(
                     label = "User Web Portal",
                     subtitle = "Live Guest Booking Website",

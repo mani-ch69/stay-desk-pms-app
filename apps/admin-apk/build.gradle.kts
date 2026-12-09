@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.zxing.core)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:barcode-scanning:17.2.0")
     
     // CameraX
     val cameraxVersion = "1.4.1"
