@@ -248,6 +248,10 @@ fun AdminMenuScreen(
                     when (moreTabSubScreen) {
                         "main" -> AdminMoreContent(
                             staffName = staffName, staffIdLabel = staffIdLabel, staffPhoto = staffPhoto,
+                            onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
+                            onRestaurantClick = { moreTabSubScreen = "food_services" },
+                            onLaundryClick = { moreTabSubScreen = "laundry_service" },
+                            onHousekeepingClick = { moreTabSubScreen = "housekeeping_service" },
                             onFinanceClick = { moreTabSubScreen = "finance_reports" },
                             onFoodServicesClick = { moreTabSubScreen = "food_services" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
@@ -347,10 +351,14 @@ fun AdminMoreContent(
     staffName: String, 
     staffIdLabel: String, 
     staffPhoto: String?, 
-    onFinanceClick: () -> Unit,
-    onFoodServicesClick: () -> Unit,
-    onGeneralSettingsClick: () -> Unit,
-    onSecuritySettingsClick: () -> Unit,
+    onPropertyClick: () -> Unit = {},
+    onRestaurantClick: () -> Unit = {},
+    onLaundryClick: () -> Unit = {},
+    onHousekeepingClick: () -> Unit = {},
+    onFinanceClick: () -> Unit = {},
+    onFoodServicesClick: () -> Unit = {},
+    onGeneralSettingsClick: () -> Unit = {},
+    onSecuritySettingsClick: () -> Unit = {},
     onDeviceLinkClick: () -> Unit = {},
     onLogoutClick: () -> Unit
 ) {
@@ -445,8 +453,11 @@ fun AdminMoreContent(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column {
-                MoreMenuItem("Food & Services", Icons.Default.RestaurantMenu, onFoodServicesClick, subtitle = "Dining, laundry & extra room services")
-                MoreMenuItem("Reports", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
+                MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
+                MoreMenuItem("Restaurant & Menu", Icons.Default.RestaurantMenu, onRestaurantClick, subtitle = "Dining menu, food items & kitchen orders")
+                MoreMenuItem("Laundry Service", Icons.Default.LocalLaundryService, onLaundryClick, subtitle = "Laundry rate card & pickup tracker")
+                MoreMenuItem("Housekeeping", Icons.Default.CleaningServices, onHousekeepingClick, subtitle = "Room cleaning, towels & maintenance requests")
+                MoreMenuItem("Reports & Analytics", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
             }
         }
 
