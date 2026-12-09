@@ -9,7 +9,7 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
-            <option value="$PROJECT_DIR$/admin_app" />
+            <option value="$PROJECT_DIR$/apps/admin-app" />
           </set>
         </option>
       </GradleProjectSettings>

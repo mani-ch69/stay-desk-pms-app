@@ -3,18 +3,25 @@ package com.example.staydesk.data.model
 import java.net.URLEncoder
 import java.util.UUID
 
+data class BedItem(
+    var bedType: String = "Large double bed (King size) / 151-180 cm wide",
+    var count: Int = 1
+)
+
 data class Room(
-    var roomNumber: String = "", // Used as Category Name/ID now
-    var totalUnits: Int = 1,     // NEW: Number of rooms of this type
+    var roomNumber: String = "", // Used as Category Name/ID or Room Number
+    var totalUnits: Int = 1,     // Number of rooms of this type
     var hotelId: String = "StayDesk_001",
     var qrToken: String = UUID.randomUUID().toString(),
     var roomType: String = "Deluxe Room",
     var smokingPolicy: String = "Non-smoking",
     var floorLevel: String = "Ground floor",
-    var bedType: String = "King Size",
+    var selectedFloors: List<String> = listOf("Ground floor (0)"),
+    var bedType: String = "Large double bed (King size) / 151-180 cm wide",
     var numberOfBeds: Int = 1,
-    var maxGuests: Int = 4,
-    var maxAdults: Int = 4,
+    var additionalBeds: List<BedItem> = emptyList(),
+    var maxGuests: Int = 2,
+    var maxAdults: Int = 2,
     var maxChildren: Int = 0,
     var numBathrooms: Int = 1,
     var isBathroomPrivate: Boolean = true,
@@ -24,8 +31,8 @@ data class Room(
     var hasGeyser: Boolean = true,
     var hasKettle: Boolean = true,
     var selectedAmenities: List<String> = listOf("Air Conditioning (AC)", "Free High-Speed Wi-Fi", "Geyser / Hot Water", "Private Attached Bathroom"),
-    var basePrice: Double = 500.0,
-    var baseOccupancy: Int = 1,
+    var basePrice: Double = 1500.0,
+    var baseOccupancy: Int = 2,
     var pricingMode: String = "Recommended",
     var priceAdjustmentPct: Double = 10.0,
     var imageUrl: String = "",
