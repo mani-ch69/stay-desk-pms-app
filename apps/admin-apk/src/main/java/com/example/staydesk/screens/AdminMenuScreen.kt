@@ -110,7 +110,7 @@ fun AdminMenuScreen(
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "finance_reports" -> "Reports"
-                                "food_services" -> "Food & Services"
+                                "food_services" -> "Restaurant Menu"
                                 "hotel_bookings" -> "Bookings"
                                 "hotel_rates_menu" -> "Rates & Availability"
                                 "pricing_guest" -> "Pricing per guest"
@@ -455,9 +455,8 @@ fun AdminMoreContent(
         ) {
             Column {
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
-                MoreMenuItem("Restaurant & Menu", Icons.Default.RestaurantMenu, onRestaurantClick, subtitle = "Dining menu, food items & kitchen orders")
-                MoreMenuItem("Laundry Service", Icons.Default.LocalLaundryService, onLaundryClick, subtitle = "Laundry rate card & pickup tracker")
-                MoreMenuItem("Housekeeping", Icons.Default.CleaningServices, onHousekeepingClick, subtitle = "Room cleaning, towels & maintenance requests")
+                MoreMenuItem("Restaurant Menu", Icons.Default.RestaurantMenu, onRestaurantClick, subtitle = "Dining menu, food categories & item prices")
+                MoreMenuItem("Housekeeping & Laundry", Icons.Default.CleaningServices, onHousekeepingClick, subtitle = "Room cleaning, towels, laundry & maintenance requests")
                 MoreMenuItem("Reports & Analytics", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
             }
         }

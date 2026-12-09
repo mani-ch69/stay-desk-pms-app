@@ -70,7 +70,7 @@ fun LiveOrdersScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Restaurant Food Orders",
                             fontSize = 18.sp,
@@ -84,18 +84,25 @@ fun LiveOrdersScreen() {
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFFEFF6FF),
-                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "${liveOrders.size} Orders",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0066FF),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Button(
+                            onClick = {
+                                val activeHotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "Ganga_Homes_001"
+                                OrdersRepository.startListening(activeHotelId)
+                                Toast.makeText(context, "Fetching live orders...", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Get Order", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Get Order", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                        }
                     }
                 }
 
