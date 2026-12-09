@@ -106,7 +106,7 @@ fun AdminMenuScreen(
                             "calendar" -> "Calendar"
                             "guest_ledger" -> "Guest Ledger"
                             "reservations" -> "Bookings"
-                            "rooms" -> "Rooms"
+                            "orders" -> "Restaurant Orders"
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "finance_reports" -> "Reports"
@@ -199,10 +199,10 @@ fun AdminMenuScreen(
                 )
 
                 NavigationBarItem(
-                    selected = selectedBottomTab == "rooms", 
-                    onClick = { selectedBottomTab = "rooms" }, 
-                    icon = { Icon(Icons.Default.Bed, null) }, 
-                    label = { Text("Room Details", fontSize = 10.sp) },
+                    selected = selectedBottomTab == "orders", 
+                    onClick = { selectedBottomTab = "orders" }, 
+                    icon = { Icon(Icons.Default.RestaurantMenu, null) }, 
+                    label = { Text("Orders", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -243,6 +243,7 @@ fun AdminMenuScreen(
                     onCalendarViewTypeChange = { calendarViewType = it }
                 )
                 "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
+                "orders" -> com.example.staydesk.screens.FoodServicesScreen()
                 "rooms" -> RoomManagementScreen { selectedBottomTab = "home" }
                 "settings" -> {
                     when (moreTabSubScreen) {
