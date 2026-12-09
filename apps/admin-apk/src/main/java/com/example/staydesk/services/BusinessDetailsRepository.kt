@@ -89,7 +89,7 @@ object BusinessDetailsRepository {
 
     fun startListening(hotelId: String) {
         stopListening()
-        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Stay_Desk_001" }
+        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
         
         db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("business_details")
         db.keepSynced(true)
@@ -119,7 +119,7 @@ object BusinessDetailsRepository {
         _details.value = newDetails
         saveToLocal(newDetails)
         
-        val hId = HotelSession.hotelId.value?.ifBlank { "Stay_Desk_001" } ?: "Stay_Desk_001"
+        val hId = HotelSession.hotelId.value?.ifBlank { "Ganga_Homes_001" } ?: "Ganga_Homes_001"
         
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("business_details")
         targetDb.setValue(newDetails).addOnCompleteListener { task ->

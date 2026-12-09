@@ -13,7 +13,7 @@ object HotelSession {
     val hotelId: StateFlow<String?> = _hotelId
 
     fun setHotelId(id: String?) {
-        val targetId = id?.ifBlank { "Stay_Desk_001" } ?: "Stay_Desk_001"
+        val targetId = id?.ifBlank { "Ganga_Homes_001" } ?: "Ganga_Homes_001"
         _hotelId.value = targetId
         com.example.staydesk.utils.AnalyticsHelper.setUserHotelProperty(targetId)
         scope.launch {

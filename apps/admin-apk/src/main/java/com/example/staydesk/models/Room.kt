@@ -11,7 +11,7 @@ data class BedItem(
 data class Room(
     var roomNumber: String = "", // Used as Category Name/ID or Room Number
     var totalUnits: Int = 1,     // Number of rooms of this type
-    var hotelId: String = "Stay_Desk_001",
+    var hotelId: String = "Ganga_Homes_001",
     var qrToken: String = UUID.randomUUID().toString(),
     var roomType: String = "Deluxe Room",
     var smokingPolicy: String = "Non-smoking",

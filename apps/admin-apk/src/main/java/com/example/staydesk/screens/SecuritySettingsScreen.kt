@@ -81,7 +81,7 @@ fun SecuritySettingsScreen(
                             } else {
                                 try {
                                     // Trigger immediate sync
-                                    val activeHotelId = HotelSession.hotelId.value ?: "Stay_Desk_001"
+                                    val activeHotelId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
                                     HotelSession.setHotelId(activeHotelId)
 
                                     val bookings = BookingRepository.bookings.value
@@ -91,7 +91,7 @@ fun SecuritySettingsScreen(
                                     val backupObj = JSONObject().apply {
                                         put("backupTimestamp", System.currentTimeMillis())
                                         put("backupDate", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
-                                        put("hotelId", HotelSession.hotelId.value ?: "Stay_Desk_001")
+                                        put("hotelId", HotelSession.hotelId.value ?: "Ganga_Homes_001")
                                         put("businessDetails", JSONObject().apply {
                                             put("hotelName", bd.hotelName)
                                             put("address", bd.address)

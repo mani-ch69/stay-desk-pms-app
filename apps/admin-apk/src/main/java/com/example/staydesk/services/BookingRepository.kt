@@ -13,14 +13,14 @@ import java.util.Locale
 
 object BookingRepository {
     private const val DB_URL = "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app"
-    private var db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Stay_Desk_001/bookings")
+    private var db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Ganga_Homes_001/bookings")
     private val _bookings = MutableStateFlow<List<Booking>>(emptyList())
     val bookings: StateFlow<List<Booking>> = _bookings.asStateFlow()
     private var listener: ValueEventListener? = null
 
     fun startListening(hotelId: String) {
         stopListening()
-        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Stay_Desk_001" }
+        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
         db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("bookings")
         db.keepSynced(true)
         
@@ -137,7 +137,7 @@ object BookingRepository {
     }
 
     fun addBooking(booking: Booking) {
-        val hId = if (booking.hotelId.isNotBlank()) booking.hotelId else (HotelSession.hotelId.value ?: "Stay_Desk_001")
+        val hId = if (booking.hotelId.isNotBlank()) booking.hotelId else (HotelSession.hotelId.value ?: "Ganga_Homes_001")
         val bookingId = if (booking.id.isBlank()) java.util.UUID.randomUUID().toString() else booking.id
         val randomNum = if (booking.bookingNumber.isBlank()) (1_000_000_000L..9_999_999_999L).random().toString() else booking.bookingNumber
         val rNum = if (booking.roomNumber.isBlank()) booking.roomType.ifBlank { "101" } else booking.roomNumber
@@ -168,7 +168,7 @@ object BookingRepository {
     }
 
     fun updateBookingStatus(id: String, status: BookingStatus) {
-        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
+        val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("bookings")
         targetDb.child(id).child("status").setValue(status.name)
         
@@ -179,7 +179,7 @@ object BookingRepository {
     }
 
     fun checkInGuest(bookingId: String, idPhotoUrl: String) {
-        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
+        val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("bookings")
         val updates = mapOf(
             "status" to BookingStatus.CHECKED_IN.name,
@@ -189,24 +189,24 @@ object BookingRepository {
     }
 
     fun deleteBooking(id: String) {
-        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
+        val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("bookings")
         targetDb.child(id).removeValue()
 
-        if (hId != "Stay_Desk_001") {
-            FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Stay_Desk_001/bookings").child(id).removeValue()
+        if (hId != "Ganga_Homes_001") {
+            FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Ganga_Homes_001/bookings").child(id).removeValue()
         }
         
         _bookings.value = _bookings.value.filter { it.id != id }
     }
 
     fun deleteAllBookings() {
-        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
+        val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("bookings")
         targetDb.removeValue()
 
-        if (hId != "Stay_Desk_001") {
-            FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Stay_Desk_001/bookings").removeValue()
+        if (hId != "Ganga_Homes_001") {
+            FirebaseDatabase.getInstance(DB_URL).getReference("hotels/Ganga_Homes_001/bookings").removeValue()
         }
 
         _bookings.value = emptyList()

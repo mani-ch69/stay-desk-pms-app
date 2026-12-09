@@ -5,7 +5,7 @@ import java.util.UUID
 data class Booking(
     val id: String = UUID.randomUUID().toString(),
     val bookingNumber: String = "",
-    val hotelId: String = "Stay_Desk_001",
+    val hotelId: String = "Ganga_Homes_001",
     val roomNumber: String = "",
     val roomType: String = "",
     val roomQuantity: Int = 1, // NEW: Number of rooms booked in this entry

@@ -33,7 +33,7 @@ fun GuestWebAppPreviewScreen() {
     
     // Updated URL to match actual Render deployment URL
     val baseWebUrl = "https://stay-desk-admin.onrender.com"
-    val guestAppUrl = "$baseWebUrl/pages/user.html?hotel=${hotelId ?: "Stay_Desk_001"}"
+    val guestAppUrl = "$baseWebUrl/pages/user.html?hotel=${hotelId ?: "Ganga_Homes_001"}"
 
     Column(
         modifier = Modifier
