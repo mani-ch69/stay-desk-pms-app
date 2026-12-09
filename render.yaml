@@ -3,4 +3,4 @@ services:
     name: stay-desk-admin
     runtime: static
     buildCommand: "npm run build"
-    staticPublishPath: "./apps/user_web_app"
+    staticPublishPath: "./apps/admin-html"
