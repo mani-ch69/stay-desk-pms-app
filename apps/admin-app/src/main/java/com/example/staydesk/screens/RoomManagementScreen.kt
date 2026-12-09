@@ -127,7 +127,7 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Manage room types, bed options, bathrooms, capacity & pricing",
+                            text = "Manage room types, bed options, bathrooms, capacity & location",
                             fontSize = 11.sp,
                             color = Color(0xFF64748B)
                         )
@@ -148,7 +148,7 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                             ) {
                                 Icon(Icons.Default.Hotel, null, modifier = Modifier.size(48.dp), tint = Color.LightGray)
                                 Text("No rooms configured yet", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Gray)
-                                Text("Click '+ Add Room' above to set up room types, beds, capacity, and rate plans.", fontSize = 12.sp, color = Color.Gray)
+                                Text("Click '+ Add Room' above to set up room types, beds, capacity, and location.", fontSize = 12.sp, color = Color.Gray)
                             }
                         }
                     }
@@ -262,7 +262,7 @@ fun PropertyRoomCard(
         border = BorderStroke(1.dp, if (room.isAvailable) Color(0xFFE2E8F0) else Color(0xFFFECACA))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Header Row: Room Number/Type & ON/OFF Switch
+            // Header Row: Room Type & ON/OFF Switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -277,7 +277,7 @@ fun PropertyRoomCard(
                     )
                     Column {
                         Text(
-                            text = "${room.roomType} (${room.roomNumber})",
+                            text = room.roomType.ifBlank { "Room Category" },
                             fontWeight = FontWeight.Black,
                             fontSize = 17.sp,
                             color = Color(0xFF0F172A)
@@ -313,39 +313,18 @@ fun PropertyRoomCard(
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.4f))
 
             // Details Badges
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Default.Bed, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
-                        Text("Beds: ${room.numberOfBeds}x ${room.bedType.take(24)}...", fontSize = 12.sp, color = Color.DarkGray)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Default.Person, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
-                        Text("Guests: Max ${room.maxGuests} (${room.maxAdults} Adults, ${room.maxChildren} Child)", fontSize = 12.sp, color = Color.DarkGray)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Default.Bathtub, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
-                        Text("Bathroom: ${room.numBathrooms} (${if (room.isBathroomPrivate) "Private" else "Shared"}) • ${room.floorLevel}", fontSize = 12.sp, color = Color.DarkGray)
-                    }
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Bed, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
+                    Text("Beds: ${room.numberOfBeds}x ${room.bedType}", fontSize = 12.sp, color = Color.DarkGray)
                 }
-
-                Surface(
-                    color = Color(0xFFF0FDF4),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFFBBF7D0))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("Base Rate", fontSize = 10.sp, color = Color(0xFF166534))
-                        Text("₹${room.basePrice.toInt()}", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFF15803D))
-                        Text("/night", fontSize = 10.sp, color = Color(0xFF166534))
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Person, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
+                    Text("Guests: Max ${room.maxGuests} (${room.maxAdults} Adults, ${room.maxChildren} Child)", fontSize = 12.sp, color = Color.DarkGray)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Bathtub, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
+                    Text("Bathroom: ${room.numBathrooms} (${if (room.isBathroomPrivate) "Private" else "Shared"}) • ${room.floorLevel}", fontSize = 12.sp, color = Color.DarkGray)
                 }
             }
 
@@ -434,14 +413,8 @@ fun AddEditRoomDialog(
         "Sofa bed"
     )
 
-    val nextAutoRoomNumber = remember(rooms) {
-        val maxNum = rooms.mapNotNull { it.roomNumber.filter { char -> char.isDigit() }.toIntOrNull() }.maxOrNull() ?: 100
-        (maxNum + 1).toString()
-    }
-
     // STATE VARIABLES
     var roomType by remember(initialRoom) { mutableStateOf(initialRoom?.roomType?.ifBlank { "Deluxe Room" } ?: "Deluxe Room") }
-    var roomNumber by remember(initialRoom) { mutableStateOf(initialRoom?.roomNumber ?: nextAutoRoomNumber) }
     var totalUnits by remember(initialRoom) { mutableIntStateOf(initialRoom?.totalUnits ?: 1) }
     var smokingPolicy by remember(initialRoom) { mutableStateOf(initialRoom?.smokingPolicy ?: "Non-smoking") }
     var floorLevel by remember(initialRoom) { mutableStateOf(initialRoom?.floorLevel ?: "Ground floor") }
@@ -459,8 +432,6 @@ fun AddEditRoomDialog(
 
     var numBathrooms by remember(initialRoom) { mutableIntStateOf(initialRoom?.numBathrooms ?: 1) }
     var isBathroomPrivate by remember(initialRoom) { mutableStateOf(initialRoom?.isBathroomPrivate ?: true) }
-
-    var basePriceStr by remember(initialRoom) { mutableStateOf(initialRoom?.basePrice?.toInt()?.toString() ?: "1500") }
 
     // Dropdown Expansion States
     var roomTypeExpanded by remember { mutableStateOf(false) }
@@ -507,30 +478,26 @@ fun AddEditRoomDialog(
 
                         Button(
                             onClick = {
-                                val trimmedNum = roomNumber.trim()
-                                if (trimmedNum.isNotBlank()) {
-                                    val base = initialRoom ?: Room()
-                                    val priceVal = basePriceStr.toDoubleOrNull() ?: 1500.0
-                                    onConfirm(base.copy(
-                                        roomNumber = trimmedNum,
-                                        roomType = roomType,
-                                        totalUnits = totalUnits,
-                                        smokingPolicy = smokingPolicy,
-                                        floorLevel = floorLevel,
-                                        selectedFloors = selectedFloors,
-                                        bedType = bedType,
-                                        numberOfBeds = numberOfBeds,
-                                        additionalBeds = additionalBeds,
-                                        maxGuests = maxGuests,
-                                        maxAdults = maxAdults,
-                                        maxChildren = maxChildren,
-                                        numBathrooms = numBathrooms,
-                                        isBathroomPrivate = isBathroomPrivate,
-                                        basePrice = priceVal,
-                                        hotelId = hotelId ?: base.hotelId
-                                    ))
-                                    onDismiss()
-                                }
+                                val base = initialRoom ?: Room()
+                                val categoryKey = if (base.roomNumber.isNotBlank()) base.roomNumber else roomType
+                                onConfirm(base.copy(
+                                    roomNumber = categoryKey,
+                                    roomType = roomType,
+                                    totalUnits = totalUnits,
+                                    smokingPolicy = smokingPolicy,
+                                    floorLevel = floorLevel,
+                                    selectedFloors = selectedFloors,
+                                    bedType = bedType,
+                                    numberOfBeds = numberOfBeds,
+                                    additionalBeds = additionalBeds,
+                                    maxGuests = maxGuests,
+                                    maxAdults = maxAdults,
+                                    maxChildren = maxChildren,
+                                    numBathrooms = numBathrooms,
+                                    isBathroomPrivate = isBathroomPrivate,
+                                    hotelId = hotelId ?: base.hotelId
+                                ))
+                                onDismiss()
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -973,34 +940,6 @@ fun AddEditRoomDialog(
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    // ==========================================
-                    // SECTION 6: Identification & Base Rate
-                    // ==========================================
-                    SectionContainer(title = "Room number & Base Price") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = roomNumber,
-                                onValueChange = { roomNumber = it },
-                                label = { Text("Room Number / ID") },
-                                leadingIcon = { Icon(Icons.Default.MeetingRoom, null, tint = MaterialTheme.colorScheme.primary) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = basePriceStr,
-                                onValueChange = { basePriceStr = it },
-                                label = { Text("Base Price (₹/Night)") },
-                                leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = Color(0xFF16A34A)) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp)
-                            )
                         }
                     }
 
