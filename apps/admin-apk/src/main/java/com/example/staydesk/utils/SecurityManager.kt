@@ -14,13 +14,13 @@ class SecurityManager(context: Context) {
             "phone" to prefs.getString(KEY_USER_PHONE, ""),
             "name" to prefs.getString(KEY_USER_NAME, "Admin"),
             "photo" to prefs.getString(KEY_USER_PHOTO, null),
-            "hotelId" to prefs.getString(KEY_HOTEL_ID, "StayDesk_001"),
+            "hotelId" to prefs.getString(KEY_HOTEL_ID, "Stay_Desk_001"),
             "role" to prefs.getString(KEY_USER_ROLE, "ADMIN"),
             "uid" to prefs.getString(KEY_USER_UID, null)
         )
     }
 
-    fun getHotelId(): String? = prefs.getString(KEY_HOTEL_ID, "StayDesk_001")
+    fun getHotelId(): String? = prefs.getString(KEY_HOTEL_ID, "Stay_Desk_001")
 
     fun updateHotelId(hotelId: String) {
         prefs.edit().putString(KEY_HOTEL_ID, hotelId).apply()

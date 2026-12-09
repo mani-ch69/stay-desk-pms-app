@@ -433,7 +433,7 @@ fun GuestLedgerScreen(
                             val updatedServices = b.extraServices + newService
                             val updatedBooking = b.copy(extraServices = updatedServices)
 
-                            val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+                            val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
                             FirebaseDatabase.getInstance().getReference("hotels")
                                 .child(hId).child("bookings").child(b.id).setValue(updatedBooking)
 
@@ -603,7 +603,7 @@ fun GuestLedgerScreen(
                                 advancePaid = updatedAdvance,
                                 paymentMode = paymentModeStr
                             )
-                            val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+                            val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
                             FirebaseDatabase.getInstance().getReference("hotels")
                                 .child(hId).child("bookings").child(b.id).setValue(updatedBooking)
 

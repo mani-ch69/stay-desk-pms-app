@@ -52,9 +52,9 @@ fun AdminNavigation() {
     val initialData = securityManager.getUserData()
     val navController = rememberNavController()
 
-    // Initialize session with active hotel ID (StayDesk_001)
+    // Initialize session with active hotel ID (Stay_Desk_001)
     LaunchedEffect(Unit) {
-        val activeHotelId = "StayDesk_001"
+        val activeHotelId = "Stay_Desk_001"
         securityManager.updateHotelId(activeHotelId)
         com.example.staydesk.data.HotelSession.setHotelId(activeHotelId)
     }
@@ -93,7 +93,7 @@ fun AdminNavigation() {
     }
 
     fun navigateToNextScreenAfterAuth() {
-        val hotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "StayDesk_001"
+        val hotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "Stay_Desk_001"
         val isLocalComplete = com.example.staydesk.data.BusinessDetailsRepository.details.value.isSetupComplete ||
                 context.getSharedPreferences("StayDeskBusinessPrefs", android.content.Context.MODE_PRIVATE)
                     .getBoolean("isSetupComplete", false)
@@ -177,7 +177,7 @@ fun AdminNavigation() {
                     loggedPhoto = photo
                     isGoogleLoginFlow = true
 
-                    com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
+                    com.example.staydesk.data.HotelSession.setHotelId("Stay_Desk_001")
 
                     com.example.staydesk.data.AuthRepository.getExistingUserByUidOrEmail(uid, id) { existingUser ->
                         val existingPhone = existingUser?.get("phone")?.toString() ?: ""
@@ -302,8 +302,8 @@ fun AdminNavigation() {
                                 loggedId = email
                                 loggedName = name
                                 loggedPhoto = photo
-                                securityManager.setLoggedIn(true, email, name, photo, phone, "ADMIN", "StayDesk_001", uid)
-                                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
+                                securityManager.setLoggedIn(true, email, name, photo, phone, "ADMIN", "Stay_Desk_001", uid)
+                                com.example.staydesk.data.HotelSession.setHotelId("Stay_Desk_001")
                                 isGoogleLoginFlow = false
                                 navigateToNextScreenAfterAuth()
                             },
@@ -322,8 +322,8 @@ fun AdminNavigation() {
                                 loggedId = if (email.isNotEmpty()) email else phone
                                 loggedName = name
                                 
-                                securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", "StayDesk_001", userUid)
-                                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
+                                securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", "Stay_Desk_001", userUid)
+                                com.example.staydesk.data.HotelSession.setHotelId("Stay_Desk_001")
                                 
                                 navigateToNextScreenAfterAuth()
                             },

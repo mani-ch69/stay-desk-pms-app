@@ -38,19 +38,19 @@ object FoodServicesRepository {
     }
 
     fun addFoodItem(item: MenuItem) {
-        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
         val targetDb = FirebaseDatabase.getInstance().getReference("hotels").child(hId).child("food_services")
         targetDb.child(item.id).setValue(item)
     }
 
     fun updateFoodItem(item: MenuItem) {
-        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
         val targetDb = FirebaseDatabase.getInstance().getReference("hotels").child(hId).child("food_services")
         targetDb.child(item.id).setValue(item)
     }
 
     fun deleteFoodItem(id: String) {
-        val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+        val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
         val targetDb = FirebaseDatabase.getInstance().getReference("hotels").child(hId).child("food_services")
         targetDb.child(id).removeValue()
     }
@@ -58,7 +58,7 @@ object FoodServicesRepository {
     fun toggleAvailability(id: String) {
         val item = _foodItems.value.find { it.id == id }
         item?.let {
-            val hId = HotelSession.hotelId.value ?: "StayDesk_001"
+            val hId = HotelSession.hotelId.value ?: "Stay_Desk_001"
             val targetDb = FirebaseDatabase.getInstance().getReference("hotels").child(hId).child("food_services")
             targetDb.child(id).child("isAvailable").setValue(!it.isAvailable)
         }

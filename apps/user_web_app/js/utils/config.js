@@ -9,4 +9,4 @@ export const FIREBASE_CONFIG = {
     measurementId: "G-FP1R9GQR1E"
 };
 
-export const HOTEL_ID = "StayDesk_001";
+export const HOTEL_ID = "Stay_Desk_001";

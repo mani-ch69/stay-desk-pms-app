@@ -133,7 +133,7 @@ fun AddBookingDialog(
                                 isSaving = true
                                 val bId = if (initialBooking == null || initialBooking.id.isBlank()) UUID.randomUUID().toString() else initialBooking.id
                                 val bNum = if (initialBooking == null || initialBooking.bookingNumber.isBlank()) (1000000000L..9999999999L).random().toString() else initialBooking.bookingNumber
-                                val activeHotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "StayDesk_001"
+                                val activeHotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "Stay_Desk_001"
                                 
                                 val rawRoom = currentBookingData.roomNumber.trim()
                                 val rNum = when {
