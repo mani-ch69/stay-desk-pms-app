@@ -263,7 +263,7 @@ object AuthRepository {
         db.child(uid).get().addOnSuccessListener { snapshot ->
             val data = snapshot.value as? Map<String, Any>
             if (data != null) {
-                com.example.staydesk.data.HotelSession.setHotelId(uid)
+                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
                 onSuccess(data)
             } else {
                 val fallbackData = mapOf(
@@ -273,7 +273,7 @@ object AuthRepository {
                     "role" to "ADMIN"
                 )
                 db.child(uid).setValue(fallbackData)
-                com.example.staydesk.data.HotelSession.setHotelId(uid)
+                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
                 onSuccess(fallbackData)
             }
         }.addOnFailureListener {

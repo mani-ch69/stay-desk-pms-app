@@ -115,8 +115,8 @@ fun ReservationFormContent(
         }
     }
 
-    var selectedCountry by remember { mutableStateOf(initialSelectedCountry) }
-    var phoneDigits by remember { mutableStateOf(initialPhoneDigits.take(10)) }
+    var selectedCountry by remember(initialBooking) { mutableStateOf(initialSelectedCountry) }
+    var phoneDigits by remember(initialBooking) { mutableStateOf(initialPhoneDigits.take(10)) }
 
     val guestPhone = remember(selectedCountry, phoneDigits) {
         if (phoneDigits.isNotBlank()) "${selectedCountry.code} $phoneDigits" else ""
@@ -124,10 +124,10 @@ fun ReservationFormContent(
     val isPhoneValid = phoneDigits.length == 10
     val isPhoneEntered = phoneDigits.isNotEmpty()
 
-    var guestName by remember { mutableStateOf(initialBooking?.guestName ?: "") }
-    var bookingDate by remember { mutableLongStateOf(initialBooking?.timestamp ?: System.currentTimeMillis()) }
-    var checkInDate by remember { mutableLongStateOf(initialBooking?.checkInDate ?: DateRangeUtils.getNoonTimestamp(System.currentTimeMillis())) }
-    var checkOutDate by remember { mutableLongStateOf(initialBooking?.checkOutDate ?: (DateRangeUtils.getNoonTimestamp(System.currentTimeMillis()) + 86400000L)) }
+    var guestName by remember(initialBooking) { mutableStateOf(initialBooking?.guestName ?: "") }
+    var bookingDate by remember(initialBooking) { mutableLongStateOf(initialBooking?.timestamp ?: System.currentTimeMillis()) }
+    var checkInDate by remember(initialBooking) { mutableLongStateOf(initialBooking?.checkInDate ?: DateRangeUtils.getNoonTimestamp(System.currentTimeMillis())) }
+    var checkOutDate by remember(initialBooking) { mutableLongStateOf(initialBooking?.checkOutDate ?: (DateRangeUtils.getNoonTimestamp(System.currentTimeMillis()) + 86400000L)) }
     
     var checkInTimeStr by remember(initialBooking, checkInDate) {
         val cal = Calendar.getInstance().apply { timeInMillis = checkInDate }
@@ -171,7 +171,7 @@ fun ReservationFormContent(
         map
     }
 
-    var selectedType by remember { 
+    var selectedType by remember(initialBooking) { 
         mutableStateOf(
             initialBooking?.roomType?.trim()?.ifBlank { null }
             ?: initialBooking?.roomNumber?.let { rn -> effectiveRooms.find { it.roomNumber == rn }?.roomType } 
@@ -188,24 +188,24 @@ fun ReservationFormContent(
         }
     }
     
-    var roomQuantity by remember { mutableIntStateOf(initialBooking?.roomQuantity ?: 1) }
+    var roomQuantity by remember(initialBooking) { mutableIntStateOf(initialBooking?.roomQuantity ?: 1) }
     
     val selectedRoom = remember(selectedType, effectiveRooms) { effectiveRooms.find { it.roomType.trim().equals(selectedType.trim(), ignoreCase = true) } }
     val maxAdultsLimit = selectedRoom?.maxAdults ?: 5
     val maxChildrenLimit = selectedRoom?.maxChildren ?: 5
     val maxTotalLimit = selectedRoom?.maxGuests ?: 10
 
-    var adults by remember { mutableIntStateOf(initialBooking?.numberOfGuests?.coerceAtMost(maxAdultsLimit) ?: 2) }
-    var children by remember { mutableIntStateOf(0) }
-    var roomRent by remember { mutableStateOf(initialBooking?.roomRent?.toInt()?.toString() ?: "") }
-    var advancePaid by remember { mutableStateOf(initialBooking?.advancePaid?.toInt()?.toString() ?: "") }
-    var paymentMode by remember { mutableStateOf(initialBooking?.paymentMode ?: "UPI") }
+    var adults by remember(initialBooking) { mutableIntStateOf(initialBooking?.numberOfGuests?.coerceAtMost(maxAdultsLimit) ?: 2) }
+    var children by remember(initialBooking) { mutableIntStateOf(0) }
+    var roomRent by remember(initialBooking) { mutableStateOf(initialBooking?.roomRent?.toInt()?.toString() ?: "") }
+    var advancePaid by remember(initialBooking) { mutableStateOf(initialBooking?.advancePaid?.toInt()?.toString() ?: "") }
+    var paymentMode by remember(initialBooking) { mutableStateOf(initialBooking?.paymentMode ?: "UPI") }
     
-    var idType by remember { mutableStateOf(initialBooking?.guestIdentities?.firstOrNull()?.idType ?: "Aadhar Card") }
-    var idNumber by remember { mutableStateOf(initialBooking?.guestIdentities?.firstOrNull()?.idNumber ?: "") }
-    var guestAddress by remember { mutableStateOf(initialBooking?.guestAddress ?: "") }
-    var specialRequests by remember { mutableStateOf("") }
-    var selectedAgent by remember { mutableStateOf(initialBooking?.bookingAgent ?: "Manual Reservation") }
+    var idType by remember(initialBooking) { mutableStateOf(initialBooking?.guestIdentities?.firstOrNull()?.idType ?: "Aadhar Card") }
+    var idNumber by remember(initialBooking) { mutableStateOf(initialBooking?.guestIdentities?.firstOrNull()?.idNumber ?: "") }
+    var guestAddress by remember(initialBooking) { mutableStateOf(initialBooking?.guestAddress ?: "") }
+    var specialRequests by remember(initialBooking) { mutableStateOf("") }
+    var selectedAgent by remember(initialBooking) { mutableStateOf(initialBooking?.bookingAgent ?: "Manual Reservation") }
 
     // --- CALCULATIONS & AUTOMATIC GST SLABS ---
     val nights by remember(checkInDate, checkOutDate) {

@@ -287,8 +287,12 @@ fun BookingManagementScreen(
                             initialBooking = booking,
                             onDismiss = { showEditDialog = false },
                             onConfirm = { updated ->
-                                com.google.firebase.database.FirebaseDatabase.getInstance().getReference("hotels")
-                                    .child(booking.hotelId).child("bookings").child(booking.id).setValue(updated)
+                                val targetHotelId = updated.hotelId.ifBlank { booking.hotelId.ifBlank { com.example.staydesk.data.HotelSession.hotelId.value ?: "StayDesk_001" } }
+                                val bookingKey = updated.id.ifBlank { booking.id }
+                                if (bookingKey.isNotBlank()) {
+                                    com.google.firebase.database.FirebaseDatabase.getInstance().getReference("hotels")
+                                        .child(targetHotelId).child("bookings").child(bookingKey).setValue(updated)
+                                }
                                 showEditDialog = false
                             },
                             onDeleteClick = { showEditDialog = false; showDeleteConfirm = true }

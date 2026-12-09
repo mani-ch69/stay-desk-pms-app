@@ -27,7 +27,14 @@ object BookingRepository {
             override fun onDataChange(snapshot: DataSnapshot) {
                 // Optimization: Efficient mapping using sequence for large datasets
                 val list = snapshot.children.asSequence()
-                    .mapNotNull { it.getValue(Booking::class.java) }
+                    .mapNotNull { child ->
+                        val b = child.getValue(Booking::class.java)
+                        b?.let {
+                            val key = child.key ?: ""
+                            val validId = if (it.id.isNotBlank()) it.id else key
+                            it.copy(id = validId)
+                        }
+                    }
                     .toList()
                 _bookings.value = list
             }
@@ -42,9 +49,8 @@ object BookingRepository {
     }
 
     fun addBooking(booking: Booking) {
+        val hId = if (booking.hotelId.isNotBlank()) booking.hotelId else (HotelSession.hotelId.value ?: "StayDesk_001")
         val bookingId = if (booking.id.isBlank()) java.util.UUID.randomUUID().toString() else booking.id
-        val hId = if (booking.hotelId.isNotBlank()) booking.hotelId else HotelSession.hotelId.value ?: "StayDesk_001"
-        
         val randomNum = if (booking.bookingNumber.isBlank()) (1_000_000_000L..9_999_999_999L).random().toString() else booking.bookingNumber
         val rNum = if (booking.roomNumber.isBlank()) booking.roomType.ifBlank { "101" } else booking.roomNumber
         

@@ -112,8 +112,9 @@ fun PaymentsScreen(bookings: List<Booking>, rooms: List<Room>) {
             booking = editingBooking!!,
             onDismiss = { editingBooking = null },
             onConfirm = { updated ->
+                val targetHotelId = updated.hotelId.ifBlank { "StayDesk_001" }
                 com.google.firebase.database.FirebaseDatabase.getInstance().getReference("hotels")
-                    .child(updated.hotelId).child("bookings").child(updated.id).setValue(updated)
+                    .child(targetHotelId).child("bookings").child(updated.id).setValue(updated)
                 editingBooking = null
             }
         )

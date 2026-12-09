@@ -47,7 +47,7 @@ fun AddBookingDialog(
     val viewModel: AdminMenuViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val allBookings by viewModel.bookings.collectAsState()
 
-    var currentBookingData by remember { mutableStateOf(initialBooking ?: Booking()) }
+    var currentBookingData by remember(initialBooking) { mutableStateOf(initialBooking ?: Booking()) }
     var isSaving by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
 
@@ -133,6 +133,7 @@ fun AddBookingDialog(
                                 isSaving = true
                                 val bId = if (initialBooking == null || initialBooking.id.isBlank()) UUID.randomUUID().toString() else initialBooking.id
                                 val bNum = if (initialBooking == null || initialBooking.bookingNumber.isBlank()) (1000000000L..9999999999L).random().toString() else initialBooking.bookingNumber
+                                val activeHotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "StayDesk_001"
                                 
                                 val rawRoom = currentBookingData.roomNumber.trim()
                                 val rNum = when {
@@ -145,6 +146,7 @@ fun AddBookingDialog(
                                 val finalBooking = currentBookingData.copy(
                                     id = bId,
                                     bookingNumber = bNum,
+                                    hotelId = if (currentBookingData.hotelId.isNotBlank()) currentBookingData.hotelId else activeHotelId,
                                     roomNumber = rNum
                                 )
                                 currentBookingData = finalBooking

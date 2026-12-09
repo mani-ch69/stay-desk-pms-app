@@ -52,17 +52,9 @@ fun AdminNavigation() {
     val initialData = securityManager.getUserData()
     val navController = rememberNavController()
 
-    // Initialize session with active user account ID
+    // Initialize session with active hotel ID (StayDesk_001)
     LaunchedEffect(Unit) {
-        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-        val savedHotelId = securityManager.getHotelId()
-        val userUid = securityManager.getUserData()["uid"]
-
-        val activeHotelId = currentUser?.uid
-            ?: userUid?.takeIf { it.isNotEmpty() }
-            ?: savedHotelId?.takeIf { it.isNotEmpty() && it != "GangaHomes_001" }
-            ?: "StayDesk_001"
-
+        val activeHotelId = "StayDesk_001"
         securityManager.updateHotelId(activeHotelId)
         com.example.staydesk.data.HotelSession.setHotelId(activeHotelId)
     }
@@ -101,8 +93,7 @@ fun AdminNavigation() {
     }
 
     fun navigateToNextScreenAfterAuth() {
-        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-        val uid = currentUser?.uid ?: securityManager.getUserData()["uid"] ?: ""
+        val hotelId = com.example.staydesk.data.HotelSession.hotelId.value ?: "StayDesk_001"
         val isLocalComplete = com.example.staydesk.data.BusinessDetailsRepository.details.value.isSetupComplete ||
                 context.getSharedPreferences("StayDeskBusinessPrefs", android.content.Context.MODE_PRIVATE)
                     .getBoolean("isSetupComplete", false)
@@ -111,9 +102,9 @@ fun AdminNavigation() {
             navController.navigate("admin_menu") {
                 popUpTo("login") { inclusive = true }
             }
-        } else if (uid.isNotEmpty()) {
+        } else {
             val ref = com.google.firebase.database.FirebaseDatabase.getInstance("https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app/")
-                .getReference("hotels").child(uid).child("business_details").child("isSetupComplete")
+                .getReference("hotels").child(hotelId).child("business_details").child("isSetupComplete")
 
             ref.get().addOnSuccessListener { snapshot ->
                 val isRemoteComplete = snapshot.value as? Boolean ?: false
@@ -130,8 +121,6 @@ fun AdminNavigation() {
             }.addOnFailureListener {
                 navController.navigate("hotel_setup")
             }
-        } else {
-            navController.navigate("hotel_setup")
         }
     }
 
@@ -188,9 +177,7 @@ fun AdminNavigation() {
                     loggedPhoto = photo
                     isGoogleLoginFlow = true
 
-                    if (uid.isNotEmpty()) {
-                        com.example.staydesk.data.HotelSession.setHotelId(uid)
-                    }
+                    com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
 
                     com.example.staydesk.data.AuthRepository.getExistingUserByUidOrEmail(uid, id) { existingUser ->
                         val existingPhone = existingUser?.get("phone")?.toString() ?: ""
@@ -315,8 +302,8 @@ fun AdminNavigation() {
                                 loggedId = email
                                 loggedName = name
                                 loggedPhoto = photo
-                                securityManager.setLoggedIn(true, email, name, photo, phone, "ADMIN", uid)
-                                com.example.staydesk.data.HotelSession.setHotelId(uid)
+                                securityManager.setLoggedIn(true, email, name, photo, phone, "ADMIN", "StayDesk_001", uid)
+                                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
                                 isGoogleLoginFlow = false
                                 navigateToNextScreenAfterAuth()
                             },
@@ -330,13 +317,13 @@ fun AdminNavigation() {
                             onSuccess = { data ->
                                 val name = data["name"]?.toString() ?: "User"
                                 val email = data["email"]?.toString() ?: ""
-                                val hotelId = data["hotelId"]?.toString() ?: (data["id"]?.toString() ?: "")
+                                val userUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: data["id"]?.toString()
                                 
                                 loggedId = if (email.isNotEmpty()) email else phone
                                 loggedName = name
                                 
-                                securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", hotelId)
-                                com.example.staydesk.data.HotelSession.setHotelId(hotelId)
+                                securityManager.setLoggedIn(true, email, name, null, phone, "ADMIN", "StayDesk_001", userUid)
+                                com.example.staydesk.data.HotelSession.setHotelId("StayDesk_001")
                                 
                                 navigateToNextScreenAfterAuth()
                             },

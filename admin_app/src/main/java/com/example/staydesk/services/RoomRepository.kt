@@ -19,8 +19,7 @@ object RoomRepository {
 
     fun startListening(hotelId: String) {
         stopListening()
-        val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: currentUser?.uid ?: "StayDesk_001" }
+        val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "StayDesk_001" }
         
         db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("rooms")
         db.keepSynced(true)
