@@ -1,7 +1,7 @@
 {
-  "name": "stay-desk-admin-web",
+  "name": "stay-desk-user-html",
   "version": "1.0.0",
-  "description": "Stay Desk Admin Web Portal",
+  "private": true,
   "scripts": {
     "build": "echo Static site build complete"
   }
