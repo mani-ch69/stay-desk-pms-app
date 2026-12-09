@@ -641,40 +641,6 @@ fun AddEditRoomDialog(
                             color = Color.Gray,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
-
-                        Spacer(Modifier.height(8.dp))
-                        Text("Select one or more floors on which the room is located (optional)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            allFloorCheckboxes.forEach { floorName ->
-                                val isChecked = floorName in selectedFloors
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedFloors = if (isChecked) selectedFloors - floorName else selectedFloors + floorName
-                                        }
-                                ) {
-                                    Checkbox(
-                                        checked = isChecked,
-                                        onCheckedChange = { checked ->
-                                            selectedFloors = if (checked) selectedFloors + floorName else selectedFloors - floorName
-                                        }
-                                    )
-                                    Text(floorName, fontSize = 13.sp)
-                                }
-                            }
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            TextButton(onClick = { selectedFloors = allFloorCheckboxes }) {
-                                Text("Select all", fontSize = 12.sp, color = Color(0xFF0066FF))
-                            }
-                            TextButton(onClick = { selectedFloors = emptyList() }) {
-                                Text("Deselect all", fontSize = 12.sp, color = Color(0xFF0066FF))
-                            }
-                        }
                     }
 
                     // ==========================================
