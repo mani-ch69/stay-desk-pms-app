@@ -139,6 +139,47 @@ fun AdminDashboardContent(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                // Today's Restaurant Orders (Pending, Complete, Cancel)
+                Text(
+                    text = "Today's Restaurant Orders",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(top = 6.dp, start = 2.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DashboardMetricCard(
+                        title = "Pending Order",
+                        value = "0",
+                        icon = Icons.Default.PendingActions,
+                        iconColor = Color(0xFFF59E0B),
+                        isSelected = false,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DashboardMetricCard(
+                        title = "Complete Order",
+                        value = "0",
+                        icon = Icons.Default.CheckCircle,
+                        iconColor = Color(0xFF16A34A),
+                        isSelected = false,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DashboardMetricCard(
+                        title = "Cancel Order",
+                        value = "0",
+                        icon = Icons.Default.Cancel,
+                        iconColor = Color(0xFFDC2626),
+                        isSelected = false,
+                        onClick = { },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
