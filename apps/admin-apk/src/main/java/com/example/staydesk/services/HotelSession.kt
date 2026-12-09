@@ -28,6 +28,8 @@ object HotelSession {
             FoodServicesRepository.startListening(targetId)
             delay(30)
             OrdersRepository.startListening(targetId)
+            delay(30)
+            CallRequestsRepository.startListening(targetId)
         }
     }
 
@@ -39,5 +41,6 @@ object HotelSession {
         NotificationRepository.clearData()
         FoodServicesRepository.clearData()
         OrdersRepository.clearData()
+        CallRequestsRepository.clearData()
     }
 }

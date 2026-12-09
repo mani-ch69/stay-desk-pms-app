@@ -107,20 +107,33 @@ fun AdminMenuScreen(
                             "guest_ledger" -> "Guest Ledger"
                             "reservations" -> "Bookings"
                             "orders" -> "Restaurant Orders"
+                            "calls" -> "Housekeeping Calls"
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "finance_reports" -> "Reports"
+                                "payments_screen" -> "Finance & Payments"
                                 "food_services" -> "Restaurant Menu"
                                 "hotel_bookings" -> "Bookings"
                                 "hotel_rates_menu" -> "Rates & Availability"
                                 "pricing_guest" -> "Pricing per guest"
                                 "hotel_property_detail" -> "Property Detail"
+                                "hotel_prop_score" -> "Property Page Score"
+                                "hotel_prop_general_info" -> "General info & property status"
+                                "hotel_prop_vat_tax" -> "VAT/Tax/Charges"
+                                "hotel_prop_photos" -> "Photos"
+                                "hotel_prop_policies" -> "Property policies"
+                                "hotel_prop_res_policies" -> "Reservation policies"
+                                "hotel_prop_facilities" -> "Facilities & services"
+                                "hotel_prop_amenities" -> "Room Amenities"
+                                "hotel_prop_profile" -> "Your Profile"
+                                "hotel_prop_descriptions" -> "View Your Descriptions"
+                                "hotel_prop_messaging" -> "Messaging Preferences"
+                                "hotel_prop_sustainability" -> "Sustainability"
                                 "settings_details" -> "Settings"
                                 "general_settings" -> "General Settings"
                                 "business_details" -> "Business Details"
                                 "security_settings" -> "Security Settings"
                                 "app_lock" -> "App Lock"
-                                "hotel_prop_messaging" -> "Messaging Preferences"
                                 "policies" -> "Policies"
                                 "inbox" -> "Inbox"
                                 "hotel_rooms_list", "hotel_prop_room_details" -> "Room Details"
@@ -166,7 +179,7 @@ fun AdminMenuScreen(
                     selected = selectedBottomTab == "home", 
                     onClick = { selectedBottomTab = "home" }, 
                     icon = { Icon(Icons.Default.Home, null) }, 
-                    label = { Text("Dashboard", fontSize = 10.sp) },
+                    label = { Text("Home", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -175,22 +188,10 @@ fun AdminMenuScreen(
                 )
                 
                 NavigationBarItem(
-                    selected = selectedBottomTab == "guest_ledger", 
-                    onClick = { selectedBottomTab = "guest_ledger" }, 
-                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) }, 
-                    label = { Text("Guest Ledger", fontSize = 10.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    )
-                )
-                
-                NavigationBarItem(
-                    selected = selectedBottomTab == "calendar", 
-                    onClick = { selectedBottomTab = "calendar" }, 
-                    icon = { Icon(Icons.Default.CalendarMonth, null) }, 
-                    label = { Text("Calendar", fontSize = 10.sp) },
+                    selected = selectedBottomTab == "reservations", 
+                    onClick = { selectedBottomTab = "reservations" }, 
+                    icon = { Icon(Icons.Default.BookOnline, null) }, 
+                    label = { Text("Bookings", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -203,6 +204,18 @@ fun AdminMenuScreen(
                     onClick = { selectedBottomTab = "orders" }, 
                     icon = { Icon(Icons.Default.RestaurantMenu, null) }, 
                     label = { Text("Orders", fontSize = 10.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    )
+                )
+
+                NavigationBarItem(
+                    selected = selectedBottomTab == "calls", 
+                    onClick = { selectedBottomTab = "calls" }, 
+                    icon = { Icon(Icons.Default.PhoneCallback, null) }, 
+                    label = { Text("Calls", fontSize = 10.sp) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -234,6 +247,9 @@ fun AdminMenuScreen(
                     onBookingClick = { selectedBookingForEdit = it },
                     onNewBookingClick = { showAddBookingDialog = true }
                 )
+                "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
+                "orders" -> com.example.staydesk.screens.LiveOrdersScreen()
+                "calls" -> com.example.staydesk.screens.HousekeepingCallsScreen()
                 "guest_ledger" -> com.example.staydesk.screens.GuestLedgerScreen(bookings = bookings, rooms = rooms)
                 "calendar" -> CalendarManagementScreen(
                     rooms = rooms, 
@@ -242,8 +258,6 @@ fun AdminMenuScreen(
                     calendarViewType = calendarViewType,
                     onCalendarViewTypeChange = { calendarViewType = it }
                 )
-                "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
-                "orders" -> com.example.staydesk.screens.LiveOrdersScreen()
                 "rooms" -> RoomManagementScreen { selectedBottomTab = "home" }
                 "settings" -> {
                     when (moreTabSubScreen) {
@@ -253,6 +267,7 @@ fun AdminMenuScreen(
                             onRestaurantClick = { moreTabSubScreen = "food_services" },
                             onLaundryClick = { moreTabSubScreen = "laundry_service" },
                             onHousekeepingClick = { moreTabSubScreen = "housekeeping_service" },
+                            onPaymentsClick = { moreTabSubScreen = "payments_screen" },
                             onFinanceClick = { moreTabSubScreen = "finance_reports" },
                             onFoodServicesClick = { moreTabSubScreen = "food_services" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
@@ -260,6 +275,7 @@ fun AdminMenuScreen(
                             onDeviceLinkClick = { showQRScanner = true },
                             onLogoutClick = onLogoutClick
                         )
+                        "payments_screen" -> PaymentsScreen(bookings = bookings, rooms = rooms)
                         "finance_reports" -> com.example.staydesk.screens.FinanceReportsScreen(bookings = bookings, rooms = rooms)
                         "food_services" -> com.example.staydesk.screens.FoodServicesScreen()
                         "hotel_stays" -> HotelStaysMenu(
@@ -285,15 +301,19 @@ fun AdminMenuScreen(
                             calendarViewType = calendarViewType,
                             onCalendarViewTypeChange = { calendarViewType = it }
                         )
-                        "hotel_property_detail" -> PropertyDetailMenu(onRoomDetailsClick = { moreTabSubScreen = "hotel_rooms_list" })
+                        "hotel_property_detail" -> PropertyDetailMenu(onItemClick = { moreTabSubScreen = it })
+                        "hotel_prop_score" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Property Page Score: 95% Complete", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF0066FF)) }
                         "hotel_prop_general_info" -> GeneralInfoStatusScreen()
                         "hotel_prop_vat_tax" -> VatTaxChargesScreen()
                         "hotel_prop_photos" -> PropertyPhotosScreen()
                         "hotel_prop_policies" -> PropertyPoliciesScreen()
                         "hotel_prop_res_policies" -> ReservationPoliciesScreen()
+                        "hotel_prop_facilities" -> ValueAddsScreen()
                         "hotel_prop_amenities" -> RoomAmenitiesScreen()
                         "hotel_prop_profile" -> YourProfileScreen()
-                        "hotel_prop_messaging" -> MessagingPreferencesScreen(onBackClick = { moreTabSubScreen = "main" })
+                        "hotel_prop_descriptions" -> BusinessDetailsScreen { moreTabSubScreen = "hotel_property_detail" }
+                        "hotel_prop_messaging" -> MessagingPreferencesScreen(onBackClick = { moreTabSubScreen = "hotel_property_detail" })
+                        "hotel_prop_sustainability" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sustainability & Eco-friendly Practices", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF16A34A)) }
                         "policies" -> PoliciesScreen()
                         "hotel_rooms_list" -> {
                             RoomManagementScreen { moreTabSubScreen = "main" }
@@ -356,6 +376,7 @@ fun AdminMoreContent(
     onRestaurantClick: () -> Unit = {},
     onLaundryClick: () -> Unit = {},
     onHousekeepingClick: () -> Unit = {},
+    onPaymentsClick: () -> Unit = {},
     onFinanceClick: () -> Unit = {},
     onFoodServicesClick: () -> Unit = {},
     onGeneralSettingsClick: () -> Unit = {},
@@ -457,6 +478,7 @@ fun AdminMoreContent(
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
                 MoreMenuItem("Restaurant Menu", Icons.Default.RestaurantMenu, onRestaurantClick, subtitle = "Dining menu, food categories & item prices")
                 MoreMenuItem("Housekeeping & Laundry", Icons.Default.CleaningServices, onHousekeepingClick, subtitle = "Room cleaning, towels, laundry & maintenance requests")
+                MoreMenuItem("Finance & Payments", Icons.Default.AccountBalance, onPaymentsClick, subtitle = "Payments ledger, advance paid & billing settlements")
                 MoreMenuItem("Reports & Analytics", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
             }
         }
@@ -688,9 +710,78 @@ fun WebPortalMenuItem(
 
 
 @Composable
-fun PropertyDetailMenu(onRoomDetailsClick: () -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { MoreMenuItem("Room details", Icons.Default.Bed, onRoomDetailsClick) }
+fun PropertyDetailMenu(onItemClick: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC)),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // TOP SCORE CARD: Property Page Score
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onItemClick("hotel_prop_score") },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
+                border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF0066FF),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        Column {
+                            Text("Property Page Score", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFF0F172A))
+                            Text("95% Complete • High conversion", fontSize = 12.sp, color = Color(0xFF0066FF), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF0066FF))
+                }
+            }
+        }
+
+        // ALL 13 ITEMS LIST CARD
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column {
+                    MoreMenuItem("General info & property status", Icons.Default.Info, { onItemClick("hotel_prop_general_info") }, subtitle = "Property name, address & status")
+                    MoreMenuItem("VAT/Tax/Charges", Icons.Default.Receipt, { onItemClick("hotel_prop_vat_tax") }, subtitle = "GST slabs & service charges")
+                    MoreMenuItem("Photos", Icons.Default.PhotoLibrary, { onItemClick("hotel_prop_photos") }, subtitle = "Property gallery & room images")
+                    MoreMenuItem("Property policies", Icons.Default.Policy, { onItemClick("hotel_prop_policies") }, subtitle = "Check-in/out, pets & smoking rules")
+                    MoreMenuItem("Reservation policies", Icons.Default.AssignmentReturn, { onItemClick("hotel_prop_res_policies") }, subtitle = "Cancellation & refund policies")
+                    MoreMenuItem("Facilities & services", Icons.Default.RoomService, { onItemClick("hotel_prop_facilities") }, subtitle = "Wi-Fi, parking, pool & amenities")
+                    MoreMenuItem("Room details", Icons.Default.Bed, { onItemClick("hotel_rooms_list") }, subtitle = "Manage room types, capacity & beds")
+                    MoreMenuItem("Room Amenities", Icons.Default.Checklist, { onItemClick("hotel_prop_amenities") }, subtitle = "In-room amenities, AC, TV & bath")
+                    MoreMenuItem("Your Profile", Icons.Default.AccountCircle, { onItemClick("hotel_prop_profile") }, subtitle = "Admin account, email & security")
+                    MoreMenuItem("View Your Descriptions", Icons.Default.Description, { onItemClick("hotel_prop_descriptions") }, subtitle = "Property overview & guest text")
+                    MoreMenuItem("Messaging Preferences", Icons.Default.Message, { onItemClick("hotel_prop_messaging") }, subtitle = "WhatsApp & SMS notifications")
+                    MoreMenuItem("Sustainability", Icons.Default.Eco, { onItemClick("hotel_prop_sustainability") }, subtitle = "Eco-friendly practices & green status")
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(40.dp)) }
     }
 }
 

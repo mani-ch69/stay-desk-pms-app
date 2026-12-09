@@ -93,14 +93,14 @@ fun DashboardMetricCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(72.dp),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.height(58.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (isSelected) iconColor.copy(alpha = 0.12f) else Color.White,
         border = if (isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, iconColor) else null,
-        shadowElevation = if (isSelected) 3.dp else 1.5.dp
+        shadowElevation = if (isSelected) 2.dp else 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -110,7 +110,7 @@ fun DashboardMetricCard(
             ) {
                 Text(
                     text = title, 
-                    fontSize = 11.sp, 
+                    fontSize = 10.sp, 
                     color = if (isSelected) iconColor else Color.Gray, 
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
@@ -118,7 +118,7 @@ fun DashboardMetricCard(
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                     shape = CircleShape,
                     color = if (isSelected) iconColor else iconColor.copy(alpha = 0.1f)
                 ) {
@@ -127,7 +127,7 @@ fun DashboardMetricCard(
                             icon, 
                             null, 
                             tint = if (isSelected) Color.White else iconColor, 
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                     }
                 }
@@ -135,7 +135,7 @@ fun DashboardMetricCard(
             
             Text(
                 text = value, 
-                fontSize = 17.sp, 
+                fontSize = 15.sp, 
                 fontWeight = FontWeight.ExtraBold, 
                 color = if (isSelected) iconColor else Color.Black
             )
