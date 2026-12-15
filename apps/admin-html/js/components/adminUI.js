@@ -1,4 +1,4 @@
-import { db, getHotelId } from '../services/firebaseService.js';
+import { db, getHotelId } from '../services/firebaseService.js?v=apk-redesign-1';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
 
 const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -32,91 +32,220 @@ export const UI = {
     }
 };
 
-export function renderDashboardStats(bookings, rooms) {
+export function getDashboardStayBuckets(bookings) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const todayTime = today.getTime();
     const tomorrowTime = todayTime + 86400000;
 
-    let checkInsToday = 0;
-    let checkOutsToday = 0;
+    const checkInBookings = [];
+    const stayoverBookings = [];
+    const checkOutBookings = [];
+
+    (bookings || []).forEach(b => {
+        const checkIn = Number(b.checkInDate) || 0;
+        const checkOut = Number(b.checkOutDate) || 0;
+        const status = String(b.status || 'BOOKED').toUpperCase();
+        if (status === 'CANCELLED' || status === 'CANCELED') return;
+
+        if (checkIn >= todayTime && checkIn < tomorrowTime) {
+            checkInBookings.push(b);
+        }
+        if (checkOut >= todayTime && checkOut < tomorrowTime) {
+            checkOutBookings.push(b);
+        }
+        if (status === 'CHECKED_IN' && checkOut >= tomorrowTime) {
+            stayoverBookings.push(b);
+        }
+    });
+
+    return { checkInBookings, stayoverBookings, checkOutBookings, todayTime, tomorrowTime };
+}
+
+export function renderDashboardStats(bookings, rooms) {
+    const { checkInBookings, stayoverBookings, checkOutBookings, todayTime } = getDashboardStayBuckets(bookings);
+
     let occupiedRooms = 0;
     let totalRevenue = 0;
+    let totalCollected = 0;
     let pendingPayments = 0;
+    let activeBookingCount = 0;
 
-    bookings.forEach(b => {
-        const checkIn = b.checkInDate || 0;
-        const checkOut = b.checkOutDate || 0;
-        const status = (b.status || 'BOOKED').toUpperCase();
+    (bookings || []).forEach(b => {
+        const checkIn = Number(b.checkInDate) || 0;
+        const checkOut = Number(b.checkOutDate) || 0;
+        const status = String(b.status || 'BOOKED').toUpperCase();
 
-        if (status !== 'CANCELLED') {
-            if (checkIn >= todayTime && checkIn < tomorrowTime) checkInsToday++;
-            if (checkOut >= todayTime && checkOut < tomorrowTime) checkOutsToday++;
-
+        if (status !== 'CANCELLED' && status !== 'CANCELED') {
+            activeBookingCount++;
             if (checkIn <= todayTime && checkOut >= todayTime) {
-                occupiedRooms += (b.roomQuantity || 1);
+                occupiedRooms += (Number(b.roomQuantity) || 1);
             }
-
-            totalRevenue += (b.totalAmount || 0);
-            const pending = (b.totalAmount || 0) - (b.advancePaid || 0);
+            const amount = Number(b.totalAmount) || 0;
+            const paid = Number(b.advancePaid) || 0;
+            totalRevenue += amount;
+            totalCollected += paid;
+            const pending = amount - paid;
             if (pending > 0) pendingPayments += pending;
         }
     });
 
     let totalUnits = 0;
-    rooms.forEach(r => totalUnits += (r.totalUnits || 1));
+    (rooms || []).forEach(r => totalUnits += (Number(r.totalUnits) || 1));
     const vacantRooms = Math.max(0, totalUnits - occupiedRooms);
 
-    // Update DOM elements if present
-    const elements = {
-        checkIns: document.querySelector('.stat-card:nth-child(1) h3'),
-        checkOuts: document.querySelector('.stat-card:nth-child(2) h3'),
-        occupied: document.querySelector('.stat-card:nth-child(3) h3'),
-        vacant: document.querySelector('.stat-card:nth-child(4) h3'),
-        pending: document.querySelector('.stat-card:nth-child(5) h3'),
-        revenue: document.querySelector('.revenue-total h2')
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
     };
 
-    if (elements.checkIns) elements.checkIns.innerText = checkInsToday.toString().padStart(2, '0');
-    if (elements.checkOuts) elements.checkOuts.innerText = checkOutsToday.toString().padStart(2, '0');
-    if (elements.occupied) elements.occupied.innerText = occupiedRooms.toString().padStart(2, '0');
-    if (elements.vacant) elements.vacant.innerText = vacantRooms.toString().padStart(2, '0');
-    if (elements.pending) elements.pending.innerText = `₹ ${pendingPayments.toLocaleString('en-IN')}`;
-    if (elements.revenue) elements.revenue.innerText = `₹ ${totalRevenue.toLocaleString('en-IN')}`;
+    setText('apk-metric-checkin', String(checkInBookings.length));
+    setText('apk-metric-stayover', String(stayoverBookings.length));
+    setText('apk-metric-checkout', String(checkOutBookings.length));
+
+    setText('stat-occupied-rooms', occupiedRooms.toString().padStart(2, '0'));
+    setText('stat-vacant-rooms', vacantRooms.toString().padStart(2, '0'));
+    setText('stat-pending-payments', `₹ ${Math.round(pendingPayments).toLocaleString('en-IN')}`);
+    setText('stat-total-bookings', activeBookingCount.toString().padStart(2, '0'));
+
+    setText('dash-revenue-total', `₹ ${Math.round(totalRevenue).toLocaleString('en-IN')}`);
+    setText('dash-collected-sub', `Collected: ₹ ${Math.round(totalCollected).toLocaleString('en-IN')}`);
+    setText('dash-room-revenue', `₹ ${Math.round(totalRevenue).toLocaleString('en-IN')}`);
+    setText('dash-paid-revenue', `₹ ${Math.round(totalCollected).toLocaleString('en-IN')}`);
+    setText('dash-pending-revenue', `₹ ${Math.round(pendingPayments).toLocaleString('en-IN')}`);
 }
 
-export function renderDashBookings(container, bookings) {
+export function renderDashBookings(container, bookings, rooms = [], activeFilter = 'ALL', searchQuery = '') {
     if (!container) return;
-    const recent = [...bookings].reverse().slice(0, 5);
 
-    if (recent.length === 0) {
-        container.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color: #888;">No recent bookings available</td></tr>`;
+    const { checkInBookings, stayoverBookings, checkOutBookings } = getDashboardStayBuckets(bookings);
+    let source = activeFilter === 'CHECK_IN'
+        ? checkInBookings
+        : activeFilter === 'STAYOVER'
+            ? stayoverBookings
+            : activeFilter === 'CHECK_OUT'
+                ? checkOutBookings
+                : [...(bookings || [])];
+
+    const query = String(searchQuery || '').trim().toLowerCase();
+    if (query) {
+        source = source.filter(b =>
+            String(b.guestName || '').toLowerCase().includes(query) ||
+            String(b.guestPhone || '').toLowerCase().includes(query) ||
+            String(b.bookingNumber || '').toLowerCase().includes(query) ||
+            String(b.roomNumber || '').toLowerCase().includes(query) ||
+            String(b.roomType || '').toLowerCase().includes(query)
+        );
+    }
+
+    const sorted = [...source].sort((a, b) => {
+        const tA = Math.max(Number(a.timestamp) || 0, Number(a.paymentDate) || 0, Number(a.checkInDate) || 0);
+        const tB = Math.max(Number(b.timestamp) || 0, Number(b.paymentDate) || 0, Number(b.checkInDate) || 0);
+        return tB - tA;
+    });
+
+    const isCardFeed = container.id === 'dash-recent-bookings-cards' || container.tagName !== 'TBODY';
+    if (!isCardFeed) {
+        const recent = sorted.slice(0, 8);
+        if (recent.length === 0) {
+            container.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color: #888;">No recent bookings available</td></tr>`;
+            return;
+        }
+        container.innerHTML = recent.map(b => `
+            <tr>
+                <td><b>${escapeRoomField(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b></td>
+                <td><b>${escapeRoomField(b.guestName || 'Guest')}</b></td>
+                <td>${escapeRoomField(b.roomType || b.roomCategoryId || 'Standard')}</td>
+                <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
+                <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
+                <td>${UI.badge(b.status || 'BOOKED')}</td>
+            </tr>
+        `).join('');
         return;
     }
 
-    container.innerHTML = recent.map(b => `
-        <tr>
-            <td><b>${b.bookingNumber || (b.id ? b.id.slice(-8) : '—')}</b></td>
-            <td><b>${escapeRoomField(b.guestName || 'Guest')}</b></td>
-            <td>${b.roomType || b.roomCategoryId || 'Standard'}</td>
-            <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
-            <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
-            <td>${UI.badge(b.status || 'BOOKED')}</td>
-        </tr>
-    `).join('');
+    if (sorted.length === 0) {
+        const emptyText = activeFilter === 'CHECK_IN'
+            ? 'No check-ins today'
+            : activeFilter === 'CHECK_OUT'
+                ? 'No check-outs today'
+                : activeFilter === 'STAYOVER'
+                    ? 'No stayovers today'
+                    : query
+                        ? 'No bookings match your search'
+                        : 'No bookings yet';
+        container.innerHTML = `<div class="apk-empty-glass">${emptyText}</div>`;
+        return;
+    }
+
+    const formatShortDate = ts => ts
+        ? new Date(Number(ts)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '—';
+
+    container.innerHTML = sorted.slice(0, 20).map(b => {
+        const id = escapeRoomField(b.id || '');
+        const status = String(b.status || 'BOOKED').toUpperCase();
+        const isCancelled = status === 'CANCELLED' || status === 'CANCELED';
+        const roomLabel = escapeRoomField(
+            b.roomNumber
+                ? `Room ${b.roomNumber}${b.roomType ? ` · ${b.roomType}` : ''}`
+                : (b.roomType || b.roomCategoryId || 'Room')
+        );
+        const total = Number(b.totalAmount) || 0;
+        const paid = Number(b.advancePaid) || 0;
+        const balance = Math.max(0, total - paid);
+        const bkNum = escapeRoomField(b.bookingNumber || (b.id ? b.id.slice(-8) : 'BK1001'));
+        const bookedDate = formatShortDate(b.timestamp);
+
+        return `
+            <article class="apk-booking-card${isCancelled ? ' is-cancelled' : ''}">
+                <div class="apk-booking-card-top">
+                    <div class="apk-bk-meta">
+                        <span class="apk-bk-chip">BK# ${bkNum}</span>
+                        <span class="apk-bk-date">Booked: ${bookedDate}</span>
+                    </div>
+                    ${UI.badge(status)}
+                </div>
+                <div class="apk-booking-card-main">
+                    <div>
+                        <h3>${escapeRoomField(b.guestName || 'Guest')}</h3>
+                        <p>${escapeRoomField(b.guestPhone || b.guestEmail || 'No contact added')} · <strong>${roomLabel}</strong></p>
+                    </div>
+                    <div class="apk-booking-dates">
+                        <span>${formatShortDate(b.checkInDate)} → ${formatShortDate(b.checkOutDate)}</span>
+                        <small>${Math.max(1, Number(b.roomQuantity) || 1)} room(s)</small>
+                    </div>
+                </div>
+                <div class="apk-booking-card-footer">
+                    <div class="apk-booking-amounts">
+                        <span>Total: <strong>₹${total.toLocaleString('en-IN')}</strong></span>
+                        <span>Paid: <strong class="is-paid">₹${paid.toLocaleString('en-IN')}</strong></span>
+                        <span>Due: <strong class="${balance > 0 ? 'is-due' : 'is-paid'}">₹${balance.toLocaleString('en-IN')}</strong></span>
+                    </div>
+                    <div class="apk-booking-actions">
+                        ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
+                        ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
+                        ${!isCancelled && status !== 'COMPLETED' && status !== 'CHECKED_OUT' ? `<button class="btn btn-danger btn-sm" type="button" onclick="window.deleteBooking('${id}')">Cancel</button>` : ''}
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
 }
 
-export function renderReservationsTable(container, bookings, searchFilter = '', statusFilter = '') {
+export function renderReservationsTable(container, bookings, searchFilter = '', statusFilter = '', options = {}) {
     if (!container) return;
 
-    let filtered = [...bookings];
+    let filtered = [...(bookings || [])];
 
     if (searchFilter) {
         const query = searchFilter.toLowerCase();
         filtered = filtered.filter(b =>
             (b.guestName && b.guestName.toLowerCase().includes(query)) ||
             (b.bookingNumber && b.bookingNumber.toLowerCase().includes(query)) ||
-            (b.guestPhone && b.guestPhone.includes(query))
+            (b.guestPhone && b.guestPhone.toLowerCase().includes(query)) ||
+            (b.roomType && b.roomType.toLowerCase().includes(query)) ||
+            (b.roomNumber && String(b.roomNumber).toLowerCase().includes(query))
         );
     }
 
@@ -124,13 +253,25 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
         filtered = filtered.filter(b => (b.status || 'BOOKED').toUpperCase() === statusFilter.toUpperCase());
     }
 
+    if (options.fromMs || options.toMs) {
+        const field = options.dateField || 'checkInDate';
+        filtered = filtered.filter(b => {
+            const val = Number(b[field]) || 0;
+            if (options.fromMs && val < options.fromMs) return false;
+            if (options.toMs && val > options.toMs) return false;
+            return true;
+        });
+    }
+
+    filtered.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
     if (filtered.length === 0) {
         container.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 30px; color: #888;">No reservations matching criteria</td></tr>`;
         return;
     }
 
-    container.innerHTML = filtered.reverse().map(b => {
-        const id = b.id;
+    container.innerHTML = filtered.map(b => {
+        const id = escapeRoomField(b.id || '');
         const status = (b.status || 'BOOKED').toUpperCase();
 
         return `
@@ -141,14 +282,14 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 </td>
                 <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                 <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
-                <td>${b.roomType || b.roomCategoryId || 'Deluxe Room'}</td>
+                <td>${escapeRoomField(b.roomType || b.roomCategoryId || 'Deluxe Room')}</td>
                 <td>${b.timestamp ? new Date(b.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td>${UI.badge(status)}</td>
                 <td><strong>₹${(b.totalAmount || 0).toLocaleString('en-IN')}</strong><br><small style="color:${b.advancePaid >= b.totalAmount ? 'green' : 'red'}">${b.advancePaid >= b.totalAmount ? 'Paid' : 'Due: ₹' + ((b.totalAmount || 0) - (b.advancePaid || 0))}</small></td>
                 <td>₹${Math.round((b.totalAmount || 0) * 0.1)}</td>
                 <td>
-                    <b>${b.bookingNumber || (id ? id.slice(-8) : '—')}</b>
-                    <div style="margin-top: 6px; display: flex; gap: 4px;">
+                    <b>${escapeRoomField(b.bookingNumber || (id ? id.slice(-8) : '—'))}</b>
+                    <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
                         ${status === 'BOOKED' ? `<button class="btn btn-primary btn-sm" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
                         ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
                         ${status !== 'CANCELLED' ? `<button class="btn btn-danger btn-sm" onclick="window.deleteBooking('${id}')">Cancel</button>` : ''}

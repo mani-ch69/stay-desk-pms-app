@@ -1,162 +1,192 @@
 :root {
-    --primary: #1976D2;
-    --primary-light: #E3F2FD;
-    --bg-body: #F1F5F9;
-    --text-main: #1E293B;
-    --text-muted: #64748B;
+    --primary: #1E3A8A;
+    --primary-hover: #172E6E;
+    --primary-light: #EFF6FF;
+    --secondary: #3B82F6;
+    --accent: #0D9488;
+    --bg-body: #F8FAFC;
+    --text-main: #0F172A;
+    --text-muted: #475569;
     --white: #FFFFFF;
-    --border: #E2E8F0;
-    --success: #10B981;
-    --warning: #F59E0B;
-    --danger: #EF4444;
-    --radius-lg: 12px;
-    --radius-md: 8px;
-    --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --border: rgba(255, 255, 255, 0.85);
+    --border-subtle: #E2E8F0;
+    --glass-card: rgba(255, 255, 255, 0.68);
+    --glass-header: rgba(255, 255, 255, 0.82);
+    --glass-bar: rgba(255, 255, 255, 0.90);
+    --success: #16A34A;
+    --warning: #F57C00;
+    --danger: #DC2626;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 12px 28px -4px rgba(15, 23, 42, 0.12);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
 
-body { background: var(--bg-body); color: var(--text-main); font-size: 14px; line-height: 1.6; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+body { background: var(--bg-body); color: var(--text-main); font-size: 14px; line-height: 1.55; min-height: 100vh; -webkit-font-smoothing: antialiased; }
 .hidden { display: none !important; }
 
-/* --- BUTTONS --- */
+/* --- BUTTONS (ADMIN APK STYLE) --- */
 .btn {
-    padding: 10px 20px; border-radius: 6px; font-weight: 700; cursor: pointer; transition: 0.2s; border: none; font-size: 0.85rem;
-    display: flex; align-items: center; gap: 8px; justify-content: center;
+    padding: 10px 18px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s ease; border: none; font-size: 0.85rem;
+    display: inline-flex; align-items: center; gap: 8px; justify-content: center;
 }
-.btn-primary { background: var(--primary); color: white; box-shadow: 0 2px 4px rgba(25, 118, 210, 0.2); }
-.btn-primary:hover { background: #1565C0; transform: translateY(-1px); box-shadow: 0 4px 8px rgba(25, 118, 210, 0.3); }
-.btn-outline { background: white; border: 1.5px solid var(--primary); color: var(--primary); }
-.btn-outline:hover { background: var(--primary-light); }
-.btn-danger { background: #C62828; color: white; }
-.btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+.btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(30, 58, 138, 0.22); }
+.btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(30, 58, 138, 0.28); }
+.btn-outline { background: rgba(255, 255, 255, 0.85); border: 1.5px solid rgba(30, 58, 138, 0.24); color: var(--primary); }
+.btn-outline:hover { background: var(--primary-light); border-color: var(--primary); }
+.btn-danger { background: #DC2626; color: white; }
+.btn-danger:hover { background: #B91C1C; }
+.btn-sm { padding: 6px 12px; font-size: 0.76rem; border-radius: 10px; }
 
-/* --- HEADER & TOP NAVIGATION (DARK THEME) --- */
+/* --- HEADER & TOP NAVIGATION (ADMIN APK FROSTED GLASS TOPAPPBAR) --- */
 .header-main {
-    background: #003580; color: white;
+    background: var(--glass-bar);
+    color: var(--text-main);
     position: sticky; top: 0; z-index: 2000;
-    box-shadow: var(--shadow-lg);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
 /* TOP ROW */
 .header-top-row {
-    height: 64px; padding: 0 40px;
-    display: flex; align-items: center; justify-content: space-between;
+    min-height: 64px; padding: 8px 32px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 
-.brand-section { display: flex; align-items: center; gap: 20px; }
-.brand-logo { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px; cursor: pointer; }
+.brand-section { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.brand-logo { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; cursor: pointer; color: var(--primary); }
 .property-pill {
-    display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600;
-    padding: 6px 12px; border-radius: 4px; transition: 0.2s; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(30, 58, 138, 0.08);
+    border: 1px solid rgba(30, 58, 138, 0.14);
+    color: var(--text-main);
+    transition: 0.2s;
 }
-.property-pill:hover { background: rgba(255,255,255,0.1); }
-.property-id { opacity: 0.7; font-weight: 400; }
+.property-pill:hover { background: rgba(30, 58, 138, 0.13); }
+.property-pill-text { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#header-hotel-name { font-size: 0.84rem; font-weight: 800; color: var(--primary); }
+.property-id {
+    font-size: 0.74rem; font-weight: 700; color: #334155;
+    background: rgba(255, 255, 255, 0.85); padding: 2px 8px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.property-eye-btn {
+    border: none; background: transparent; color: var(--primary); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; padding: 2px; border-radius: 50%;
+}
+.property-eye-btn:hover { background: rgba(30, 58, 138, 0.12); }
 
-.search-section { flex: 1; max-width: 600px; padding: 0 40px; position: relative; }
+.apk-live-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+    letter-spacing: 0.04em; cursor: pointer; border: 1px solid transparent; transition: 0.2s;
+}
+.apk-live-pill.is-live { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+.apk-live-pill.is-live .apk-live-dot { background: #16A34A; }
+.apk-live-pill.is-closed { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
+.apk-live-pill.is-closed .apk-live-dot { background: #DC2626; }
+.apk-live-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+.search-section { flex: 1; max-width: 420px; position: relative; }
 .search-bar-wrap { position: relative; width: 100%; }
 .search-bar-wrap input {
-    width: 100%; padding: 10px 40px 10px 16px; border-radius: 4px; border: none;
-    font-size: 0.9rem; outline: none; background: white; color: #334155;
+    width: 100%; padding: 9px 14px 9px 38px; border-radius: 999px;
+    border: 1px solid #CBD5E1; font-size: 0.84rem; outline: none;
+    background: rgba(255, 255, 255, 0.92); color: #0F172A; transition: 0.2s;
 }
-.search-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #64748B; font-size: 1.2rem; pointer-events: none; }
+.search-bar-wrap input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12); }
+.search-icon-svg {
+    position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px; stroke: #64748B; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
 
-.utility-section { display: flex; align-items: center; gap: 24px; }
+.utility-section { display: flex; align-items: center; gap: 12px; }
+.apk-header-cta { border-radius: 999px; padding: 8px 16px; font-size: 0.8rem; }
+.apk-icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid rgba(203, 213, 225, 0.8); background: rgba(255, 255, 255, 0.9);
+    color: var(--primary); display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: 0.2s;
+}
+.apk-icon-btn:hover { background: var(--primary-light); border-color: var(--primary); }
+.apk-notif-badge {
+    position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px;
+    padding: 0 5px; border-radius: 999px; background: #DC2626; color: white;
+    font-size: 0.65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+    border: 2px solid white;
+}
 
 .profile-wrap { position: relative; display: flex; align-items: center; }
-.profile-badge {
-    position: absolute; top: -4px; right: -4px;
-    width: 8px; height: 8px; background: #d4111e; border-radius: 50%; border: 2px solid #003580;
-}
 
-/* NAV ROW */
+/* NAV ROW (ADMIN APK NAVIGATION BAR) */
 .nav-row {
-    height: 56px; padding: 0 40px;
+    min-height: 50px; padding: 0 32px;
     display: flex; align-items: center; justify-content: center;
-    border-top: 1px solid rgba(255,255,255,0.1);
+    border-top: 1px solid rgba(226, 232, 240, 0.8);
+    background: rgba(255, 255, 255, 0.72);
 }
 
-.nav-links { display: flex; height: 100%; align-items: stretch; }
+.nav-links { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 6px 0; }
 .nav-item {
-    padding: 0 16px; cursor: pointer; color: white;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 4px; transition: 0.2s; font-size: 0.75rem; font-weight: 500;
-    position: relative; border-bottom: 4px solid transparent;
+    padding: 7px 14px; cursor: pointer; color: #475569;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center;
+    gap: 7px; transition: 0.2s; font-size: 0.8rem; font-weight: 700;
+    position: relative; border-radius: 999px; white-space: nowrap;
 }
-.nav-item:hover { background: rgba(255,255,255,0.1); }
-.nav-item.active { background: rgba(255,255,255,0.15); border-bottom-color: #006ce4; }
-/* ICONS (SVG) */
+.nav-item:hover { background: rgba(30, 58, 138, 0.08); color: var(--primary); }
+.nav-item.active { background: rgba(30, 58, 138, 0.14); color: var(--primary); }
 .nav-item .icon-svg {
-    width: 28px;
-    height: 28px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    opacity: 0.9;
-    flex-shrink: 0;
-    display: block;
+    width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    flex-shrink: 0; display: block;
 }
-.nav-item:hover .icon-svg { opacity: 1; }
-.nav-item span { display: flex; align-items: center; gap: 4px; line-height: 1.2; }
-.nav-item.has-dropdown span::after { content: '⌄'; font-size: 1rem; opacity: 0.7; margin-top: 2px; }
+.nav-item span { display: inline-flex; align-items: center; gap: 4px; line-height: 1.2; }
+.nav-item.has-dropdown span::after { content: '⌄'; font-size: 0.9rem; opacity: 0.75; }
 
 /* DROPDOWN MENU */
 .dropdown-content {
-    position: absolute; top: 100%; left: 0;
-    background: white; min-width: 260px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    border: 1px solid var(--border);
-    display: none; flex-direction: column;
-    z-index: 3000;
+    position: absolute; top: calc(100% + 6px); left: 0;
+    background: rgba(255, 255, 255, 0.98); min-width: 240px;
+    box-shadow: var(--shadow-lg); border-radius: 16px;
+    border: 1px solid var(--border-subtle);
+    display: none; flex-direction: column; overflow: hidden;
+    z-index: 3000; padding: 6px;
 }
 .nav-item.show-dropdown .dropdown-content { display: flex; }
 .dropdown-item {
-    padding: 12px 20px; color: #334155; font-size: 0.85rem;
-    font-weight: 500; transition: 0.2s; text-align: left;
+    padding: 10px 14px; color: #334155; font-size: 0.82rem; border-radius: 10px;
+    font-weight: 600; transition: 0.15s; text-align: left;
+    display: flex; justify-content: space-between; align-items: center;
 }
-.dropdown-item:hover { background: #f1f5f9; color: var(--primary); }
-
-.dropdown-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
+.dropdown-item:hover { background: var(--primary-light); color: var(--primary); }
 
 .badge-inline {
-    background: #d4111e;
-    color: white;
-    font-size: 0.65rem;
-    font-weight: 800;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-left: 8px;
+    background: #DC2626; color: white; font-size: 0.65rem; font-weight: 800;
+    width: 18px; height: 18px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; margin-left: 8px;
 }
 
-/* BADGES */
 .badge-nav {
-    position: absolute; top: 18px; right: 24px;
-    background: #d4111e; color: white; font-size: 0.65rem; font-weight: 800;
-    min-width: 18px; height: 18px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    border: 1.5px solid #003580; padding: 0 4px;
+    background: #DC2626; color: white; font-size: 0.65rem; font-weight: 800;
+    min-width: 18px; height: 18px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
 }
 .tag-new {
-    background: #008009; color: white; padding: 2px 6px; border-radius: 4px;
+    background: #16A34A; color: white; padding: 2px 6px; border-radius: 999px;
     font-size: 0.65rem; font-weight: 800; margin-left: 4px;
 }
 
 /* --- CONTAINERS & PANELS --- */
-.container { max-width: 1400px; margin: 0 auto; padding: 32px; }
-.page-header { margin-bottom: 32px; }
-.page-header h1 { font-size: 2.2rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em; }
-.page-header p { color: var(--text-muted); font-size: 1rem; margin-top: 4px; }
+.container { max-width: 1360px; margin: 0 auto; padding: 24px 28px 96px; }
+.page-header { margin-bottom: 20px; }
+.page-header h1 { font-size: 1.75rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.03em; }
+.page-header p { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
 
 /* BORDERLESS CARDS WITH DEPTH */
 .card-ui {
@@ -2669,20 +2699,20 @@ body {
     letter-spacing: inherit;
 }
 
-body.dashboard-theme-active {
+body.apk-shell-active {
     position: relative;
     isolation: isolate;
     background: transparent;
-    color: #172a4d;
-    --primary: #24458d;
-    --primary-light: #e8eefb;
-    --text-main: #172a4d;
-    --text-muted: #52627d;
-    --border: rgba(83, 105, 142, 0.2);
+    color: #0F172A;
+    --primary: #1E3A8A;
+    --primary-light: #EFF6FF;
+    --text-main: #0F172A;
+    --text-muted: #475569;
+    --border: rgba(255, 255, 255, 0.85);
 }
 
-body.dashboard-theme-active::before,
-body.dashboard-theme-active::after {
+body.apk-shell-active::before,
+body.apk-shell-active::after {
     position: fixed;
     z-index: -1;
     inset: 0;
@@ -2690,102 +2720,652 @@ body.dashboard-theme-active::after {
     pointer-events: none;
 }
 
-body.dashboard-theme-active::before {
-    inset: -12px;
+body.apk-shell-active::before {
+    inset: -14px;
     background: url("../assets/login_hotel_background.webp") center 55% / cover no-repeat;
-    filter: blur(10px);
-    transform: scale(1.03);
+    filter: blur(12px);
+    transform: scale(1.04);
 }
 
-body.dashboard-theme-active::after {
-    background: rgba(239, 244, 251, 0.48);
+body.apk-shell-active::after {
+    background: rgba(241, 245, 249, 0.44);
 }
 
-body.dashboard-theme-active .header-main {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(23, 42, 77, 0.9);
+/* FROSTED GLASS SURFACES ACROSS ALL SCREENS (StayDeskGlass) */
+.apk-glass-card,
+.apk-glass-panel,
+.apk-overview-glass-card,
+body.apk-shell-active .card-ui,
+body.apk-shell-active .card-ui-simple,
+body.apk-shell-active .ledger-summary-card,
+body.apk-shell-active .promotion-platform-card,
+body.apk-shell-active .res-filter-bar,
+body.apk-shell-active .filters-expanded-panel,
+body.apk-shell-active .timeline-container {
+    border: 1px solid rgba(255, 255, 255, 0.88) !important;
+    border-radius: 20px !important;
+    background: rgba(255, 255, 255, 0.72) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08) !important;
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
 }
 
-body.dashboard-theme-active #tab-dashboard .dashboard-header {
-    padding: 18px 22px;
-    border: 1px solid rgba(255, 255, 255, 0.76);
+body.apk-shell-active .dashboard-header,
+body.apk-shell-active .page-header.apk-glass-card,
+body.apk-shell-active .ledger-page-header.apk-glass-card,
+body.apk-shell-active .promotion-page-header.apk-glass-card,
+body.apk-shell-active .calendar-header-v2.apk-glass-card {
+    padding: 20px 24px;
+    margin-bottom: 20px;
+}
+
+.apk-eyebrow {
+    display: inline-block;
+    color: #1E3A8A;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    margin-bottom: 4px;
+}
+
+/* UNIFIED OVERVIEW GLASS CARD (ADMIN APK TODAY'S STAYS) */
+.apk-overview-glass-card {
+    padding: 18px 20px;
+    margin-bottom: 24px;
+}
+
+.apk-overview-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.apk-section-label {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #1E293B;
+}
+
+.apk-section-hint {
+    font-size: 0.74rem;
+    color: #475569;
+}
+
+.apk-stays-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.apk-metric-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.45);
+    cursor: pointer;
+    text-align: left;
+    transition: 0.2s ease;
+    font-family: inherit;
+}
+
+.apk-metric-tile:hover {
+    background: rgba(255, 255, 255, 0.75);
+    transform: translateY(-1px);
+}
+
+.apk-metric-tile.is-selected {
+    border: 1.5px solid #1E3A8A;
+    background: rgba(30, 58, 138, 0.12);
+}
+
+.apk-metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.apk-metric-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+.apk-metric-icon.is-green { background: rgba(22, 163, 74, 0.15); color: #16A34A; }
+.apk-metric-icon.is-blue { background: rgba(25, 118, 210, 0.15); color: #1976D2; }
+.apk-metric-icon.is-orange { background: rgba(245, 124, 0, 0.15); color: #F57C00; }
+
+.apk-metric-tile strong {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.1;
+}
+
+.apk-overview-divider {
+    height: 1px;
+    background: rgba(148, 163, 184, 0.25);
+    margin: 16px 0;
+}
+
+.apk-stats-strip {
+    margin-bottom: 0;
+    gap: 12px;
+}
+
+.apk-stats-strip .stat-card {
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: none;
+}
+
+/* RECENT BOOKINGS CARD FEED (RecentBookingItem) */
+.apk-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.apk-panel-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.apk-panel-title-wrap h2 {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.apk-filter-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #DBEAFE;
+    color: #1E3A8A;
+}
+
+.apk-pill-subtle {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #DCFCE7;
+    color: #166534;
+}
+
+.apk-booking-cards-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+}
+
+.apk-empty-glass {
+    padding: 32px 16px;
+    text-align: center;
+    color: #475569;
+    font-weight: 600;
+}
+
+.apk-booking-card {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.95);
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.52);
-    box-shadow: 0 8px 26px rgba(27, 47, 82, 0.08);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: 0.2s;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+.apk-booking-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+.apk-booking-card.is-cancelled {
+    border-color: #FCA5A5;
 }
 
-body.dashboard-theme-active #tab-dashboard .welcome-section h1 {
-    color: #1d3768;
+.apk-booking-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-body.dashboard-theme-active #tab-dashboard .welcome-section p {
-    color: #50627f;
+.apk-bk-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-body.dashboard-theme-active #tab-dashboard .stat-card,
-body.dashboard-theme-active #tab-dashboard .card-ui {
-    border: 1px solid rgba(255, 255, 255, 0.78);
+.apk-bk-chip {
+    background: rgba(30, 58, 138, 0.12);
+    color: #1E3A8A;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.apk-bk-date {
+    font-size: 0.72rem;
+    color: #64748B;
+}
+
+.apk-booking-card-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.apk-booking-card-main h3 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.apk-booking-card-main p {
+    font-size: 0.8rem;
+    color: #475569;
+    margin-top: 2px;
+}
+
+.apk-booking-dates {
+    text-align: right;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+.apk-booking-dates small {
+    display: block;
+    color: #64748B;
+    font-weight: 600;
+}
+
+.apk-booking-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.apk-booking-amounts {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: #475569;
+    flex-wrap: wrap;
+}
+.apk-booking-amounts strong.is-paid { color: #16A34A; }
+.apk-booking-amounts strong.is-due { color: #DC2626; }
+
+.apk-booking-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* QUICK ACTIONS */
+.apk-quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.apk-quick-action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 10px;
+    border-radius: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    background: rgba(255, 255, 255, 0.75);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0F172A;
+    transition: 0.2s;
+}
+.apk-quick-action-btn:hover {
+    background: #FFFFFF;
+    border-color: var(--primary);
+    transform: translateY(-1px);
+}
+
+.apk-qa-circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+.apk-qa-circle.is-blue { background: rgba(30, 58, 138, 0.12); color: #1E3A8A; }
+.apk-qa-circle.is-indigo { background: rgba(99, 102, 241, 0.14); color: #4338CA; }
+.apk-qa-circle.is-teal { background: rgba(13, 148, 136, 0.14); color: #0F766E; }
+.apk-qa-circle.is-green { background: rgba(22, 163, 74, 0.14); color: #15803D; }
+
+/* PROPERTY SUB-TABS */
+.property-sub-tabs {
+    margin-top: 16px;
+    margin-bottom: 0;
+    overflow-x: auto;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+.property-sub-tabs .sub-tab {
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    font-size: 0.84rem;
+    white-space: nowrap;
+}
+
+.apk-profile-detail-box {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(248, 250, 252, 0.9);
+    border: 1px solid #E2E8F0;
+}
+.apk-profile-detail-box label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #64748B;
+}
+.apk-profile-detail-box strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.95rem;
+    color: #0F172A;
+    word-break: break-all;
+}
+
+.profile-hotel-id-tag {
+    margin-top: 4px;
+    display: inline-block;
+    width: fit-content;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #EFF6FF;
+    color: #1E3A8A;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+/* MORE HUB (MATCHING ADMIN APK AdminMoreContent) */
+.apk-more-container {
+    max-width: 780px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.apk-more-profile-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 24px;
     background: rgba(255, 255, 255, 0.78);
-    box-shadow: 0 8px 24px rgba(27, 47, 82, 0.1);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
-body.dashboard-theme-active #tab-dashboard .stat-card:hover,
-body.dashboard-theme-active #tab-dashboard .card-ui:hover {
-    border-color: rgba(255, 255, 255, 0.96);
-    box-shadow: 0 14px 32px rgba(27, 47, 82, 0.15);
+.apk-more-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(30, 58, 138, 0.12);
+    color: #1E3A8A;
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.apk-more-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.apk-more-profile-info { flex: 1; min-width: 0; }
+.apk-more-profile-info h2 { font-size: 1.15rem; font-weight: 800; color: #0F172A; }
+.apk-more-profile-info p { font-size: 0.82rem; color: #475569; word-break: break-all; }
+.apk-more-id-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(30, 58, 138, 0.1);
+    color: #1E3A8A;
+    font-size: 0.74rem;
+    font-weight: 800;
 }
 
-body.dashboard-theme-active #tab-dashboard .stat-content label,
-body.dashboard-theme-active #tab-dashboard .table-simple th {
-    color: #596b87;
+.apk-more-logout-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: #FFEBEE;
+    color: #D32F2F;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
 }
 
-body.dashboard-theme-active #tab-dashboard .stat-content h3,
-body.dashboard-theme-active #tab-dashboard .card-head {
-    color: #1d3768;
+.apk-more-group-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0F172A;
+    padding: 6px 4px 0;
 }
 
-body.dashboard-theme-active #tab-dashboard .card-head {
-    border-bottom-color: rgba(83, 105, 142, 0.14);
-    background: rgba(255, 255, 255, 0.22);
+.apk-more-group-card {
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(14px);
+    overflow: hidden;
 }
 
-body.dashboard-theme-active #tab-dashboard .table-simple th {
-    background: rgba(232, 238, 249, 0.58);
+.apk-more-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(203, 213, 225, 0.45);
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: 0.15s;
+}
+.apk-more-row:last-child { border-bottom: none; }
+.apk-more-row:hover { background: rgba(255, 255, 255, 0.65); }
+
+.apk-more-row-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(30, 58, 138, 0.1);
+    display: grid;
+    place-items: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
 }
 
-body.dashboard-theme-active #tab-dashboard .table-simple td {
-    border-bottom-color: rgba(83, 105, 142, 0.12);
+.apk-more-row-text { flex: 1; min-width: 0; }
+.apk-more-row-text strong { display: block; font-size: 0.92rem; font-weight: 700; color: #0F172A; }
+.apk-more-row-text small { display: block; font-size: 0.74rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apk-more-chevron { font-size: 1.35rem; color: #94A3B8; font-weight: 700; }
+
+/* NOTIFICATIONS */
+.apk-notifications-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 820px;
+}
+.apk-notif-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    cursor: pointer;
+}
+.apk-notif-card.is-unread {
+    border-color: rgba(30, 58, 138, 0.35);
+    background: rgba(255, 255, 255, 0.92);
+}
+.apk-notif-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-top: 6px;
+    background: #CBD5E1;
+    flex-shrink: 0;
+}
+.apk-notif-dot.is-active { background: #1E3A8A; }
+.apk-notif-body { flex: 1; }
+.apk-notif-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.apk-notif-top strong { font-size: 0.9rem; color: #0F172A; }
+.apk-notif-top small { font-size: 0.72rem; color: #64748B; }
+.apk-notif-body p { font-size: 0.8rem; color: #475569; margin-top: 3px; }
+
+/* MOBILE BOTTOM NAVIGATION BAR (ADMIN APK 5-SLOT BAR) */
+.apk-mobile-bottom-nav {
+    display: none;
 }
 
-body.dashboard-theme-active #tab-dashboard .table-simple tbody tr:hover {
-    background: rgba(255, 255, 255, 0.4);
-}
+@media (max-width: 960px) {
+    .header-top-row { padding: 8px 14px; }
+    .search-section { display: none; }
+    .apk-header-cta { display: none; }
+    .nav-row { display: none; }
+    .container { padding: 14px 14px 92px; }
+    .dashboard-bottom-grid { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-body.dashboard-theme-active #tab-dashboard .btn-primary {
-    background: #24458d;
-    box-shadow: 0 7px 16px rgba(36, 69, 141, 0.22);
-}
+    .apk-mobile-bottom-nav {
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        z-index: 2500;
+        height: 66px;
+        padding: 4px 6px;
+        background: rgba(255, 255, 255, 0.92);
+        border-top: 1px solid rgba(226, 232, 240, 0.9);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+    }
 
-body.dashboard-theme-active #tab-dashboard .btn-primary:hover {
-    background: #1d3978;
-}
-
-@media (max-width: 760px) {
-    body.dashboard-theme-active #tab-dashboard .dashboard-header {
-        align-items: stretch;
+    .apk-bottom-item {
+        flex: 1;
+        height: 100%;
+        border: none;
+        background: transparent;
+        color: #475569;
+        display: flex;
         flex-direction: column;
-        gap: 16px;
-        padding: 16px;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-family: inherit;
+        font-size: 0.66rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .apk-bottom-item svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .apk-bottom-item.active {
+        color: #1E3A8A;
+        font-weight: 800;
+    }
+    .apk-bottom-item.active svg {
+        background: rgba(30, 58, 138, 0.14);
+        padding: 3px 10px;
+        width: 40px;
+        height: 26px;
+        border-radius: 999px;
     }
 
-    body.dashboard-theme-active #tab-dashboard .header-actions {
-        flex-wrap: wrap;
+    .apk-bottom-fab {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: none;
+        background: #1E3A8A;
+        color: white;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.3);
+        cursor: pointer;
+        flex-shrink: 0;
+        margin: 0 4px;
+    }
+    .apk-bottom-fab svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.5;
     }
 }
+
+@media (max-width: 600px) {
+    .apk-stays-grid { gap: 8px; }
+    .apk-metric-tile { padding: 10px; }
+    .apk-metric-tile strong { font-size: 1.25rem; }
+    .dashboard-header { flex-direction: column; align-items: stretch; gap: 12px; }
+}
+

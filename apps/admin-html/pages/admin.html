@@ -3,17 +3,17 @@
 
 <head>
     <script async src="https://www.googletagmanager.com/gtm.js?id=G-FP1R9GQR1E"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stay Desk | Hotel Admin Portal</title>
+    <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=room-amenities">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-1">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -23,32 +23,52 @@
 </head>
 
 <body>
-    <!-- HEADER & NAVIGATION -->
+    <!-- HEADER & NAVIGATION (ADMIN APK GLASS TOP BAR) -->
     <header class="header-main hidden">
-        <!-- TOP ROW: Brand, Search, Utilities -->
+        <!-- TOP ROW: Brand, Dynamic Login Name & ID, Live Pill, Search, Utilities -->
         <div class="header-top-row">
             <div class="brand-section">
-                <div class="brand-logo dashboard-brand" id="header-brand-name" aria-label="StayDesk">
+                <div class="brand-logo dashboard-brand" id="header-brand-name" aria-label="StayDesk" onclick="switchTab('dashboard')">
                     <svg class="dashboard-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
                     </svg>
                     <span>StayDesk</span>
                 </div>
-                <div class="property-pill">
-                    <span id="header-hotel-name">Stay Desk</span>
-                    <span class="property-id" id="display-hotel-id">ID: Ganga_Homes_001</span>
-                    <i onclick="viewLiveWebsite()" style="cursor: pointer; margin-left: 5px;">👁</i>
+
+                <div class="property-pill" title="Logged-in Admin & Hotel ID">
+                    <div class="property-pill-text">
+                        <span id="header-hotel-name">Admin</span>
+                        <span class="property-id" id="display-hotel-id">ID: —</span>
+                    </div>
+                    <button type="button" class="property-eye-btn" onclick="viewLiveWebsite()" title="Open Guest Booking Website" aria-label="Open Guest Booking Website">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
                 </div>
+
+                <button id="header-live-pill" class="apk-live-pill is-live" type="button" onclick="switchTab('property-detail'); switchSubTab('general-info')" title="Property booking status">
+                    <span class="apk-live-dot"></span>
+                    <span id="header-live-label">LIVE</span>
+                </button>
             </div>
 
             <div class="search-section">
                 <div class="search-bar-wrap">
-                    <input type="text" placeholder="Search">
-                    <span class="search-icon">🔍</span>
+                    <svg class="search-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input id="global-search-input" type="search" aria-label="Search Guest, Phone, Room or Booking number" placeholder="Search Guest, Phone, Room or BK#..." oninput="handleGlobalSearch(this.value)">
                 </div>
             </div>
 
             <div class="utility-section">
+                <button class="btn btn-primary apk-header-cta" type="button" onclick="openManualBooking()">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>New Booking</span>
+                </button>
+
+                <button id="header-notifications-btn" class="apk-icon-btn" type="button" onclick="switchTab('notifications')" aria-label="Notifications" title="Notifications">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span id="unread-notifications-badge" class="apk-notif-badge hidden">0</span>
+                </button>
+
                 <div class="profile-wrap">
                     <button id="profile-menu-trigger" class="profile-trigger" type="button" aria-label="Account menu" aria-expanded="false" onclick="toggleProfileMenu(event)">
                         <span id="profile-avatar" class="profile-avatar" aria-hidden="true">
@@ -59,6 +79,7 @@
                         <div class="profile-account">
                             <strong id="profile-display-name">Not signed in</strong>
                             <span id="profile-email">Sign in to connect your account</span>
+                            <small id="profile-hotel-id" class="profile-hotel-id-tag">ID: —</small>
                         </div>
                         <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
                         <button id="google-sign-in" class="google-sign-in" type="button" onclick="loginWithGoogle()">
@@ -71,38 +92,34 @@
             </div>
         </div>
 
-        <!-- NAV ROW: Links -->
+        <!-- NAV ROW: Admin APK Navigation Tabs -->
         <div class="nav-row">
             <div class="nav-links">
-                <div class="nav-item active" onclick="switchTab('dashboard')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline><line x1="18" y1="2" x2="18" y2="5" stroke-width="2.5"></line><line x1="19" y1="2" x2="19" y2="4" stroke-width="2.5"></line></svg>
+                <div class="nav-item active" data-nav="dashboard" onclick="switchTab('dashboard')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                     <span>Home</span>
                 </div>
-                <div class="nav-item" onclick="switchTab('guest-ledger')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"></path><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"></path><path d="M8 7h8M8 10h8"></path></svg>
+                <div class="nav-item" data-nav="reservations" onclick="switchTab('reservations')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
+                    <span>Bookings</span>
+                </div>
+                <div class="nav-item" data-nav="guest-ledger" onclick="switchTab('guest-ledger')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                     <span>Guest Ledger</span>
                 </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'rates')">
+                <div class="nav-item" data-nav="pms-grid" onclick="switchTab('pms-grid')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    <span>Rates & availability</span>
-                    <div class="dropdown-content">
-                        <div class="dropdown-item" onclick="switchTab('pms-grid')">Calendar</div>
-                        <div class="dropdown-item">Open/close rooms</div>
-                        <div class="dropdown-item">Sync calendars</div>
-                        <div class="dropdown-item">Value adds</div>
-                        <div class="dropdown-item">Availability planner</div>
-                        <div class="dropdown-item">Pricing per guest</div>
-                    </div>
+                    <span>Calendar</span>
                 </div>
-                <div class="nav-item" onclick="switchTab('reservations')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                    <span>Reservations</span>
+                <div class="nav-item" data-nav="rooms" onclick="switchTab('property-detail'); switchSubTab('room-details')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M2 17v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6"></path><path d="M4 9V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"></path><path d="M2 17h20v2H2z"></path></svg>
+                    <span>Rooms</span>
                 </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'property')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                    <span>Property</span>
+                <div class="nav-item has-dropdown" data-nav="property-detail" onclick="toggleDropdown(event, 'property')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
+                    <span>Property Detail</span>
                     <div class="dropdown-content">
-                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('general-info')">General Info</div>
+                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('general-info')">General Info &amp; Status</div>
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('vat-tax')">VAT/Tax/Charges</div>
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('photos')">Photos</div>
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('amenities')">Room Amenities</div>
@@ -111,80 +128,19 @@
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('messaging')">Messaging Preferences</div>
                     </div>
                 </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'inbox')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                    <span>Inbox<div class="badge-nav">7</div></span>
-                    <div class="dropdown-content">
-                        <div class="dropdown-item">
-                            <span>Reservation messages</span>
-                            <div class="badge-inline">2</div>
-                        </div>
-                        <div class="dropdown-item">
-                            <span>admin69 Messages</span>
-                            <div class="badge-inline">5</div>
-                        </div>
-                        <div class="dropdown-item">
-                            <span>Guest Q&A</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'reviews')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                    <span>Guest Reviews</span>
-                    <div class="dropdown-content">
-                        <div class="dropdown-item">Guest Reviews</div>
-                        <div class="dropdown-item">Guest experience</div>
-                    </div>
-                </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'finance')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                    <span>Finance<div class="badge-nav">1</div></span>
-                    <div class="dropdown-content">
-                        <div class="dropdown-item">Payout info</div>
-                        <div class="dropdown-item">
-                            <span>Invoices and documents</span>
-                            <div class="badge-inline">1</div>
-                        </div>
-                        <div class="dropdown-item">Reservations statement</div>
-                        <div class="dropdown-item">Financial Overview</div>
-                        <div class="dropdown-item">
-                            <span>Finance Help</span>
-                            <div class="tag-new">New</div>
-                        </div>
-                        <div class="dropdown-item">Finance settings</div>
-                    </div>
-                </div>
-                <div class="nav-item" onclick="switchTab('promotion')">
+                <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
                     <span>Promotion</span>
                 </div>
-                <div class="nav-item has-dropdown" onclick="toggleDropdown(event, 'analytics')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                    <span>Analytics<div class="tag-new">New</div></span>
-                    <div class="dropdown-content">
-                        <div class="dropdown-item">Analytics dashboard</div>
-                        <div class="dropdown-item">
-                            <span>Demand for Varanasi</span>
-                            <div class="tag-new">New</div>
-                        </div>
-                        <div class="dropdown-item">Your pace of bookings</div>
-                        <div class="dropdown-item">Sales Statistics</div>
-                        <div class="dropdown-item">Booker insights</div>
-                        <div class="dropdown-item">Book Window Info</div>
-                        <div class="dropdown-item">Cancellation Characteristics</div>
-                        <div class="dropdown-item">Comparable properties</div>
-                        <div class="dropdown-item">Genius Report</div>
-                        <div class="dropdown-item">
-                            <span>Ranking Dashboard</span>
-                            <div class="tag-new">New</div>
-                        </div>
-                        <div class="dropdown-item">Performance dashboard</div>
-                    </div>
+                <div class="nav-item" data-nav="more" onclick="switchTab('more')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+                    <span>More</span>
                 </div>
             </div>
         </div>
     </header>
 
+    <!-- AUTH REQUIRED VIEW -->
     <section id="auth-required-view" class="auth-required-view" aria-labelledby="auth-required-title">
         <div class="auth-login-shell">
             <div class="auth-brand" aria-label="StayDesk">
@@ -209,6 +165,8 @@
                 </div>
                 <div id="auth-signup-panel" class="auth-mode-panel hidden">
                     <form class="auth-form" onsubmit="createAccountWithEmail(event)">
+                        <label for="signup-name">Admin Full Name</label>
+                        <input id="signup-name" type="text" autocomplete="name" maxlength="100" placeholder="Enter your name" required>
                         <label for="signup-email">Email</label>
                         <input id="signup-email" type="email" autocomplete="email" required>
                         <label for="signup-password">Password</label>
@@ -229,6 +187,7 @@
         </div>
     </section>
 
+    <!-- PHONE VERIFICATION VIEW -->
     <section id="phone-verification-view" class="auth-required-view phone-verification-view hidden" aria-labelledby="phone-verification-title">
         <div class="auth-required-card phone-verification-card">
             <span class="auth-required-icon" aria-hidden="true">
@@ -274,6 +233,7 @@
         </div>
     </section>
 
+    <!-- HOTEL SETUP VIEW -->
     <section id="hotel-setup-view" class="auth-required-view hotel-setup-view hidden" aria-labelledby="hotel-setup-title">
         <div class="hotel-setup-shell">
             <div class="auth-brand" aria-label="StayDesk">
@@ -342,7 +302,7 @@
                     <div class="hotel-setup-actions hotel-setup-field-full">
                         <button id="save-hotel-setup" class="btn btn-primary" type="submit">Save &amp; Continue</button>
                         <button id="skip-hotel-setup" class="btn btn-outline" type="button" onclick="skipHotelSetup()">Skip for now</button>
-                        <small class="hotel-setup-skip-hint">You can finish setup later from Property &gt; General Info &amp; Property Status &gt; Property Setup.</small>
+                        <small class="hotel-setup-skip-hint">You can finish setup later from Property Detail &gt; General Info &amp; Status &gt; Property Setup.</small>
                     </div>
                 </form>
                 <button id="hotel-setup-retry" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryHotelSetupCheck()">Try again</button>
@@ -351,12 +311,13 @@
     </section>
 
     <main class="container hidden">
-        <!-- SECTION: DASHBOARD (HIGH FIDELITY) -->
+        <!-- SECTION: HOME DASHBOARD (ADMIN APK GLASS DESIGN) -->
         <section id="tab-dashboard" class="tab-pane">
-            <div class="dashboard-header">
+            <div class="dashboard-header apk-glass-card">
                 <div class="welcome-section">
-                    <h1 id="welcome-text">Good Morning, Manish</h1>
-                    <p>Welcome back! Here's what's happening at your property today.</p>
+                    <span class="apk-eyebrow">STAYDESK ADMIN DASHBOARD</span>
+                    <h1 id="welcome-text">Good Morning</h1>
+                    <p id="welcome-property-sub">Here's what's happening at your property today.</p>
                 </div>
                 <div class="header-actions">
                     <button class="btn btn-primary" onclick="openManualBooking()">+ New Booking</button>
@@ -366,145 +327,139 @@
                 </div>
             </div>
 
-            <!-- STATS CARDS GRID -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-icon icon-blue">👤</div>
-                    <div class="stat-content">
-                        <label>Today's Check-ins</label>
-                        <h3>08</h3>
-                        <span class="trend-up">↑ 14% from yesterday</span>
+            <!-- UNIFIED GLASS OVERVIEW CARD (ADMIN APK "TODAY'S STAYS" + LIVE METRICS) -->
+            <div class="apk-overview-glass-card">
+                <div class="apk-overview-section">
+                    <div class="apk-overview-title-row">
+                        <span class="apk-section-label">Today's Stays</span>
+                        <span class="apk-section-hint">Tap Check-in, Stayover, or Check-out to filter bookings below</span>
+                    </div>
+                    <div class="apk-stays-grid">
+                        <button type="button" class="apk-metric-tile" data-stay-filter="CHECK_IN" onclick="toggleDashboardStayFilter('CHECK_IN')">
+                            <span class="apk-metric-top">
+                                <span>Check-in</span>
+                                <span class="apk-metric-icon is-green">→</span>
+                            </span>
+                            <strong id="apk-metric-checkin">0</strong>
+                        </button>
+                        <button type="button" class="apk-metric-tile" data-stay-filter="STAYOVER" onclick="toggleDashboardStayFilter('STAYOVER')">
+                            <span class="apk-metric-top">
+                                <span>Stayover</span>
+                                <span class="apk-metric-icon is-blue">🛏</span>
+                            </span>
+                            <strong id="apk-metric-stayover">0</strong>
+                        </button>
+                        <button type="button" class="apk-metric-tile" data-stay-filter="CHECK_OUT" onclick="toggleDashboardStayFilter('CHECK_OUT')">
+                            <span class="apk-metric-top">
+                                <span>Check-out</span>
+                                <span class="apk-metric-icon is-orange">←</span>
+                            </span>
+                            <strong id="apk-metric-checkout">0</strong>
+                        </button>
                     </div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-purple">🚪</div>
-                    <div class="stat-content">
-                        <label>Today's Check-outs</label>
-                        <h3>05</h3>
-                        <span class="trend-up">↑ 8% from yesterday</span>
+
+                <div class="apk-overview-divider"></div>
+
+                <!-- LIVE INVENTORY & FINANCE STRIP -->
+                <div class="stats-grid apk-stats-strip">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">🛏️</div>
+                        <div class="stat-content">
+                            <label>Occupied Rooms</label>
+                            <h3 id="stat-occupied-rooms">00</h3>
+                            <span class="trend-neutral">Active today</span>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-green">🛏️</div>
-                    <div class="stat-content">
-                        <label>Occupied Rooms</label>
-                        <h3>12</h3>
-                        <span class="trend-up">↑ 3% from yesterday</span>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-green">🏠</div>
+                        <div class="stat-content">
+                            <label>Vacant Rooms</label>
+                            <h3 id="stat-vacant-rooms">00</h3>
+                            <span class="trend-up">Ready to book</span>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-yellow">🏠</div>
-                    <div class="stat-content">
-                        <label>Vacant Rooms</label>
-                        <h3>08</h3>
-                        <span class="trend-down">↓ 5% from yesterday</span>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-red">💳</div>
+                        <div class="stat-content">
+                            <label>Pending Payments</label>
+                            <h3 id="stat-pending-payments">₹ 0</h3>
+                            <span class="trend-down">Balance due</span>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-red">💳</div>
-                    <div class="stat-content">
-                        <label>Pending Payments</label>
-                        <h3>₹ 18,750</h3>
-                        <span class="trend-down">↓ 12% from yesterday</span>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-orange">🍴</div>
-                    <div class="stat-content">
-                        <label>Restaurant Orders</label>
-                        <h3>15</h3>
-                        <span class="trend-up">↑ 20% from yesterday</span>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-cyan">🧹</div>
-                    <div class="stat-content">
-                        <label>Housekeeping Tasks</label>
-                        <h3>07</h3>
-                        <span class="trend-down">↓ 3% from yesterday</span>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon icon-indigo">👥</div>
-                    <div class="stat-content">
-                        <label>Staff on Duty</label>
-                        <h3>09</h3>
-                        <span class="trend-neutral">No change</span>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-indigo">📋</div>
+                        <div class="stat-content">
+                            <label>Total Bookings</label>
+                            <h3 id="stat-total-bookings">00</h3>
+                            <span class="trend-neutral">All reservations</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- DASHBOARD BOTTOM GRID -->
             <div class="dashboard-bottom-grid">
-                <!-- RECENT BOOKINGS -->
-                <div class="card-ui grid-span-2">
-                    <div class="card-head">
-                        <span>Recent Bookings</span>
-                        <button class="btn btn-outline btn-sm">View All</button>
+                <!-- RECENT / FILTERED BOOKINGS (ADMIN APK CARD FEED) -->
+                <div class="apk-glass-panel grid-span-2">
+                    <div class="apk-panel-header">
+                        <div class="apk-panel-title-wrap">
+                            <h2 id="dash-bookings-title">Recent Bookings</h2>
+                            <span id="dash-bookings-filter-pill" class="apk-filter-pill hidden">Filtered</span>
+                        </div>
+                        <button id="dash-bookings-action-btn" class="btn btn-outline btn-sm" type="button" onclick="handleDashboardBookingsAction()">View All</button>
                     </div>
-                    <div class="card-body no-padding">
-                        <table class="table-simple">
-                            <thead>
-                                <tr>
-                                    <th>Booking ID</th>
-                                    <th>Guest Name</th>
-                                    <th>Room</th>
-                                    <th>Check-in</th>
-                                    <th>Check-out</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="dash-recent-bookings">
-                                <!-- Bookings injected by JS -->
-                            </tbody>
-                        </table>
-                        <div class="view-all-link" onclick="switchTab('reservations')">View All Bookings →</div>
+                    <div id="dash-recent-bookings-cards" class="apk-booking-cards-feed">
+                        <!-- APK-style booking cards injected by JS -->
                     </div>
                 </div>
 
-                <!-- GUEST REQUESTS & TASKS -->
+                <!-- RIGHT SIDEBAR: REVENUE SUMMARY & QUICK ACTIONS -->
                 <div class="column-stack">
-                    <div class="card-ui">
+                    <div class="card-ui apk-glass-panel">
                         <div class="card-head">
-                            <span>Recent Guest Requests</span>
-                            <button class="btn btn-outline btn-sm">View All</button>
+                            <span>Revenue Summary</span>
+                            <span class="apk-pill-subtle">Live</span>
                         </div>
-                        <div class="card-body" id="dash-guest-requests">
-                            <!-- Requests injected -->
+                        <div class="card-body">
+                            <div class="revenue-total">
+                                <label>Total Revenue</label>
+                                <h2 id="dash-revenue-total">₹ 0</h2>
+                                <span id="dash-collected-sub" class="trend-up">Collected: ₹ 0</span>
+                            </div>
+                            <div class="revenue-breakdown">
+                                <div class="rev-item"><span class="dot blue"></span> Room Revenue <b id="dash-room-revenue">₹ 0</b></div>
+                                <div class="rev-item"><span class="dot green"></span> Collected <b id="dash-paid-revenue">₹ 0</b></div>
+                                <div class="rev-item"><span class="dot orange"></span> Outstanding <b id="dash-pending-revenue">₹ 0</b></div>
+                            </div>
+                            <div class="view-all-link" onclick="switchTab('guest-ledger')">Open Guest Ledger →</div>
                         </div>
                     </div>
-                    <div class="card-ui">
-                        <div class="card-head">Today's Tasks</div>
-                        <div class="card-body" id="dash-today-tasks">
-                            <!-- Tasks injected -->
-                        </div>
-                    </div>
-                </div>
 
-                <!-- REVENUE SUMMARY -->
-                <div class="card-ui">
-                    <div class="card-head">
-                        <span>Revenue Summary</span>
-                        <select class="select-lite"><option>Today</option></select>
-                    </div>
-                    <div class="card-body">
-                        <div class="revenue-total">
-                            <label>Total Revenue</label>
-                            <h2>₹ 45,680</h2>
-                            <span class="trend-up">↑ 15% from yesterday</span>
+                    <div class="card-ui apk-glass-panel">
+                        <div class="card-head">
+                            <span>Quick Actions</span>
                         </div>
-                        <div class="chart-mock">
-                            <!-- SVG Chart Mock -->
-                            <svg viewBox="0 0 400 150" class="mini-chart">
-                                <path d="M0,120 L50,100 L100,110 L150,80 L200,90 L250,60 L300,70 L350,40 L400,30" fill="none" stroke="var(--primary)" stroke-width="3"></path>
-                            </svg>
+                        <div class="card-body">
+                            <div class="apk-quick-actions-grid">
+                                <button type="button" class="apk-quick-action-btn" onclick="openManualBooking()">
+                                    <span class="apk-qa-circle is-blue">+</span>
+                                    <span>New Booking</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('pms-grid')">
+                                    <span class="apk-qa-circle is-indigo">📅</span>
+                                    <span>Calendar</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('property-detail'); switchSubTab('room-details')">
+                                    <span class="apk-qa-circle is-teal">🛏️</span>
+                                    <span>Room Setup</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="viewLiveWebsite()">
+                                    <span class="apk-qa-circle is-green">🌐</span>
+                                    <span>Guest Site</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="revenue-breakdown">
-                            <div class="rev-item"><span class="dot blue"></span> Room Revenue <b>₹ 32,000</b></div>
-                            <div class="rev-item"><span class="dot orange"></span> Restaurant Revenue <b>₹ 8,750</b></div>
-                            <div class="rev-item"><span class="dot green"></span> Other Revenue <b>₹ 4,930</b></div>
-                        </div>
-                        <div class="view-all-link">View Full Report →</div>
                     </div>
                 </div>
             </div>
@@ -512,7 +467,7 @@
 
         <!-- SECTION: GUEST LEDGER -->
         <section id="tab-guest-ledger" class="tab-pane hidden">
-            <div class="ledger-page-header">
+            <div class="ledger-page-header apk-glass-card">
                 <div>
                     <span class="ledger-eyebrow">FRONT DESK</span>
                     <h1>Guest Ledger</h1>
@@ -579,7 +534,7 @@
 
         <!-- SECTION: PROMOTION -->
         <section id="tab-promotion" class="tab-pane hidden">
-            <div class="promotion-page-header">
+            <div class="promotion-page-header apk-glass-card">
                 <span class="ledger-eyebrow">MARKETING</span>
                 <h1>Promotion</h1>
                 <p>Open your social media tools and manage your hotel promotions.</p>
@@ -603,8 +558,8 @@
 
         <!-- SECTION: TIMELINE CALENDAR -->
         <section id="tab-pms-grid" class="tab-pane hidden">
-            <div class="calendar-header-v2">
-                <h2 id="calendar-title">Calendar 28/03/2024 - 27/04/2024</h2>
+            <div class="calendar-header-v2 apk-glass-card">
+                <h2 id="calendar-title">Calendar</h2>
                 <div class="header-filters">
                     <div class="filter-item-clean">
                         <label>Room type:</label>
@@ -624,117 +579,127 @@
                     <button class="ctrl-btn-text" onclick="pmsToday()"><span class="icon-bookmark">🔖</span> Today</button>
                     <button class="ctrl-btn" onclick="pmsShift(7)">›</button>
                     <button class="ctrl-btn" onclick="pmsShift(30)">»</button>
-                    <button class="ctrl-btn-text" style="margin-left: 10px;"><span class="icon-calendar">📅</span> Select</button>
                 </div>
                 <div class="ctrl-right">
-                    <div class="view-toggle">
-                        <button class="view-btn active">✓ month</button>
-                        <button class="view-btn">week</button>
-                    </div>
+                    <button class="btn btn-primary btn-sm" type="button" onclick="openManualBooking()">+ New Booking</button>
                 </div>
             </div>
 
             <div class="timeline-container">
                 <div class="timeline-scroll-sync">
-                    <!-- TIMELINE HEADER -->
                     <div class="timeline-header">
                         <div class="timeline-sidebar-placeholder"></div>
-                        <div class="timeline-months-row" id="pms-months-header">
-                            <!-- Months injected -->
-                        </div>
+                        <div class="timeline-months-row" id="pms-months-header"></div>
                     </div>
                     <div class="timeline-days-header">
                         <div class="timeline-sidebar-placeholder"></div>
-                        <div class="timeline-days-row" id="pms-days-header">
-                            <!-- Days injected -->
-                        </div>
+                        <div class="timeline-days-row" id="pms-days-header"></div>
                     </div>
-
-                    <!-- TIMELINE BODY -->
-                    <div class="timeline-body" id="pms-timeline-content">
-                        <!-- Room rows with booking bars injected -->
-                    </div>
+                    <div class="timeline-body" id="pms-timeline-content"></div>
                 </div>
             </div>
         </section>
 
-        <!-- SECTION: RESERVATIONS (HIGH FIDELITY) -->
+        <!-- SECTION: RESERVATIONS / BOOKINGS (ADMIN APK DESIGN) -->
         <section id="tab-reservations" class="tab-pane hidden">
-            <div class="page-header" style="display:flex; justify-content:space-between; align-items:center;">
-                <h1>Reservations</h1>
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">BOOKING MANAGEMENT</span>
+                    <h1>Bookings</h1>
+                    <p>Manage reservations, check-ins, check-outs, and cancellations.</p>
+                </div>
                 <div class="action-links-top">
-                    <span class="action-link">📥 Download</span>
-                    <span class="action-link">🖨️ Print reservation list</span>
+                    <button class="btn btn-outline btn-sm" type="button" onclick="switchTab('pms-grid')">📅 Calendar View</button>
+                    <button class="btn btn-primary btn-sm" type="button" onclick="openManualBooking()">+ New Booking</button>
                 </div>
             </div>
 
             <!-- FILTER BAR -->
             <div class="res-filter-bar">
-                <div class="filter-group-top">
-                    <label>Date of</label>
-                    <select class="filter-input"><option>Check-in</option><option>Check-out</option></select>
+                <div class="filter-group-top" style="flex:1; min-width:200px;">
+                    <label for="res-search-input">Search</label>
+                    <input type="search" class="filter-input" id="res-search-input" placeholder="Guest name, phone, or BK#" oninput="applyReservationFilters()">
                 </div>
                 <div class="filter-group-top">
-                    <label>From</label>
+                    <label for="res-status-select">Status</label>
+                    <select class="filter-input" id="res-status-select" onchange="applyReservationFilters()">
+                        <option value="ALL">All Statuses</option>
+                        <option value="BOOKED">Confirmed</option>
+                        <option value="CHECKED_IN">Checked In</option>
+                        <option value="COMPLETED">Checked Out</option>
+                        <option value="CANCELLED">Cancelled</option>
+                    </select>
+                </div>
+                <div class="filter-group-top">
+                    <label for="res-from-date">From</label>
                     <input type="text" class="filter-input" id="res-from-date" placeholder="Check-in">
                 </div>
                 <div class="filter-group-top">
-                    <label>Until</label>
+                    <label for="res-to-date">Until</label>
                     <input type="text" class="filter-input" id="res-to-date" placeholder="Check-out">
                 </div>
-                <button class="btn btn-outline" style="height:36px; padding:0 16px;" onclick="toggleMoreFilters()">More filters ⌄</button>
-                <button class="btn btn-primary" style="height:36px; padding:0 24px;">Show</button>
+                <button class="btn btn-outline" style="height:38px; padding:0 14px;" onclick="toggleMoreFilters()">More filters ⌄</button>
+                <button class="btn btn-primary" style="height:38px; padding:0 20px;" onclick="applyReservationFilters()">Show</button>
             </div>
 
             <!-- EXPANDED FILTERS PANEL -->
             <div id="filters-expanded-panel" class="filters-expanded-panel hidden">
                 <div class="filter-col">
-                    <h5>Reservation Status</h5>
-                    <label class="checkbox-item"><input type="checkbox" checked> Ok</label>
-                    <label class="checkbox-item"><input type="checkbox"> Canceled</label>
-                    <label class="checkbox-item"><input type="checkbox"> No-show</label>
-                    <label class="checkbox-item"><input type="checkbox"> Smart Flex reservations</label>
-                    <label class="checkbox-item"><input type="checkbox"> Corporate card</label>
+                    <h5>Date Field</h5>
+                    <select id="res-date-type" class="filter-input" onchange="applyReservationFilters()">
+                        <option value="checkInDate">Check-in Date</option>
+                        <option value="checkOutDate">Check-out Date</option>
+                        <option value="timestamp">Booked Date</option>
+                    </select>
                 </div>
                 <div class="filter-col">
-                    <h5>Guest Communication</h5>
-                    <label class="checkbox-item"><input type="checkbox"> Pending guest request</label>
-                    <label class="checkbox-item"><input type="checkbox"> Invoice required</label>
+                    <h5>Quick Actions</h5>
+                    <button class="btn btn-outline btn-sm" type="button" onclick="clearReservationFilters()">Reset All Filters</button>
                 </div>
                 <div class="filter-col">
-                    <h5>Guest name or booking number</h5>
-                    <input type="text" class="search-field-large" placeholder="Enter name or ID">
+                    <h5>Print / Export</h5>
+                    <button class="btn btn-outline btn-sm" type="button" onclick="window.print()">🖨️ Print List</button>
                 </div>
             </div>
 
             <!-- RESERVATIONS TABLE -->
-            <div class="card-ui" style="border-radius:0;">
-                <table class="table-reservations">
-                    <thead>
-                        <tr>
-                            <th>Guest Name</th>
-                            <th>Check-in ⇅</th>
-                            <th>Check-out</th>
-                            <th>Rooms</th>
-                            <th>Booked on</th>
-                            <th>Status</th>
-                            <th>Price</th>
-                            <th>Commission and charges</th>
-                            <th>Booking number</th>
-                        </tr>
-                    </thead>
-                    <tbody id="reservations-table-body">
-                        <!-- Dynamic rows will be injected -->
-                    </tbody>
-                </table>
+            <div class="card-ui ledger-card">
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations">
+                        <thead>
+                            <tr>
+                                <th>Guest Name</th>
+                                <th>Check-in</th>
+                                <th>Check-out</th>
+                                <th>Rooms</th>
+                                <th>Booked on</th>
+                                <th>Status</th>
+                                <th>Price</th>
+                                <th>Commission / GST</th>
+                                <th>Booking number &amp; Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reservations-table-body"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
-        <!-- SECTION: PROPERTY DETAIL (SYNCED WITH ANDROID) -->
+        <!-- SECTION: PROPERTY DETAIL (SYNCED WITH ANDROID APK) -->
         <section id="tab-property-detail" class="tab-pane hidden">
-            <div class="page-header">
-                <h1 id="property-detail-header">Property</h1>
-                <p>Manage your property's details, photos, room amenities, and rooms.</p>
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PROPERTY MANAGEMENT</span>
+                <h1 id="property-detail-header">Property Detail</h1>
+                <p>Manage your property profile, status, tax settings, photos, room amenities, and rooms.</p>
+                <div class="sub-tabs property-sub-tabs">
+                    <button type="button" class="sub-tab active" data-subtab="general-info" onclick="switchSubTab('general-info')">General Info</button>
+                    <button type="button" class="sub-tab" data-subtab="room-details" onclick="switchSubTab('room-details')">Room Details</button>
+                    <button type="button" class="sub-tab" data-subtab="vat-tax" onclick="switchSubTab('vat-tax')">VAT / Tax</button>
+                    <button type="button" class="sub-tab" data-subtab="photos" onclick="switchSubTab('photos')">Photos</button>
+                    <button type="button" class="sub-tab" data-subtab="amenities" onclick="switchSubTab('amenities')">Room Amenities</button>
+                    <button type="button" class="sub-tab" data-subtab="your-profile" onclick="switchSubTab('your-profile')">Your Profile</button>
+                    <button type="button" class="sub-tab" data-subtab="messaging" onclick="switchSubTab('messaging')">Messaging</button>
+                </div>
             </div>
 
             <!-- SUB: GENERAL INFO -->
@@ -749,43 +714,29 @@
                 <div class="card-ui-simple">
                     <div class="info-group-v2">
                         <label>Property name:</label>
-                        <p>Stay Desk</p>
-                        <a href="#" class="link-blue">Change property name</a>
+                        <p id="gi-hotel-name">—</p>
                     </div>
                     <div class="info-group-v2">
                         <label>Property address:</label>
-                        <p>J12/66, Nati Imli Road</p>
+                        <p id="gi-hotel-address">—</p>
                     </div>
                     <div class="info-group-v2">
-                        <label>Property location:</label>
-                        <p>25.3250887844738, 83.0053562215121 (on <a href="#" class="link-blue">Google Maps</a> and <a href="#" class="link-blue">OpenStreetMap</a>)</p>
+                        <label>Contact phone &amp; email:</label>
+                        <p id="gi-hotel-contact">—</p>
+                    </div>
+                    <div class="info-group-v2">
+                        <label>Hotel ID:</label>
+                        <p id="gi-hotel-id">—</p>
                     </div>
                 </div>
 
                 <div class="card-ui-simple">
                     <div class="info-group-v2">
                         <label>Property status</label>
-                        <div class="status-badge-v2 status-green">Open/Bookable</div>
-                        <p class="text-muted-sm">Guests can see and book your property. If you want to pause, you can close your property temporarily without changing anything in your calendar and schedule your reopening.</p>
-                        <button class="btn btn-primary" style="margin-top: 15px; border-radius: 4px; font-weight: 700;">Close temporarily</button>
+                        <div id="gi-property-status-badge" class="status-badge-v2 status-green">Open/Bookable</div>
+                        <p class="text-muted-sm">Guests can see and book your property. If you want to pause, you can close your property temporarily without changing anything in your calendar.</p>
+                        <button id="gi-toggle-status-btn" class="btn btn-primary" type="button" style="margin-top: 15px;" onclick="togglePropertyOpenStatus()">Close temporarily</button>
                     </div>
-                </div>
-
-                <h3 class="section-title-v2">Partner Liability Insurance</h3>
-                <div class="card-ui-simple">
-                    <div class="insurance-enrolled">
-                        <span class="icon-check-v2">✓</span>
-                        <span class="text-green-v2">You're enrolled in the program.</span>
-                    </div>
-                    <p class="text-muted-sm" style="margin-top: 20px;">
-                        Our Partner Liability Insurance program gives protection of up to US$10,00,000 against third-party lawsuits or liability claims for bodily injury or property damage incurred during the dates of a reservation made through Booking.com. You can opt in or out of this program anytime. <a href="#" class="link-blue">Find out more about Partner Liability Insurance.</a>
-                    </p>
-                    <div style="margin-top: 20px;">
-                        <label class="checkbox-item-lite">
-                            <input type="checkbox"> I want to opt out of the Partner Liability Insurance program
-                        </label>
-                    </div>
-                    <button class="btn-gray-v2" style="margin-top: 15px;">Opt out</button>
                 </div>
             </div>
 
@@ -875,9 +826,7 @@
 
             <!-- SUB: ROOM DETAILS (HIGH FIDELITY) -->
             <div id="sub-room-details" class="sub-pane hidden">
-                <div class="room-details-grid" id="room-details-container">
-                    <!-- Dynamic room cards will be injected here -->
-                </div>
+                <div class="room-details-grid" id="room-details-container"></div>
             </div>
 
             <!-- SUB: YOUR PROFILE -->
@@ -885,8 +834,24 @@
                 <div class="card-ui">
                     <div class="card-head">Your Profile</div>
                     <div class="card-body">
-                        <p style="color:var(--text-muted);">View and manage your account settings and profile details.</p>
-                        <button class="btn btn-primary" style="margin-top:20px;">Edit Profile</button>
+                        <div class="apk-profile-detail-box">
+                            <div>
+                                <label>Login Name</label>
+                                <strong id="profile-tab-name">—</strong>
+                            </div>
+                            <div>
+                                <label>Email / Login ID</label>
+                                <strong id="profile-tab-email">—</strong>
+                            </div>
+                            <div>
+                                <label>Hotel ID</label>
+                                <strong id="profile-tab-hotel-id">—</strong>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
+                            <button class="btn btn-primary" type="button" onclick="openHotelSetupFromProperty()">Edit Property Setup</button>
+                            <button class="btn btn-danger" type="button" onclick="logoutFromApp()">Sign Out</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -896,24 +861,153 @@
                 <div class="card-ui">
                     <div class="card-head">Messaging Preferences</div>
                     <div class="card-body">
-                        <p style="color:var(--text-muted);">Configure how you want to communicate with your guests.</p>
-                        <button class="btn btn-outline" style="margin-top:20px;">Edit Preferences</button>
+                        <p style="color:var(--text-muted);">Configure how you want to communicate with your guests across StayDesk.</p>
+                        <button class="btn btn-outline" style="margin-top:20px;" type="button" onclick="openHotelSetupFromProperty()">Update Contact Info</button>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: NOTIFICATIONS (SYNCED WITH ADMIN APK) -->
+        <section id="tab-notifications" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">ALERTS &amp; ACTIVITY</span>
+                    <h1>Notifications</h1>
+                    <p>Live booking alerts, cancellations, and guest updates.</p>
+                </div>
+                <button class="btn btn-outline btn-sm" type="button" onclick="markAllNotificationsAsRead()">Mark all as read</button>
+            </div>
+            <div id="notifications-list-container" class="apk-notifications-list">
+                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No notifications yet.</div>
+            </div>
+        </section>
+
+        <!-- SECTION: MORE HUB (MATCHING ADMIN APK AdminMoreContent) -->
+        <section id="tab-more" class="tab-pane hidden">
+            <div class="apk-more-container">
+                <!-- PROFILE CARD -->
+                <div class="apk-more-profile-card">
+                    <div id="more-profile-avatar" class="apk-more-avatar">A</div>
+                    <div class="apk-more-profile-info">
+                        <h2 id="more-profile-name">Admin</h2>
+                        <p id="more-profile-email">—</p>
+                        <span id="more-profile-hotel-id" class="apk-more-id-badge">ID: —</span>
+                    </div>
+                    <button class="apk-more-logout-btn" type="button" onclick="logoutFromApp()" title="Sign out" aria-label="Sign out">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </button>
+                </div>
+
+                <!-- MANAGEMENT & SERVICES -->
+                <div class="apk-more-group-title">Management &amp; Services</div>
+                <div class="apk-more-group-card">
+                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('general-info')">
+                        <span class="apk-more-row-icon">🏢</span>
+                        <span class="apk-more-row-text"><strong>Property Detail</strong><small>Property profile, status &amp; room setup</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('room-details')">
+                        <span class="apk-more-row-icon">🛏️</span>
+                        <span class="apk-more-row-text"><strong>Room Management</strong><small>Add or manage room categories, beds &amp; photos</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('reservations')">
+                        <span class="apk-more-row-icon">📋</span>
+                        <span class="apk-more-row-text"><strong>Bookings</strong><small>All reservations, check-ins &amp; check-outs</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('guest-ledger')">
+                        <span class="apk-more-row-icon">📖</span>
+                        <span class="apk-more-row-text"><strong>Guest Ledger &amp; Payments</strong><small>Payments ledger, advance paid &amp; balances</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('pms-grid')">
+                        <span class="apk-more-row-icon">📅</span>
+                        <span class="apk-more-row-text"><strong>Availability Calendar</strong><small>Room inventory grid by date</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                </div>
+
+                <!-- SETTINGS & PROPERTY CONFIG -->
+                <div class="apk-more-group-title">Settings &amp; App</div>
+                <div class="apk-more-group-card">
+                    <button type="button" class="apk-more-row" onclick="openHotelSetupFromProperty()">
+                        <span class="apk-more-row-icon">⚙️</span>
+                        <span class="apk-more-row-text"><strong>Business Details &amp; Setup</strong><small>Edit hotel name, owner name, address &amp; phone</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('vat-tax')">
+                        <span class="apk-more-row-icon">🧾</span>
+                        <span class="apk-more-row-text"><strong>VAT / Tax / Charges</strong><small>GST slabs, GSTIN &amp; service charge</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('amenities')">
+                        <span class="apk-more-row-icon">✨</span>
+                        <span class="apk-more-row-text"><strong>Room Amenities</strong><small>Configure room facilities shown to guests</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('photos')">
+                        <span class="apk-more-row-icon">🖼️</span>
+                        <span class="apk-more-row-text"><strong>Property Photos</strong><small>Upload and manage main gallery images</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                </div>
+
+                <!-- ONLINE WEB PORTALS -->
+                <div class="apk-more-group-title">Online Web Portals</div>
+                <div class="apk-more-group-card">
+                    <button type="button" class="apk-more-row" onclick="viewLiveWebsite()">
+                        <span class="apk-more-row-icon">🌐</span>
+                        <span class="apk-more-row-text"><strong>User Web Portal</strong><small>Open live guest booking website for your Hotel ID</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="copyGuestPortalLink()">
+                        <span class="apk-more-row-icon">🔗</span>
+                        <span class="apk-more-row-text"><strong>Copy Guest Booking Link</strong><small id="more-guest-link-preview">Share direct booking link with guests</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
+                    <button type="button" class="apk-more-row" onclick="switchTab('promotion')">
+                        <span class="apk-more-row-icon">📣</span>
+                        <span class="apk-more-row-text"><strong>Promotion &amp; Meta Suite</strong><small>Social media and marketing links</small></span>
+                        <span class="apk-more-chevron">›</span>
+                    </button>
                 </div>
             </div>
         </section>
     </main>
 
-    <!-- MODAL: ADD ROOM FORM -->
+    <!-- MOBILE BOTTOM BAR (MATCHING ADMIN APK 5-SLOT BOTTOM NAVIGATION) -->
+    <nav id="mobile-bottom-nav" class="apk-mobile-bottom-nav hidden" aria-label="Mobile Navigation">
+        <button type="button" class="apk-bottom-item active" data-nav="dashboard" onclick="switchTab('dashboard')">
+            <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            <span>Home</span>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="reservations" onclick="switchTab('reservations')">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <span>Bookings</span>
+        </button>
+        <button type="button" class="apk-bottom-fab" onclick="openManualBooking()" aria-label="New Booking">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="guest-ledger" onclick="switchTab('guest-ledger')">
+            <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            <span>Guest Ledger</span>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="more" onclick="switchTab('more')">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
+            <span>More</span>
+        </button>
+    </nav>
+
+    <!-- MODAL: ADD ROOM DETAILS -->
     <div id="add-room-modal" class="modal-overlay hidden">
         <div class="modal-container">
             <div class="modal-header">
-                <h2>Room Details</h2>
-                <button id="close-add-room-modal" class="modal-close" onclick="closeAddRoomModal()" aria-label="Close room details">×</button>
+                <h2>Room details</h2>
+                <button class="modal-close" onclick="closeAddRoomModal()" aria-label="Close room details">×</button>
             </div>
-            <div class="modal-content" id="add-room-form-container">
-                <!-- Form content injected by JS -->
-            </div>
+            <div class="modal-content" id="add-room-form-container"></div>
             <div class="modal-footer">
                 <div class="info-alert">Set the room category, total rooms, guest capacity, beds, bathroom privacy, photos, and amenities.</div>
                 <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
@@ -936,92 +1030,92 @@
                 <div class="booking-form-grid">
                     <section class="form-section-card booking-section">
                         <h3><span class="booking-section-number">01</span><span>Stay details<small>Dates and room information</small></span></h3>
-                    <div class="form-row-flex booking-date-row">
-                        <div class="form-group">
-                            <label>Check-in</label>
-                            <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
+                        <div class="form-row-flex booking-date-row">
+                            <div class="form-group">
+                                <label>Check-in</label>
+                                <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
+                            </div>
+                            <div class="form-group">
+                                <label>Check-out</label>
+                                <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
+                            </div>
+                            <div class="form-group booking-night-field">
+                                <label>Nights</label>
+                                <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Check-out</label>
-                            <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
-                        </div>
-                        <div class="form-group booking-night-field">
-                            <label>Nights</label>
-                            <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
-                        </div>
-                    </div>
-                    <div class="form-group booking-room-field">
-                        <label>Room Type</label>
-                        <select id="mb-room-type" class="form-select">
-                            <option value="">Select type</option>
-                        </select>
-                    </div>
-                    <div class="form-group booking-room-field">
-                        <label for="mb-room-quantity">Number of rooms</label>
-                        <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
-                            <option value="">Select rooms</option>
-                        </select>
-                    </div>
-                    <div class="form-row-flex booking-person-row">
-                        <div class="form-group">
-                            <label>Adults</label>
-                            <select id="mb-adults" class="form-select">
-                                <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                        <div class="form-group booking-room-field">
+                            <label>Room Type</label>
+                            <select id="mb-room-type" class="form-select">
+                                <option value="">Select type</option>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label>Children</label>
-                            <select id="mb-children" class="form-select">
-                                <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                        <div class="form-group booking-room-field">
+                            <label for="mb-room-quantity">Number of rooms</label>
+                            <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
+                                <option value="">Select rooms</option>
                             </select>
                         </div>
-                    </div>
+                        <div class="form-row-flex booking-person-row">
+                            <div class="form-group">
+                                <label>Adults</label>
+                                <select id="mb-adults" class="form-select">
+                                    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Children</label>
+                                <select id="mb-children" class="form-select">
+                                    <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                                </select>
+                            </div>
+                        </div>
                     </section>
 
                     <section class="form-section-card booking-section">
-                    <h3><span class="booking-section-number">02</span><span>Guest details<small>Who is staying with you?</small></span></h3>
-                    <div class="form-group">
-                        <label>Primary Guest Name</label>
-                        <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
-                    </div>
-                    <div class="form-group">
-                        <label>Phone / Email</label>
-                        <input type="text" id="mb-guest-contact" class="form-input-text" placeholder="Optional">
-                    </div>
+                        <h3><span class="booking-section-number">02</span><span>Guest details<small>Who is staying with you?</small></span></h3>
+                        <div class="form-group">
+                            <label>Primary Guest Name</label>
+                            <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone / Email</label>
+                            <input type="text" id="mb-guest-contact" class="form-input-text" placeholder="Optional">
+                        </div>
                     </section>
 
                     <section class="form-section-card booking-section booking-payment-section">
-                    <h3><span class="booking-section-number">03</span><span>Payment details<small>Review the amount before saving</small></span></h3>
-                    <div class="form-row-flex booking-payment-row">
-                        <div class="form-group">
-                            <label>Room Rent / Night</label>
-                            <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
+                        <h3><span class="booking-section-number">03</span><span>Payment details<small>Review the amount before saving</small></span></h3>
+                        <div class="form-row-flex booking-payment-row">
+                            <div class="form-group">
+                                <label>Room Rent / Night</label>
+                                <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label>Discount (%)</label>
+                                <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Discount (%)</label>
-                            <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
+                        <div class="booking-full-pay">
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
+                            </label>
                         </div>
-                    </div>
-                    <div class="booking-full-pay">
-                        <label class="checkbox-item">
-                            <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
-                        </label>
-                    </div>
-                    <div class="form-row-flex booking-payment-summary">
-                        <div class="form-group booking-total-field">
-                            <label>Total amount</label>
-                            <input type="text" id="mb-total" class="form-input-text" readonly value="1500">
+                        <div class="form-row-flex booking-payment-summary">
+                            <div class="form-group booking-total-field">
+                                <label>Total amount</label>
+                                <input type="text" id="mb-total" class="form-input-text" readonly value="1500">
+                            </div>
+                            <div class="form-group">
+                                <label>Advance paid</label>
+                                <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label>Remaining balance</label>
+                                <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="color: var(--danger); font-weight: 700;">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Advance paid</label>
-                            <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()">
-                        </div>
-                        <div class="form-group">
-                            <label>Remaining balance</label>
-                            <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="color: var(--danger); font-weight: 700;">
-                        </div>
-                    </div>
-                    <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite"></small>
+                        <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite"></small>
                     </section>
                 </div>
             </div>
@@ -1032,7 +1126,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=category-inventory"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-1"></script>
 </body>
 
 </html>

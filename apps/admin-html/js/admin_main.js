@@ -1,4 +1,15 @@
-import { auth, db, getHotelId, getStorage, createEmailAccount, signInWithEmail, signInWithGoogle, signOut } from './services/firebaseService.js?v=property-photo-upload';
+import {
+    auth,
+    db,
+    getHotelId,
+    setActiveHotelId,
+    resolveOrGenerateHotelId,
+    getStorage,
+    createEmailAccount,
+    signInWithEmail,
+    signInWithGoogle,
+    signOut
+} from './services/firebaseService.js?v=apk-redesign-1';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -6,7 +17,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     renderPmsGrid
-} from './components/adminUI.js?v=room-no-type-price';
+} from './components/adminUI.js?v=apk-redesign-1';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -17,6 +28,7 @@ import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUt
 
 let allRooms = [];
 let allBookings = [];
+let allNotifications = [];
 let pmsStartDate = new Date();
 let activeFirebaseUserId = null;
 let verifiedFirebaseUserId = null;
@@ -40,15 +52,119 @@ let taxSettingsFormDirty = false;
 let currentRoomAmenities = normalizeRoomAmenities();
 let roomAmenitiesDirty = false;
 let roomAmenitiesLoaded = false;
+let currentAdminProfile = null;
+let currentLoginName = 'Admin';
+let dashboardStayFilter = 'ALL';
+let globalSearchQuery = '';
 const activeRealtimeListeners = [];
+
+function resolveLoginName(user, adminProfile = null, details = {}) {
+    const profileName = String(adminProfile?.name || '').trim();
+    const isGenericProfileName = !profileName || /^(admin|stay desk admin)$/i.test(profileName);
+    if (!isGenericProfileName) return profileName;
+    const displayName = String(user?.displayName || '').trim();
+    if (displayName) return displayName;
+    const ownerName = String(details?.ownerName || '').trim();
+    if (ownerName) return ownerName;
+    const emailPrefix = String(user?.email || '').split('@')[0]?.trim();
+    if (emailPrefix) return emailPrefix;
+    return profileName || 'Admin';
+}
+
+function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getHotelId(), details = hotelSetupDetails) {
+    currentLoginName = loginName || 'Admin';
+    const nameEl = document.getElementById('header-hotel-name');
+    const idEl = document.getElementById('display-hotel-id');
+    const profileHotelEl = document.getElementById('profile-hotel-id');
+    const welcomeEl = document.getElementById('welcome-text');
+    const welcomeSubEl = document.getElementById('welcome-property-sub');
+    const moreNameEl = document.getElementById('more-profile-name');
+    const moreEmailEl = document.getElementById('more-profile-email');
+    const moreHotelEl = document.getElementById('more-profile-hotel-id');
+    const moreAvatarEl = document.getElementById('more-profile-avatar');
+    const moreGuestLinkEl = document.getElementById('more-guest-link-preview');
+    const profileTabNameEl = document.getElementById('profile-tab-name');
+    const profileTabEmailEl = document.getElementById('profile-tab-email');
+    const profileTabHotelEl = document.getElementById('profile-tab-hotel-id');
+
+    const safeHotelId = hotelId || '—';
+    const hotelLabel = String(details?.hotelName || '').trim();
+
+    if (nameEl) {
+        nameEl.textContent = user ? currentLoginName : 'Admin';
+        nameEl.title = hotelLabel && hotelLabel !== currentLoginName ? `${currentLoginName} · ${hotelLabel}` : currentLoginName;
+    }
+    if (idEl) idEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
+    if (profileHotelEl) profileHotelEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
+    if (welcomeEl) welcomeEl.textContent = user ? `Good Morning, ${currentLoginName}` : 'Good Morning';
+    if (welcomeSubEl) {
+        welcomeSubEl.textContent = hotelLabel
+            ? `${hotelLabel} (${safeHotelId}) — Live property overview`
+            : "Here's what's happening at your property today.";
+    }
+    if (moreNameEl) moreNameEl.textContent = user ? currentLoginName : 'Admin';
+    if (moreEmailEl) moreEmailEl.textContent = user ? (user.email || user.phoneNumber || 'Signed in') : '—';
+    if (moreHotelEl) moreHotelEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
+    if (profileTabNameEl) profileTabNameEl.textContent = user ? currentLoginName : '—';
+    if (profileTabEmailEl) profileTabEmailEl.textContent = user ? (user.email || user.phoneNumber || '—') : '—';
+    if (profileTabHotelEl) profileTabHotelEl.textContent = user ? safeHotelId : '—';
+    if (moreGuestLinkEl) {
+        moreGuestLinkEl.textContent = user
+            ? `https://stay-desk-pms-app.onrender.com/?hotel=${safeHotelId}`
+            : 'Share direct booking link with guests';
+    }
+    if (moreAvatarEl) {
+        moreAvatarEl.textContent = '';
+        if (user?.photoURL) {
+            const img = document.createElement('img');
+            img.src = user.photoURL;
+            img.alt = currentLoginName;
+            moreAvatarEl.appendChild(img);
+        } else {
+            moreAvatarEl.textContent = (currentLoginName || 'A').charAt(0).toUpperCase();
+        }
+    }
+}
+
+async function resolveAdminSession(user) {
+    const profile = await findAdminProfile(user);
+    currentAdminProfile = profile || null;
+    const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
+    const hotelId = urlHotel || resolveOrGenerateHotelId(profile?.hotelId, user.uid, user.email || '');
+    setActiveHotelId(hotelId);
+
+    const loginName = resolveLoginName(user, profile, hotelSetupDetails);
+    updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
+
+    // Sync admin record and hotel link (mirroring Admin APK AuthRepository)
+    try {
+        const adminUpdates = {};
+        if (!profile?.id) adminUpdates.id = user.uid;
+        if (!profile?.hotelId && !urlHotel) adminUpdates.hotelId = hotelId;
+        if (!profile?.name && loginName) adminUpdates.name = loginName;
+        if (!profile?.email && user.email) adminUpdates.email = user.email;
+        if (!profile?.photo && user.photoURL) adminUpdates.photo = user.photoURL;
+        if (!profile?.role) adminUpdates.role = 'ADMIN';
+        if (Object.keys(adminUpdates).length > 0) {
+            await db.ref(`admins/${user.uid}`).update(adminUpdates);
+            currentAdminProfile = { ...(profile || {}), ...adminUpdates };
+        }
+        await db.ref(`hotels/${hotelId}`).update({
+            hotelId,
+            adminUid: user.uid,
+            adminName: loginName,
+            adminEmail: user.email || '',
+            updatedAt: Date.now()
+        });
+    } catch (err) {
+        console.warn('Could not sync admin hotel metadata:', err);
+    }
+
+    return { profile: currentAdminProfile, hotelId, loginName };
+}
 
 window.onload = () => {
     console.log("Stay Desk Admin Portal Initializing...");
-
-    // Set Hotel ID display
-    const hotelId = getHotelId();
-    const idEl = document.getElementById('display-hotel-id');
-    if (idEl) idEl.innerText = `ID: ${hotelId}`;
 
     // Initialize Flatpickr if present
     if (window.flatpickr) {
@@ -68,6 +184,14 @@ window.onload = () => {
                 calculateBookingTotal();
             }
         });
+        flatpickr("#res-from-date", {
+            dateFormat: "Y-m-d",
+            onChange: () => applyReservationFilters()
+        });
+        flatpickr("#res-to-date", {
+            dateFormat: "Y-m-d",
+            onChange: () => applyReservationFilters()
+        });
     }
 
     bindGlobalFunctions();
@@ -77,6 +201,7 @@ window.onload = () => {
             user.providerData.some(provider => ['google.com', 'password'].includes(provider.providerId)));
         const header = document.querySelector('.header-main');
         const main = document.querySelector('main.container');
+        const bottomNav = document.getElementById('mobile-bottom-nav');
         const authRequiredView = document.getElementById('auth-required-view');
         const phoneVerificationView = document.getElementById('phone-verification-view');
         const hotelSetupView = document.getElementById('hotel-setup-view');
@@ -87,15 +212,20 @@ window.onload = () => {
             phoneVerificationAttempt += 1;
             phoneVerificationUserId = null;
             verifiedFirebaseUserId = null;
+            currentAdminProfile = null;
+            currentLoginName = 'Admin';
+            setActiveHotelId(null);
+            updateHeaderIdentity(null, 'Admin', '—', {});
             resetPhoneVerification();
             resetHotelSetupState();
-            document.body.classList.remove('dashboard-theme-active');
+            document.body.classList.remove('dashboard-theme-active', 'apk-shell-active');
             if (activeFirebaseUserId) {
                 stopRealtimeSync();
                 activeFirebaseUserId = null;
             }
             header?.classList.add('hidden');
             main?.classList.add('hidden');
+            bottomNav?.classList.add('hidden');
             phoneVerificationView?.classList.add('hidden');
             hotelSetupView?.classList.add('hidden');
             authRequiredView?.classList.remove('hidden');
@@ -109,13 +239,14 @@ window.onload = () => {
             void continueAfterPhoneVerification(user);
             return;
         }
-        document.body.classList.remove('dashboard-theme-active');
+        document.body.classList.remove('dashboard-theme-active', 'apk-shell-active');
         if (activeFirebaseUserId && activeFirebaseUserId !== user.uid) {
             stopRealtimeSync();
             activeFirebaseUserId = null;
         }
         header?.classList.add('hidden');
         main?.classList.add('hidden');
+        bottomNav?.classList.add('hidden');
         hotelSetupView?.classList.add('hidden');
         phoneVerificationView?.classList.remove('hidden');
         if (phoneVerificationUserId !== user.uid) {
@@ -170,6 +301,7 @@ async function continueAfterPhoneVerification(user) {
     hotelSetupRequestInProgress = true;
     document.querySelector('.header-main')?.classList.add('hidden');
     document.querySelector('main.container')?.classList.add('hidden');
+    document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
     document.getElementById('auth-required-view')?.classList.add('hidden');
     document.getElementById('phone-verification-view')?.classList.add('hidden');
     document.getElementById('hotel-setup-view')?.classList.remove('hidden');
@@ -179,8 +311,10 @@ async function continueAfterPhoneVerification(user) {
     setHotelSetupStatus('Checking your hotel setup…');
     setHotelSetupError('');
 
-    const hotelId = getHotelId();
     try {
+        const { hotelId } = await resolveAdminSession(user);
+        if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
+
         const detailsSnapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
         if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
 
@@ -188,6 +322,9 @@ async function continueAfterPhoneVerification(user) {
         hotelSetupComplete = hotelSetupDetails.isSetupComplete === true;
         hotelSetupSkipped = hotelSetupDetails.isSetupSkipped === true;
         hotelSetupRequestInProgress = false;
+
+        const resolvedName = resolveLoginName(user, currentAdminProfile, hotelSetupDetails);
+        updateHeaderIdentity(user, resolvedName, hotelId, hotelSetupDetails);
 
         if (hotelSetupComplete || hotelSetupSkipped) showDashboardForUser(user);
         else showHotelSetupForm(user, hotelSetupDetails);
@@ -208,6 +345,7 @@ function showHotelSetupForm(user, details) {
     if (!setupView) return;
     document.querySelector('.header-main')?.classList.add('hidden');
     document.querySelector('main.container')?.classList.add('hidden');
+    document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
     document.getElementById('phone-verification-view')?.classList.add('hidden');
     document.getElementById('auth-required-view')?.classList.add('hidden');
     setupView.classList.remove('hidden');
@@ -225,7 +363,7 @@ function showHotelSetupForm(user, details) {
     );
 
     document.getElementById('setup-hotel-name').value = details.hotelName || '';
-    document.getElementById('setup-owner-name').value = details.ownerName || user.displayName || '';
+    document.getElementById('setup-owner-name').value = details.ownerName || user.displayName || currentLoginName || '';
     document.getElementById('setup-phone').value =
         normalizeIndianPhone(user.phoneNumber)?.local || normalizeIndianPhone(details.phone)?.local || '';
     document.getElementById('setup-email').value = details.email || user.email || '';
@@ -243,11 +381,16 @@ function showDashboardForUser(user) {
     document.getElementById('hotel-setup-view')?.classList.add('hidden');
     document.querySelector('.header-main')?.classList.remove('hidden');
     document.querySelector('main.container')?.classList.remove('hidden');
+    document.getElementById('mobile-bottom-nav')?.classList.remove('hidden');
     setDashboardDateTime();
+    document.body.classList.add('apk-shell-active');
     document.body.classList.toggle(
         'dashboard-theme-active',
         !document.getElementById('tab-dashboard')?.classList.contains('hidden')
     );
+    const hotelId = getHotelId();
+    const loginName = resolveLoginName(user, currentAdminProfile, hotelSetupDetails);
+    updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     applyTaxSettingsFromDetails(hotelSetupDetails);
     updatePropertySetupCard();
     if (activeFirebaseUserId !== user.uid) {
@@ -517,7 +660,8 @@ function updateProfileMenu(user) {
     const signInButton = document.getElementById('google-sign-in');
     const signOutButton = document.getElementById('google-sign-out');
 
-    if (nameElement) nameElement.textContent = user ? (user.displayName || 'Stay Desk account') : 'Not signed in';
+    const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : '';
+    if (nameElement) nameElement.textContent = user ? resolvedName : 'Not signed in';
     if (emailElement) emailElement.textContent = user ? (user.email || 'Signed in') : 'Sign in to connect your account';
     if (signInButton) signInButton.classList.toggle('hidden', Boolean(user));
     if (signOutButton) signOutButton.classList.toggle('hidden', !user);
@@ -852,13 +996,107 @@ function bindOtpInputs() {
     });
 }
 
+function updateGeneralInfoPanel(d, hotelId) {
+    const isOpen = d?.isPropertyOpen !== false && d?.propertyOpen !== false;
+    const livePill = document.getElementById('header-live-pill');
+    const liveLabel = document.getElementById('header-live-label');
+    if (livePill) {
+        livePill.classList.toggle('is-live', isOpen);
+        livePill.classList.toggle('is-closed', !isOpen);
+    }
+    if (liveLabel) liveLabel.textContent = isOpen ? 'LIVE' : 'CLOSED';
+
+    const giName = document.getElementById('gi-hotel-name');
+    const giAddr = document.getElementById('gi-hotel-address');
+    const giContact = document.getElementById('gi-hotel-contact');
+    const giId = document.getElementById('gi-hotel-id');
+    const giBadge = document.getElementById('gi-property-status-badge');
+    const giToggleBtn = document.getElementById('gi-toggle-status-btn');
+
+    if (giName) giName.textContent = d?.hotelName || currentLoginName || 'Not set';
+    const addressParts = [d?.address, d?.city, d?.state, d?.pinCode].filter(Boolean);
+    if (giAddr) giAddr.textContent = addressParts.length > 0 ? addressParts.join(', ') : 'Address not added yet';
+    const contactParts = [d?.phone ? `+91 ${d.phone}` : '', d?.email || ''].filter(Boolean);
+    if (giContact) giContact.textContent = contactParts.length > 0 ? contactParts.join(' · ') : 'Not set';
+    if (giId) giId.textContent = hotelId || getHotelId();
+
+    if (giBadge) {
+        giBadge.textContent = isOpen ? 'Open/Bookable' : 'Closed Temporarily';
+        giBadge.classList.toggle('status-green', isOpen);
+        giBadge.classList.toggle('status-red', !isOpen);
+    }
+    if (giToggleBtn) {
+        giToggleBtn.textContent = isOpen ? 'Close temporarily' : 'Reopen property';
+    }
+}
+
+function renderNotificationsPanel(notifications) {
+    const container = document.getElementById('notifications-list-container');
+    const badge = document.getElementById('unread-notifications-badge');
+    const unreadCount = notifications.filter(n => !n.isRead && !n.read).length;
+
+    if (badge) {
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        badge.classList.toggle('hidden', unreadCount === 0);
+    }
+
+    if (!container) return;
+    if (notifications.length === 0) {
+        container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No notifications yet.</div>`;
+        return;
+    }
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    container.innerHTML = notifications.map(n => {
+        const unread = !n.isRead && !n.read;
+        const ts = n.timestamp ? new Date(Number(n.timestamp)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+            <article class="apk-notif-card${unread ? ' is-unread' : ''}" onclick="markNotificationAsRead('${esc(n.id || '')}')">
+                <div class="apk-notif-dot${unread ? ' is-active' : ''}"></div>
+                <div class="apk-notif-body">
+                    <div class="apk-notif-top">
+                        <strong>${esc(n.title || 'Booking Alert')}</strong>
+                        <small>${esc(ts)}</small>
+                    </div>
+                    <p>${esc(n.message || n.body || '')}</p>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function renderDashboardFeed() {
+    const cardsEl = document.getElementById('dash-recent-bookings-cards');
+    const titleEl = document.getElementById('dash-bookings-title');
+    const filterPill = document.getElementById('dash-bookings-filter-pill');
+    const actionBtn = document.getElementById('dash-bookings-action-btn');
+
+    const filterLabels = {
+        CHECK_IN: "Today's Check-ins",
+        STAYOVER: "Today's Stayovers",
+        CHECK_OUT: "Today's Check-outs"
+    };
+    if (titleEl) titleEl.textContent = filterLabels[dashboardStayFilter] || 'Recent Bookings';
+    if (filterPill) {
+        filterPill.textContent = dashboardStayFilter === 'ALL' ? '' : (filterLabels[dashboardStayFilter] || '');
+        filterPill.classList.toggle('hidden', dashboardStayFilter === 'ALL');
+    }
+    if (actionBtn) actionBtn.textContent = dashboardStayFilter === 'ALL' ? 'View All' : 'Show All';
+
+    document.querySelectorAll('.apk-metric-tile[data-stay-filter]').forEach(btn => {
+        btn.classList.toggle('is-selected', btn.dataset.stayFilter === dashboardStayFilter);
+    });
+
+    renderDashBookings(cardsEl, allBookings, allRooms, dashboardStayFilter, globalSearchQuery);
+}
+
 function startRealtimeSync() {
     const hotelId = getHotelId();
     console.log("Starting Realtime Sync for Hotel:", hotelId);
 
     // Business Details
     watchRealtime(db.ref(`hotels/${hotelId}/business_details`), snap => {
-        const d = snap.val() || { hotelName: "Stay Desk", address: "Varanasi" };
+        const d = snap.val() || {};
         hotelSetupDetails = { ...hotelSetupDetails, ...d };
         hotelSetupComplete = d.isSetupComplete === true;
         hotelSetupSkipped = d.isSetupSkipped === true;
@@ -867,10 +1105,11 @@ function startRealtimeSync() {
         roomAmenitiesLoaded = true;
         const saveAmenitiesButton = document.getElementById('save-room-amenities');
         if (saveAmenitiesButton) saveAmenitiesButton.disabled = false;
-        const nameEl = document.getElementById('header-hotel-name');
-        if (nameEl) nameEl.innerText = d.hotelName || "Stay Desk";
-        const welcomeEl = document.getElementById('welcome-text');
-        if (welcomeEl) welcomeEl.innerText = `Good Morning, ${d.hotelName || 'Manager'}`;
+
+        const user = auth.currentUser;
+        const loginName = resolveLoginName(user, currentAdminProfile, hotelSetupDetails);
+        updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
+        updateGeneralInfoPanel(hotelSetupDetails, hotelId);
         updatePropertySetupCard();
     }, error => {
         console.error('Property settings read failed:', error);
@@ -892,6 +1131,7 @@ function startRealtimeSync() {
         renderRoomDetails(allRooms, document.getElementById('room-details-container'));
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
         renderDashboardStats(allBookings, allRooms);
+        renderDashboardFeed();
         populateRoomSelectModal();
     });
 
@@ -899,15 +1139,25 @@ function startRealtimeSync() {
     watchRealtime(db.ref(`hotels/${hotelId}/bookings`), snap => {
         allBookings = [];
         if (snap.exists()) {
-            snap.forEach(c => allBookings.push(c.val()));
+            snap.forEach(c => allBookings.push({ ...c.val(), id: c.val().id || c.key }));
         }
 
         populateRoomSelectModal();
         renderDashboardStats(allBookings, allRooms);
-        renderDashBookings(document.getElementById('dash-recent-bookings'), allBookings);
-        renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
-        renderGuestLedger(allBookings);
+        renderDashboardFeed();
+        applyReservationFilters();
+        filterGuestLedger();
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+    });
+
+    // Notifications
+    watchRealtime(db.ref(`hotels/${hotelId}/notifications`), snap => {
+        allNotifications = [];
+        if (snap.exists()) {
+            snap.forEach(c => allNotifications.push({ ...c.val(), id: c.val().id || c.key }));
+        }
+        allNotifications.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        renderNotificationsPanel(allNotifications);
     });
 }
 
@@ -1206,9 +1456,11 @@ function stopRealtimeSync() {
     activeRealtimeListeners.length = 0;
     allRooms = [];
     allBookings = [];
+    allNotifications = [];
     renderDashboardStats(allBookings, allRooms);
     renderRoomDetails(allRooms, document.getElementById('room-details-container'));
-    renderDashBookings(document.getElementById('dash-recent-bookings'), allBookings);
+    renderDashboardFeed();
+    renderNotificationsPanel(allNotifications);
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
     renderGuestLedger(allBookings);
     renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
@@ -1466,6 +1718,7 @@ function bindGlobalFunctions() {
         event.preventDefault();
         const form = event.currentTarget;
         const submitButton = form.querySelector('button[type="submit"]');
+        const name = document.getElementById('signup-name')?.value.trim() || '';
         const password = document.getElementById('signup-password').value;
         const confirmPassword = document.getElementById('signup-confirm-password').value;
         if (password !== confirmPassword) {
@@ -1481,7 +1734,20 @@ function bindGlobalFunctions() {
         showProfileAuthMessage('Creating your account…');
         try {
             const email = document.getElementById('signup-email').value.trim();
-            await createEmailAccount(email, password);
+            const cred = await createEmailAccount(email, password);
+            if (cred?.user && name) {
+                try {
+                    await cred.user.updateProfile({ displayName: name });
+                } catch (_) { /* optional */ }
+                const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
+                await db.ref(`admins/${cred.user.uid}`).update({
+                    id: cred.user.uid,
+                    name,
+                    email,
+                    hotelId: resolvedId,
+                    role: 'ADMIN'
+                });
+            }
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Account Creation Error:', error);
@@ -1583,6 +1849,7 @@ function bindGlobalFunctions() {
     document.addEventListener('click', () => {
         document.getElementById('profile-dropdown')?.classList.add('hidden');
         document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     });
 
     window.switchTab = (tabId) => {
@@ -1594,9 +1861,111 @@ function bindGlobalFunctions() {
             tabId === 'dashboard' && !document.querySelector('main.container')?.classList.contains('hidden')
         );
 
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-        if (window.event && window.event.currentTarget) {
-            window.event.currentTarget.classList.add('active');
+        document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll(`[data-nav="${tabId}"]`).forEach(i => i.classList.add('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
+    };
+
+    window.toggleDashboardStayFilter = (filterKey) => {
+        dashboardStayFilter = dashboardStayFilter === filterKey ? 'ALL' : filterKey;
+        renderDashboardFeed();
+    };
+
+    window.handleDashboardBookingsAction = () => {
+        if (dashboardStayFilter !== 'ALL') {
+            dashboardStayFilter = 'ALL';
+            renderDashboardFeed();
+        } else {
+            window.switchTab('reservations');
+        }
+    };
+
+    window.handleGlobalSearch = (query) => {
+        globalSearchQuery = String(query || '').trim();
+        renderDashboardFeed();
+        const resSearch = document.getElementById('res-search-input');
+        if (resSearch && resSearch.value !== globalSearchQuery) resSearch.value = globalSearchQuery;
+        applyReservationFilters();
+        const ledgerSearch = document.getElementById('guest-ledger-search');
+        if (ledgerSearch && ledgerSearch.value !== globalSearchQuery) ledgerSearch.value = globalSearchQuery;
+        window.filterGuestLedger();
+    };
+
+    window.applyReservationFilters = () => {
+        const search = document.getElementById('res-search-input')?.value || globalSearchQuery || '';
+        const status = document.getElementById('res-status-select')?.value || 'ALL';
+        const dateField = document.getElementById('res-date-type')?.value || 'checkInDate';
+        const fromStr = document.getElementById('res-from-date')?.value;
+        const toStr = document.getElementById('res-to-date')?.value;
+        const fromMs = fromStr ? Date.parse(fromStr) : 0;
+        const toMs = toStr ? (Date.parse(toStr) + 86399999) : 0;
+        renderReservationsTable(
+            document.getElementById('reservations-table-body'),
+            allBookings,
+            search,
+            status,
+            { dateField, fromMs, toMs }
+        );
+    };
+
+    window.clearReservationFilters = () => {
+        const search = document.getElementById('res-search-input');
+        const status = document.getElementById('res-status-select');
+        const from = document.getElementById('res-from-date');
+        const to = document.getElementById('res-to-date');
+        if (search) search.value = '';
+        if (status) status.value = 'ALL';
+        if (from) from.value = '';
+        if (to) to.value = '';
+        globalSearchQuery = '';
+        const globalInput = document.getElementById('global-search-input');
+        if (globalInput) globalInput.value = '';
+        applyReservationFilters();
+        renderDashboardFeed();
+    };
+
+    window.togglePropertyOpenStatus = async () => {
+        const hotelId = getHotelId();
+        const currentlyOpen = hotelSetupDetails?.isPropertyOpen !== false && hotelSetupDetails?.propertyOpen !== false;
+        const nextOpen = !currentlyOpen;
+        try {
+            await db.ref(`hotels/${hotelId}/business_details`).update({
+                isPropertyOpen: nextOpen
+            });
+        } catch (err) {
+            alert(`Could not update property status: ${err.message}`);
+        }
+    };
+
+    window.markNotificationAsRead = async (notifId) => {
+        if (!notifId) return;
+        const hotelId = getHotelId();
+        try {
+            await db.ref(`hotels/${hotelId}/notifications/${notifId}`).update({ isRead: true });
+        } catch (_) { /* ignore */ }
+    };
+
+    window.markAllNotificationsAsRead = async () => {
+        const hotelId = getHotelId();
+        const updates = {};
+        allNotifications.forEach(n => {
+            if (n.id && !n.isRead && !n.read) {
+                updates[`hotels/${hotelId}/notifications/${n.id}/isRead`] = true;
+            }
+        });
+        if (Object.keys(updates).length > 0) {
+            await db.ref().update(updates);
+        }
+    };
+
+    window.copyGuestPortalLink = async () => {
+        const hotelId = getHotelId();
+        const url = `https://stay-desk-pms-app.onrender.com/?hotel=${encodeURIComponent(hotelId)}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            alert(`Guest booking link copied:\n${url}`);
+        } catch {
+            prompt('Copy your Guest Booking Link:', url);
         }
     };
 
@@ -1631,14 +2000,21 @@ function bindGlobalFunctions() {
         document.querySelectorAll('.sub-pane').forEach(p => p.classList.add('hidden'));
         const target = document.getElementById(`sub-${subId}`);
         if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.property-sub-tabs .sub-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.subtab === subId);
+        });
+        document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+        const navKey = subId === 'room-details' ? 'rooms' : 'property-detail';
+        document.querySelectorAll(`[data-nav="${navKey}"]`).forEach(i => i.classList.add('active'));
     };
 
     window.toggleDropdown = (event, type) => {
         event.stopPropagation();
         const navItem = event.currentTarget;
         const isOpen = navItem.classList.contains('open');
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open'));
-        if (!isOpen) navItem.classList.add('open');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
+        if (!isOpen) navItem.classList.add('open', 'show-dropdown');
     };
 
     window.openManualBooking = () => {
