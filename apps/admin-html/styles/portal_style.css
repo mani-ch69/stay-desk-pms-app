@@ -826,92 +826,30 @@ body {
         var(--bg-body);
 }
 
-.header-main {
-    background: linear-gradient(115deg, #17233c 0%, #1d3158 70%, #243d67 100%);
-    box-shadow: 0 10px 30px rgba(23, 35, 60, 0.16);
-}
-
 .header-top-row {
-    height: 68px;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 0 32px;
-}
-
-.brand-logo {
-    color: #fff !important;
-    font-size: 1.35rem;
-    letter-spacing: 0.02em;
-}
-
-.property-pill {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 999px;
-    padding: 8px 12px;
-}
-
-.property-id {
-    color: #aebbd2;
-}
-
-.search-bar-wrap input {
-    height: 42px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.97);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 
 .nav-row {
-    height: 64px;
-    max-width: 1440px;
-    margin: 0 auto;
+    width: 100%;
     padding: 0 32px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .nav-links {
+    max-width: 1376px;
+    margin: 0 auto;
     width: 100%;
     justify-content: flex-start;
-}
-
-.nav-item {
-    min-width: 112px;
-    padding: 8px 12px 6px;
-    border-bottom: 3px solid transparent;
-    border-radius: 8px 8px 0 0;
-    color: #dbe5f6;
-}
-
-.nav-item:hover,
-.nav-item.active {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.nav-item.active {
-    border-bottom-color: #7da5ff;
-    color: #fff;
-}
-
-.nav-item .icon-svg {
-    width: 21px;
-    height: 21px;
 }
 
 .nav-item.open .dropdown-content {
     display: flex;
 }
 
-.dropdown-content {
-    top: calc(100% - 1px);
-    border: 0;
-    border-radius: 0 0 10px 10px;
-    box-shadow: 0 16px 36px rgba(20, 31, 56, 0.18);
-}
-
 .container {
     max-width: 1440px;
-    padding: 30px 32px 48px;
+    padding: 28px 32px 64px;
 }
 
 .dashboard-header {
@@ -920,7 +858,7 @@ body {
 }
 
 .welcome-section h1 {
-    font-size: 2rem;
+    font-size: 1.85rem;
     letter-spacing: -0.04em;
 }
 
@@ -933,20 +871,11 @@ body {
     align-items: center;
 }
 
-.btn {
-    border-radius: 9px;
-}
-
-.btn-primary {
-    background: #2563eb;
-    box-shadow: 0 7px 16px rgba(37, 99, 235, 0.18);
-}
-
 .filter-input-lite {
     height: 42px;
     min-width: 190px;
-    border-radius: 9px;
-    border: 1px solid var(--border);
+    border-radius: 12px;
+    border: 1px solid #CBD5E1;
     box-shadow: 0 3px 12px rgba(31, 42, 68, 0.03);
 }
 
@@ -964,19 +893,14 @@ body {
 }
 
 .stat-card {
-    min-height: 112px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 5px 18px rgba(31, 42, 68, 0.045);
-}
-
-.stat-card:hover {
-    border-color: #dbe5f7;
+    min-height: 102px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
 }
 
 .stat-icon {
-    width: 46px;
-    height: 46px;
+    width: 44px;
+    height: 44px;
     border-radius: 12px;
 }
 
@@ -985,31 +909,32 @@ body {
 }
 
 .stat-content label {
-    color: #7d879b;
+    color: #475569;
     font-size: 0.72rem;
     white-space: nowrap;
 }
 
 .stat-content h3 {
-    font-size: 1.45rem;
+    font-size: 1.4rem;
     letter-spacing: -0.03em;
 }
 
 .dashboard-bottom-grid {
-    grid-template-columns: minmax(520px, 2fr) minmax(240px, 1fr) minmax(280px, 1fr);
-    gap: 16px;
+    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
 }
 
 .card-ui {
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 5px 18px rgba(31, 42, 68, 0.045);
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
 .card-head {
-    min-height: 58px;
-    padding: 16px 20px;
-    border-bottom: 1px solid #edf1f7;
+    min-height: 54px;
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 .card-body {
@@ -1045,7 +970,7 @@ body {
 }
 
 .modal-container {
-    border-radius: 14px;
+    border-radius: 16px;
     overflow: hidden;
 }
 
@@ -1055,22 +980,22 @@ body {
 }
 
 .form-section-card {
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
 }
 
 .form-select,
 .form-input-text,
 .filter-input,
 .search-field-large {
-    border-radius: 8px;
-    border-color: #dfe5ef;
+    border-radius: 10px;
+    border-color: #cbd5e1;
 }
 
 .timeline-container,
 .card-ui-simple,
 .table-reservations {
-    border-radius: 10px;
+    border-radius: 14px;
 }
 
 @media (max-width: 1100px) {
@@ -1079,61 +1004,29 @@ body {
     }
 
     .dashboard-bottom-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .dashboard-bottom-grid > .card-ui:first-child {
-        grid-column: 1 / -1;
-    }
-
-    .nav-item {
-        min-width: 96px;
+        grid-template-columns: 1fr;
     }
 }
 
 @media (max-width: 760px) {
     .header-top-row {
         height: auto;
-        min-height: 62px;
-        padding: 10px 16px;
-    }
-
-    .search-section,
-    .property-pill,
-    .utility-section {
-        display: none;
-    }
-
-    .nav-row {
-        height: 58px;
-        padding: 0 8px;
-        overflow-x: auto;
-    }
-
-    .nav-links {
-        width: max-content;
-    }
-
-    .nav-item {
-        min-width: 82px;
-    }
-
-    .nav-item span {
-        font-size: 0.68rem;
+        min-height: 60px;
+        padding: 10px 14px;
     }
 
     .container {
-        padding: 20px 16px 36px;
+        padding: 16px 14px 92px;
     }
 
     .dashboard-header {
         align-items: flex-start;
         flex-direction: column;
-        gap: 16px;
+        gap: 14px;
     }
 
     .welcome-section h1 {
-        font-size: 1.55rem;
+        font-size: 1.5rem;
     }
 
     .header-actions {
@@ -1148,10 +1041,6 @@ body {
     .stats-grid,
     .dashboard-bottom-grid {
         grid-template-columns: 1fr;
-    }
-
-    .dashboard-bottom-grid > .card-ui:first-child {
-        grid-column: auto;
     }
 
     .grid-span-2 {
@@ -1727,22 +1616,22 @@ body {
 
 .profile-trigger {
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     place-items: center;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    border: 1px solid rgba(30, 58, 138, 0.22);
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1E3A8A;
     cursor: pointer;
     transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .profile-trigger:hover,
 .profile-trigger[aria-expanded="true"] {
-    border-color: rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.2);
+    border-color: #1E3A8A;
+    background: #EFF6FF;
 }
 
 .profile-avatar {
