@@ -2,22 +2,20 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stay Desk Portal</title>
+    <title>Redirecting to Stay Desk...</title>
     <script>
-        const params = new URLSearchParams(window.location.search);
-        const type = params.get('type');
+        const urlParams = new URLSearchParams(window.location.search);
+        const type = urlParams.get('type');
         if (type === 'user' || type === 'guest') {
-            window.location.href = 'apps/user_web_app/pages/user.html' + window.location.search;
+            window.location.href = 'apps/user-html/index.html' + window.location.search;
+        } else if (type === 'super' || type === 'superadmin') {
+            window.location.href = 'apps/super-admin/index.html' + window.location.search;
         } else {
-            window.location.href = 'apps/user_web_app/pages/admin.html' + window.location.search;
+            window.location.href = 'apps/admin-html/pages/admin.html' + window.location.search;
         }
     </script>
 </head>
 <body>
-    <div style="text-align: center; font-family: sans-serif; padding: 50px;">
-        <h2>Redirecting to Stay Desk Portal...</h2>
-        <p>If you are not redirected automatically, <a href="apps/user_web_app/pages/admin.html">click here for Admin</a> or <a href="apps/user_web_app/pages/user.html">click here for Guest Website</a>.</p>
-    </div>
+    <p>Redirecting to Stay Desk...</p>
 </body>
 </html>

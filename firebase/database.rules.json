@@ -3,42 +3,65 @@
     ".read": false,
     ".write": false,
     "adminAccess": {
+      ".read": "auth != null && (root.child('superAdmins').child(auth.uid).val() === true || root.child('adminAccess').child(auth.uid).val() === true)",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (root.child('superAdmins').child(auth.uid).val() === true || auth.uid === $uid)"
+      }
+    },
+    "superAdmins": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
     },
     "admins": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".indexOn": ["email"],
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".indexOn": ["email", "phone", "hotelId"],
       "$uid": {
-        ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-        ".write": "auth != null && auth.uid === $uid && root.child('adminAccess').child(auth.uid).val() === true"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.firebase.sign_in_provider !== 'anonymous')",
+        ".write": "auth != null && (auth.uid === $uid || root.child('superAdmins').child(auth.uid).val() === true || root.child('adminAccess').child(auth.uid).val() === true)"
       }
     },
     "business_details": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
     },
     "rooms": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
     },
     "notifications": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null"
     },
     "food_services": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
     },
     "staff_lookup": {
-      ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
     },
     "hotels": {
+      ".read": "auth != null",
       "$hotelId": {
-        ".read": "auth != null && root.child('adminAccess').child(auth.uid).val() === true",
-        ".write": "auth != null && root.child('adminAccess').child(auth.uid).val() === true"
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('superAdmins').child(auth.uid).val() === true || root.child('adminAccess').child(auth.uid).val() === true || root.child('admins').child(auth.uid).child('hotelId').val() === $hotelId)",
+        "bookings": {
+          ".read": "auth != null",
+          "$bookingId": {
+            ".write": "auth != null"
+          }
+        },
+        "notifications": {
+          ".write": "auth != null"
+        }
+      }
+    },
+    "web_sessions": {
+      "$sessionId": {
+        ".read": true,
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous'"
       }
     }
   }

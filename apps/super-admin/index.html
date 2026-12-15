@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stay Desk · Super Admin Control Tower</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+</head>
+<body>
+    <!-- Auth Gate -->
+    <div id="auth-gate" class="auth-gate">
+        <div class="auth-card">
+            <div class="brand-badge">👑 Stay Desk Command Center</div>
+            <h1>Super Admin Monitor</h1>
+            <p class="auth-subtitle">Monitor all registered admins, listed properties, live rooms, and guest reservations across Stay Desk.</p>
+
+            <button id="btn-google-signin" class="btn-google" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                </svg>
+                Continue with Google
+            </button>
+
+            <div class="auth-divider"><span>or email sign-in</span></div>
+
+            <form id="email-login-form" class="email-form">
+                <input id="login-email" type="email" placeholder="Super Admin Email" required>
+                <input id="login-password" type="password" placeholder="Password" required>
+                <button type="submit" class="btn-primary">Sign In to Console</button>
+            </form>
+            <p id="auth-error" class="auth-error hidden"></p>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard-shell" class="dashboard-shell hidden">
+        <header class="topbar">
+            <div class="topbar-left">
+                <span class="logo-pill">👑 Stay Desk</span>
+                <div>
+                    <h2>Super Admin Monitoring</h2>
+                    <span id="live-status" class="status-pill is-live">● Live Sync Active</span>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <input id="global-search" type="search" class="search-input" placeholder="Search admin, hotel, phone, booking #...">
+                <div class="operator-chip">
+                    <span id="operator-email">admin@staydesk</span>
+                    <button id="btn-signout" class="btn-outline" type="button">Sign Out</button>
+                </div>
+            </div>
+        </header>
+
+        <nav class="tabs-bar">
+            <button class="tab-btn is-active" data-tab="overview">Overview</button>
+            <button class="tab-btn" data-tab="admins">Admins (<span id="count-tab-admins">0</span>)</button>
+            <button class="tab-btn" data-tab="hotels">Hotels & Rooms (<span id="count-tab-hotels">0</span>)</button>
+            <button class="tab-btn" data-tab="bookings">Users & Bookings (<span id="count-tab-bookings">0</span>)</button>
+        </nav>
+
+        <main class="content">
+            <!-- KPI Row -->
+            <section class="kpi-grid">
+                <article class="kpi-card">
+                    <span class="kpi-label">Registered Admins</span>
+                    <strong id="kpi-admins" class="kpi-value">0</strong>
+                    <span id="kpi-admins-sub" class="kpi-sub">Linked to Stay Desk</span>
+                </article>
+                <article class="kpi-card">
+                    <span class="kpi-label">Active Properties</span>
+                    <strong id="kpi-hotels" class="kpi-value">0</strong>
+                    <span id="kpi-hotels-sub" class="kpi-sub">0 open · 0 closed</span>
+                </article>
+                <article class="kpi-card">
+                    <span class="kpi-label">Listed Rooms</span>
+                    <strong id="kpi-rooms" class="kpi-value">0</strong>
+                    <span class="kpi-sub">Visible in User APK & Web</span>
+                </article>
+                <article class="kpi-card">
+                    <span class="kpi-label">Guest Users & Bookings</span>
+                    <strong id="kpi-bookings" class="kpi-value">0</strong>
+                    <span id="kpi-revenue-sub" class="kpi-sub">₹0 gross volume</span>
+                </article>
+            </section>
+
+            <!-- Overview Tab -->
+            <section id="tab-overview" class="tab-panel">
+                <div class="two-col">
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <h3>Properties Snapshot</h3>
+                            <span class="hint">Live status across all admins</span>
+                        </div>
+                        <div id="overview-hotels-list" class="stack-list"></div>
+                    </div>
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <h3>Recent Guest Activity</h3>
+                            <span class="hint">Latest reservations & cancellations</span>
+                        </div>
+                        <div id="overview-bookings-list" class="stack-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admins Tab -->
+            <section id="tab-admins" class="tab-panel hidden">
+                <div class="panel-card">
+                    <div class="panel-head">
+                        <h3>All Registered Admins</h3>
+                        <span class="hint">Every Google/Email admin & assigned Hotel ID</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Admin</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>Hotel ID & Name</th>
+                                    <th>Property Status</th>
+                                    <th>Rooms</th>
+                                    <th>Bookings</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admins-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Hotels & Rooms Tab -->
+            <section id="tab-hotels" class="tab-panel hidden">
+                <div id="hotels-cards-grid" class="hotels-grid"></div>
+            </section>
+
+            <!-- Users & Bookings Tab -->
+            <section id="tab-bookings" class="tab-panel hidden">
+                <div class="panel-card">
+                    <div class="panel-head">
+                        <h3>All Guest Users & Bookings</h3>
+                        <select id="booking-status-filter" class="status-select">
+                            <option value="ALL">All Statuses</option>
+                            <option value="BOOKED">Booked</option>
+                            <option value="CHECKED_IN">Checked In</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Booking #</th>
+                                    <th>Guest User</th>
+                                    <th>Hotel</th>
+                                    <th>Room</th>
+                                    <th>Dates (12 PM)</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bookings-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="js/super_admin.js"></script>
+</body>
+</html>
