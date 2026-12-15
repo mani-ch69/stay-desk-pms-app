@@ -74,33 +74,6 @@ body {
     line-height: 1.5;
 }
 
-.btn-google {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: white;
-    font-weight: 600;
-    cursor: pointer;
-    font-size: 0.95rem;
-}
-
-.btn-google:hover {
-    background: #f9fafb;
-}
-
-.auth-divider {
-    margin: 18px 0;
-    position: relative;
-    text-align: center;
-    font-size: 0.78rem;
-    color: var(--muted);
-}
-
 .email-form {
     display: flex;
     flex-direction: column;

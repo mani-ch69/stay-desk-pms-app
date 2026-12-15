@@ -332,31 +332,21 @@ document.getElementById('booking-status-filter')?.addEventListener('change', e =
     renderDashboard();
 });
 
-document.getElementById('btn-google-signin')?.addEventListener('click', async () => {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    try {
-        await auth.signInWithPopup(provider);
-    } catch (err) {
-        const el = document.getElementById('auth-error');
-        if (el) {
-            el.textContent = err.message;
-            el.classList.remove('hidden');
-        }
-    }
-});
-
 document.getElementById('email-login-form')?.addEventListener('submit', async e => {
     e.preventDefault();
+    const errorEl = document.getElementById('auth-error');
+    if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.classList.add('hidden');
+    }
     const email = document.getElementById('login-email').value.trim();
     const password = document.getElementById('login-password').value;
     try {
         await auth.signInWithEmailAndPassword(email, password);
     } catch (err) {
-        const el = document.getElementById('auth-error');
-        if (el) {
-            el.textContent = err.message;
-            el.classList.remove('hidden');
+        if (errorEl) {
+            errorEl.textContent = err.message;
+            errorEl.classList.remove('hidden');
         }
     }
 });
