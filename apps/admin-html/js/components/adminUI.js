@@ -500,9 +500,8 @@ export function renderRoomDetails(allRooms, container) {
                     <div class="stat-row" style="margin-bottom: 12px;">Status: <b style="color: ${available ? '#10B981' : '#EF4444'}">${available ? 'Available' : 'Closed/Blocked'}</b></div>
 
                     <div class="room-card-actions-v2" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-primary btn-sm" onclick="window.openEditRoomModal(${roomCategoryArgument})">Edit</button>
-                        <button type="button" class="btn btn-outline btn-sm" style="flex: 1;" onclick="window.toggleRoomAvailability(${roomCategoryArgument})">${available ? 'Close Category' : 'Open Category'}</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="window.deleteRoom(${roomCategoryArgument})">Delete</button>
+                        <button type="button" class="btn btn-primary btn-sm" style="flex: 1;" onclick="window.openEditRoomModal(${roomCategoryArgument})">Edit</button>
+                        <button type="button" class="btn btn-danger btn-sm" style="flex: 1;" onclick="window.deleteRoom(${roomCategoryArgument})">Delete</button>
                     </div>
                 </div>
             </div>

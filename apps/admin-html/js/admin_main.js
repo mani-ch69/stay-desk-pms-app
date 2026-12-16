@@ -16,7 +16,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=apk-redesign-17';
+} from './components/adminUI.js?v=apk-redesign-19';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -2116,55 +2116,6 @@ function makeRoomCategoryId(roomType) {
     return `category-${slug}-${hash}`;
 }
 
-function getVerifiedRoomPhotoUploadUser() {
-    const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId) {
-        setRoomFormStatus('Your sign-in session expired. Please sign in again.', true);
-        return null;
-    }
-    return user;
-}
-
-async function uploadRoomPhoto(file, roomCategoryId) {
-    const hotelId = getHotelId();
-    const imageId = db.ref(`hotels/${hotelId}/room_images`).push().key;
-    if (!imageId) throw new Error('Could not create an image identifier.');
-
-    const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
-    const storagePath = `hotels/${hotelId}/rooms/${roomCategoryId}/${imageId}.${extension}`;
-    const storageRef = getStorage().ref(storagePath);
-    const uploadTask = storageRef.put(file, { contentType: file.type });
-
-    try {
-        await new Promise((resolve, reject) => {
-            uploadTask.on(
-                'state_changed',
-                snapshot => {
-                    const percent = Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100);
-                    setRoomFormStatus(`Uploading room photo (${percent}%)…`);
-                },
-                reject,
-                resolve
-            );
-        });
-
-        return {
-            downloadURL: await uploadTask.snapshot.ref.getDownloadURL(),
-            storagePath,
-            storageRef
-        };
-    } catch (error) {
-        try {
-            await storageRef.delete();
-        } catch (cleanupError) {
-            if (cleanupError.code !== 'storage/object-not-found') {
-                console.error('Failed room photo cleanup after upload error:', cleanupError);
-            }
-        }
-        throw error;
-    }
-}
-
 function bindGlobalFunctions() {
     window.switchAuthMode = mode => {
         const isSignup = mode === 'signup';
@@ -2937,12 +2888,6 @@ function bindGlobalFunctions() {
                             <input type="text" id="new-room-custom-type" class="form-input-text room-custom-type hidden" maxlength="60" placeholder="Enter room type">
                         </div>
                         <div class="form-group">
-                            <label for="new-room-units">Number of rooms in this category</label>
-                            <select id="new-room-units" class="form-select" required>
-                                ${Array.from({ length: 50 }, (_, index) => `<option value="${index + 1}" ${index === 0 ? 'selected' : ''}>${index + 1}</option>`).join('')}
-                            </select>
-                        </div>
-                        <div class="form-group room-form-grid-full">
                             <label for="new-room-number">Room number</label>
                             <select id="new-room-number" class="form-select" required>
                                 ${presetRoomNumbers.map(num => `<option value="${num}" ${num === defaultRoomNum ? 'selected' : ''}>Room ${num}${usedNumbers.has(num) ? ' (In use)' : ''}</option>`).join('')}
@@ -2999,17 +2944,8 @@ function bindGlobalFunctions() {
                 </section>
 
                 <section class="room-form-section">
-                    <h3>Photos and amenities</h3>
+                    <h3>Room amenities</h3>
                     <div class="room-form-grid">
-                        <div class="form-group room-form-grid-full">
-                            <label for="new-room-photo">Room photo (JPG, PNG or WebP; up to 10 MB)</label>
-                            <input type="file" id="new-room-photo" class="form-input-text" accept="image/jpeg,image/png,image/webp">
-                        </div>
-                        <div class="form-group room-form-grid-full">
-                            <label for="new-room-img">Image URL (optional alternative)</label>
-                            <input type="url" id="new-room-img" class="form-input-text" placeholder="https://...">
-                            <small class="room-form-help">An uploaded photo takes precedence over this URL.</small>
-                        </div>
                         <fieldset class="room-specific-amenities room-form-grid-full">
                             <legend>Room amenities</legend>
                             <p>Choose amenities for this room. Property-wide selections are preselected as a starting point.</p>
@@ -3059,10 +2995,6 @@ function bindGlobalFunctions() {
                     }
                     typeSelect.value = existingRoom.roomType;
                 }
-                const unitsEl = document.getElementById('new-room-units');
-                if (unitsEl && existingRoom.totalUnits) {
-                    unitsEl.value = String(Math.min(50, Math.max(1, Number(existingRoom.totalUnits) || 1)));
-                }
                 const maxAdultsEl = document.getElementById('new-room-max-adults');
                 if (maxAdultsEl) {
                     const adultsVal = existingRoom.maxAdults ?? existingRoom.maxGuests ?? 2;
@@ -3083,11 +3015,6 @@ function bindGlobalFunctions() {
                 const privateRadioVal = existingRoom.bathroomPrivate === false ? 'no' : 'yes';
                 const privateRadio = document.querySelector(`input[name="room-bathroom-private"][value="${privateRadioVal}"]`);
                 if (privateRadio) privateRadio.checked = true;
-
-                const imgEl = document.getElementById('new-room-img');
-                if (imgEl && existingRoom.imageUrl) {
-                    imgEl.value = existingRoom.imageUrl;
-                }
             }
 
             const initialBeds = Array.isArray(existingRoom?.bedArrangements) && existingRoom.bedArrangements.length > 0
@@ -3106,10 +3033,6 @@ function bindGlobalFunctions() {
 
             document.getElementById('add-room-bed')?.addEventListener('click', () => {
                 appendRoomBedRow({ type: '', count: 1 }, true);
-            });
-            document.getElementById('new-room-photo')?.addEventListener('change', event => {
-                const file = event.currentTarget.files?.[0];
-                setRoomFormStatus(file ? `Selected photo: ${file.name}. It will upload when you save.` : '');
             });
         }
         document.getElementById('add-room-modal').classList.remove('hidden');
@@ -3136,7 +3059,6 @@ function bindGlobalFunctions() {
         const roomType = typeChoice === 'custom'
             ? document.getElementById('new-room-custom-type')?.value.trim() || ''
             : typeChoice;
-        const units = Number(document.getElementById('new-room-units')?.value);
         const numChoice = document.getElementById('new-room-number')?.value || '';
         const roomNumber = (numChoice === 'custom'
             ? document.getElementById('new-room-custom-number')?.value
@@ -3152,8 +3074,6 @@ function bindGlobalFunctions() {
         const numberOfBathrooms = Number(document.getElementById('new-room-bathrooms')?.value);
         const bathroomPrivate = document.querySelector('input[name="room-bathroom-private"]:checked')?.value === 'yes';
         const roomSize = Number(document.getElementById('new-room-size')?.value);
-        const imageUrl = document.getElementById('new-room-img')?.value.trim() || '';
-        const imageFile = document.getElementById('new-room-photo')?.files?.[0] || null;
 
         if (!roomType || roomType.length > 60) {
             setRoomFormStatus('Select or enter a valid room category.', true);
@@ -3173,45 +3093,26 @@ function bindGlobalFunctions() {
             setRoomFormStatus(`Room ${roomNumber} is already assigned to "${duplicateRoomNumber.roomType || 'another room'}". Choose another room number.`, true);
             return;
         }
-        if (!Number.isInteger(units) || units < 1 ||
-            !Number.isFinite(roomSize) || roomSize <= 0 ||
+        if (!Number.isFinite(roomSize) || roomSize <= 0 ||
             !Number.isInteger(maxAdults) || maxAdults < 1 ||
             !Number.isInteger(maxChildren) || maxChildren < 0 ||
             !Number.isInteger(numberOfBathrooms) || numberOfBathrooms < 0 ||
             bedArrangements.length === 0 || bedArrangements.some(bed => !bed.type || !Number.isInteger(bed.count) || bed.count < 1) ||
             !document.querySelector('input[name="room-bathroom-private"]:checked')) {
-            setRoomFormStatus('Complete the room quantity, bed arrangement, guest capacity, room size, and bathroom options.', true);
-            return;
-        }
-        if (imageUrl) {
-            try {
-                if (new URL(imageUrl).protocol !== 'https:') throw new Error('Use an HTTPS image URL.');
-            } catch (error) {
-                setRoomFormStatus(`Enter a valid HTTPS image URL: ${error.message}`, true);
-                return;
-            }
-        }
-        if (imageFile && (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) ||
-            imageFile.size <= 0 || imageFile.size > 10 * 1024 * 1024)) {
-            setRoomFormStatus('Choose a JPG, PNG, or WebP image smaller than 10 MB.', true);
+            setRoomFormStatus('Complete the room bed arrangement, guest capacity, room size, and bathroom options.', true);
             return;
         }
 
         const existingRoom = editingRoomCategoryId
             ? allRooms.find(room => getRoomCategoryId(room) === editingRoomCategoryId)
-            : allRooms.find(room =>
-                String(room.roomType || '').trim().toLowerCase() === roomType.toLowerCase()
-            );
-        const roomCategoryId = editingRoomCategoryId || (existingRoom ? getRoomCategoryId(existingRoom) : makeRoomCategoryId(roomType));
-        const user = imageFile ? getVerifiedRoomPhotoUploadUser() : null;
-        if (imageFile && !user) return;
+            : null;
+        const roomCategoryId = editingRoomCategoryId || makeRoomCategoryId(`${roomType}-${roomNumber}`);
 
         const saveButton = document.getElementById('save-new-room-button');
         const closeButton = document.getElementById('close-add-room-modal');
         if (saveButton) saveButton.disabled = true;
         if (closeButton) closeButton.disabled = true;
 
-        let uploadedPhoto = null;
         const hotelId = getHotelId();
         const amenities = normalizeRoomAmenities(Object.fromEntries(
             ROOM_AMENITIES.map(amenity => [
@@ -3221,21 +3122,16 @@ function bindGlobalFunctions() {
         ));
 
         try {
-            if (imageFile) uploadedPhoto = await uploadRoomPhoto(imageFile, roomCategoryId);
             const bedType = bedArrangements.map(bed => `${bed.count} x ${bed.type}`).join(' + ');
             const roomObj = {
                 ...(existingRoom || {}),
                 roomCategoryId,
                 roomType,
                 roomNumber,
-                totalUnits: units,
+                totalUnits: existingRoom ? Math.max(1, Number(existingRoom.totalUnits) || 1) : 1,
                 hotelId,
-                imageUrl: uploadedPhoto?.downloadURL || imageUrl || (editingRoomCategoryId ? '' : existingRoom?.imageUrl || ''),
-                ...(uploadedPhoto
-                    ? { imageStoragePath: uploadedPhoto.storagePath }
-                    : existingRoom?.imageStoragePath
-                        ? { imageStoragePath: existingRoom.imageStoragePath }
-                        : {}),
+                imageUrl: existingRoom?.imageUrl || '',
+                ...(existingRoom?.imageStoragePath ? { imageStoragePath: existingRoom.imageStoragePath } : {}),
                 isAvailable: existingRoom?.isAvailable !== false,
                 maxAdults,
                 maxChildren,
@@ -3255,19 +3151,7 @@ function bindGlobalFunctions() {
             window.closeAddRoomModal();
         } catch (error) {
             console.error('Room details save failed:', error);
-            let cleanupFailed = false;
-            if (uploadedPhoto) {
-                try {
-                    await uploadedPhoto.storageRef.delete();
-                } catch (cleanupError) {
-                    cleanupFailed = true;
-                    console.error('Uploaded room photo cleanup failed:', cleanupError);
-                }
-            }
-            setRoomFormStatus(
-                `Room could not be saved: ${error.message}${cleanupFailed ? ' Uploaded photo cleanup also failed; contact support.' : ''}`,
-                true
-            );
+            setRoomFormStatus(`Room could not be saved: ${error.message}`, true);
         } finally {
             if (saveButton) saveButton.disabled = false;
             if (closeButton) closeButton.disabled = false;
