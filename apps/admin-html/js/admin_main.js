@@ -8,7 +8,7 @@ import {
     createEmailAccount,
     signInWithEmail,
     signOut
-} from './services/firebaseService.js?v=apk-redesign-6';
+} from './services/firebaseService.js?v=apk-redesign-9';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -1820,12 +1820,21 @@ function bindGlobalFunctions() {
         });
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
         document.querySelectorAll('[data-nav="property-detail"]').forEach(i => i.classList.add('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     };
 
     window.toggleDropdown = (event, type) => {
         event.stopPropagation();
+        if (event.target.closest('.dropdown-content')) return;
         const navItem = event.currentTarget;
         const isOpen = navItem.classList.contains('open');
+        if (type === 'property') {
+            const propTab = document.getElementById('tab-property-detail');
+            if (propTab?.classList.contains('hidden')) {
+                const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
+                window.switchSubTab(activeSub);
+            }
+        }
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
         if (!isOpen) navItem.classList.add('open', 'show-dropdown');
     };
