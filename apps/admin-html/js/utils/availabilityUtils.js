@@ -25,7 +25,7 @@ export function getRoomAvailableUnits(room, bookings, checkInTime, checkOutTime)
     const roomType = normalizeCategoryId(room.roomType);
     const bookedUnits = bookings.reduce((total, booking) => {
         const status = String(booking.status || 'BOOKED').toUpperCase();
-        if (['CANCELLED', 'CANCELED'].includes(status)) return total;
+        if (['CANCELLED', 'CANCELED', 'NO_SHOW'].includes(status)) return total;
 
         const bookingCategoryId = normalizeCategoryId(booking.roomCategoryId);
         const matchesCategory = bookingCategoryId

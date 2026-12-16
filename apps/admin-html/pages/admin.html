@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-13">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-14">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -454,6 +454,7 @@
                             <option value="CHECKED_IN">Checked in</option>
                             <option value="CHECKED_OUT">Checked out</option>
                             <option value="CANCELLED">Cancelled</option>
+                            <option value="NO_SHOW">No show</option>
                         </select>
                     </div>
                 </div>
@@ -988,6 +989,7 @@
                         <option value="CHECKED_IN">Checked In</option>
                         <option value="COMPLETED">Checked Out</option>
                         <option value="CANCELLED">Cancelled</option>
+                        <option value="NO_SHOW">No show</option>
                     </select>
                 </div>
                 <div class="filter-group-top">
@@ -1514,7 +1516,61 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-13"></script>
+    <!-- MODAL: BOOKING / RESERVATION ACTIONS -->
+    <div id="booking-actions-modal" class="modal-overlay hidden">
+        <div class="modal-container ba-modal-container">
+            <div class="modal-header">
+                <h2>Reservation actions</h2>
+                <button type="button" class="modal-close" onclick="closeBookingActionsModal()" aria-label="Close reservation actions">×</button>
+            </div>
+            <div class="modal-content ba-modal-content">
+                <div id="ba-summary" class="ba-summary-card"></div>
+
+                <div class="ba-actions-stack">
+                    <button type="button" id="ba-date-change-btn" class="ba-action-btn" onclick="toggleBookingDateChangeForm()">Request date change</button>
+                    <div id="ba-date-change-panel" class="ba-subpanel hidden">
+                        <div class="rates-form-grid">
+                            <div class="form-group">
+                                <label for="ba-new-checkin">New check-in date</label>
+                                <input id="ba-new-checkin" type="date" class="form-input-text">
+                            </div>
+                            <div class="form-group">
+                                <label for="ba-new-checkout">New check-out date</label>
+                                <input id="ba-new-checkout" type="date" class="form-input-text">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top:8px;">
+                            <label for="ba-date-note">Reason / note (optional)</label>
+                            <input id="ba-date-note" type="text" class="form-input-text" placeholder="e.g. Guest requested late arrival">
+                        </div>
+                        <div class="ba-subpanel-actions">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleBookingDateChangeForm(false)">Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="submitBookingDateChange()">Apply Date Change</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="ba-cancel-btn" class="ba-action-btn" onclick="toggleBookingCancelConfirm()">Request to cancel reservation</button>
+                    <div id="ba-cancel-panel" class="ba-subpanel hidden">
+                        <div class="form-group">
+                            <label for="ba-cancel-reason">Cancellation reason (optional)</label>
+                            <input id="ba-cancel-reason" type="text" class="form-input-text" placeholder="e.g. Guest requested cancellation">
+                        </div>
+                        <div class="ba-subpanel-actions">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleBookingCancelConfirm(false)">Keep Booking</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="submitBookingCancelRequest()">Confirm Cancel</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="ba-noshow-btn" class="ba-action-btn" onclick="submitBookingNoShow()">Mark as a no-show</button>
+                    <p id="ba-noshow-hint" class="ba-noshow-hint"></p>
+                </div>
+
+                <p id="ba-action-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-14"></script>
 </body>
 
 </html>

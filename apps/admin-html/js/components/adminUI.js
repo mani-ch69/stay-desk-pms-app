@@ -23,9 +23,12 @@ export const UI = {
         } else if (text === 'COMPLETED' || text === 'CHECKED_OUT') {
             colorClass = 'status-gray';
             displayText = 'Checked Out';
-        } else if (text === 'CANCELLED') {
+        } else if (text === 'CANCELLED' || text === 'CANCELED') {
             colorClass = 'status-red';
             displayText = 'Cancelled';
+        } else if (text === 'NO_SHOW') {
+            colorClass = 'status-red';
+            displayText = 'No show';
         }
 
         return `<span class="status-badge-v2 ${colorClass}">${displayText}</span>`;
@@ -46,7 +49,7 @@ export function getDashboardStayBuckets(bookings) {
         const checkIn = Number(b.checkInDate) || 0;
         const checkOut = Number(b.checkOutDate) || 0;
         const status = String(b.status || 'BOOKED').toUpperCase();
-        if (status === 'CANCELLED' || status === 'CANCELED') return;
+        if (status === 'CANCELLED' || status === 'CANCELED' || status === 'NO_SHOW') return;
 
         if (checkIn >= todayTime && checkIn < tomorrowTime) {
             checkInBookings.push(b);
@@ -225,7 +228,7 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                     <div class="apk-booking-actions">
                         ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
                         ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
-                        ${!isCancelled && status !== 'COMPLETED' && status !== 'CHECKED_OUT' ? `<button class="btn btn-danger btn-sm" type="button" onclick="window.deleteBooking('${id}')">Cancel</button>` : ''}
+                        ${!isCancelled && status !== 'COMPLETED' && status !== 'CHECKED_OUT' && status !== 'NO_SHOW' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.openBookingActionsModal('${id}')">Booking actions</button>` : ''}
                     </div>
                 </div>
             </article>
@@ -290,9 +293,9 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 <td>
                     <b>${escapeRoomField(b.bookingNumber || (id ? id.slice(-8) : '—'))}</b>
                     <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
-                        ${status === 'BOOKED' ? `<button class="btn btn-primary btn-sm" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
-                        ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
-                        ${status !== 'CANCELLED' ? `<button class="btn btn-danger btn-sm" onclick="window.deleteBooking('${id}')">Cancel</button>` : ''}
+                        ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
+                        ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
+                        ${status !== 'CANCELLED' && status !== 'CANCELED' && status !== 'COMPLETED' && status !== 'CHECKED_OUT' && status !== 'NO_SHOW' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.openBookingActionsModal('${id}')">Booking actions</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -413,7 +416,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                     <div class="ledger-actions">
                         ${canCheckIn ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-in" data-booking-id="${bookingId}">Check in</button>` : ''}
                         ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
-                        ${canCancel ? `<button type="button" class="ledger-action-cancel" data-ledger-action="cancel" data-booking-id="${bookingId}">Cancel</button>` : ''}
+                        ${canCancel ? `<button type="button" class="ledger-action-secondary" data-ledger-action="actions" data-booking-id="${bookingId}">Actions</button>` : ''}
                     </div>
                 </td>
             </tr>

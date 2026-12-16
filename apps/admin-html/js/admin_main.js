@@ -15,14 +15,14 @@ import {
     renderReservationsTable,
     renderGuestLedger,
     renderRoomDetails
-} from './components/adminUI.js?v=apk-redesign-1';
+} from './components/adminUI.js?v=apk-redesign-14';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
     normalizeTaxSettings
 } from './utils/taxUtils.js?v=service-charge-label';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
-import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=category-inventory';
+import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=booking-actions-1';
 
 let allRooms = [];
 let allBookings = [];
@@ -37,6 +37,7 @@ let calBaseMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let calSelectedStart = '';
 let calSelectedEnd = '';
 let activeRatesTool = 'calendar';
+let activeBookingActionId = null;
 let activeFirebaseUserId = null;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
@@ -827,7 +828,7 @@ function renderFinanceTab() {
 
     const filtered = (allBookings || []).filter(b => {
         const status = String(b.status || 'BOOKED').toUpperCase();
-        if (status === 'CANCELLED' || status === 'CANCELED') return false;
+        if (status === 'CANCELLED' || status === 'CANCELED' || status === 'NO_SHOW') return false;
         const ts = Number(b.checkInDate) || Number(b.timestamp) || 0;
         if (financeRange === 'Today') return ts >= startOfToday;
         if (financeRange === 'This Month') return ts >= startOfMonth;
@@ -1050,7 +1051,7 @@ function renderMonthlyCalendar() {
 
     const activeBookings = (allBookings || []).filter(b => {
         const st = String(b.status || 'BOOKED').toUpperCase();
-        return st !== 'CANCELLED' && st !== 'CANCELED';
+        return st !== 'CANCELLED' && st !== 'CANCELED' && st !== 'NO_SHOW';
     }).map(b => {
         const inMs = Number(b.checkInDate) || 0;
         const outMs = Number(b.checkOutDate) || 0;
@@ -1316,6 +1317,7 @@ function startRealtimeSync() {
         renderFinanceTab();
         renderMonthlyCalendar();
         syncRatesToolsUI();
+        if (activeBookingActionId) window.refreshBookingActionsModal?.();
     });
 
     // Notifications
@@ -2462,6 +2464,8 @@ function bindGlobalFunctions() {
             window.updateBookingStatus(bookingId, 'CHECKED_IN');
         } else if (button.dataset.ledgerAction === 'check-out') {
             window.updateBookingStatus(bookingId, 'COMPLETED');
+        } else if (button.dataset.ledgerAction === 'actions') {
+            window.openBookingActionsModal(bookingId);
         } else if (button.dataset.ledgerAction === 'cancel') {
             window.deleteBooking(bookingId);
         }
@@ -2664,6 +2668,191 @@ function bindGlobalFunctions() {
         if (confirm("Are you sure you want to cancel this booking?")) {
             const hotelId = getHotelId();
             db.ref(`hotels/${hotelId}/bookings/${id}`).remove();
+        }
+    };
+
+    function getNoShowEligibility(booking) {
+        const status = String(booking?.status || 'BOOKED').toUpperCase();
+        const isPendingArrival = status === 'BOOKED' || status === 'CONFIRMED';
+        const rawCheckIn = Number(booking?.checkInDate) || Date.parse(booking?.checkInDate || '');
+        if (!Number.isFinite(rawCheckIn) || rawCheckIn <= 0) {
+            return { allowed: false, reason: 'Check-in date not set.' };
+        }
+        const d = new Date(rawCheckIn);
+        const noonOnCheckIn = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0).getTime();
+        const dateLabel = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (!isPendingArrival) {
+            return { allowed: false, reason: `Booking status is already ${status.replace(/_/g, ' ')}.` };
+        }
+        if (Date.now() <= noonOnCheckIn) {
+            return { allowed: false, reason: `Available after 12:00 PM on check-in date (${dateLabel}).` };
+        }
+        return { allowed: true, reason: `Check-in 12:00 PM passed (${dateLabel}) — eligible to mark as no-show.` };
+    }
+
+    function renderBookingActionsModalState() {
+        const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
+        if (!booking) {
+            window.closeBookingActionsModal();
+            return;
+        }
+        const status = String(booking.status || 'BOOKED').toUpperCase();
+        const isClosed = status === 'CANCELLED' || status === 'CANCELED' || status === 'COMPLETED' || status === 'CHECKED_OUT' || status === 'NO_SHOW';
+
+        const summaryEl = document.getElementById('ba-summary');
+        if (summaryEl) {
+            summaryEl.replaceChildren();
+            const fmt = ts => ts ? new Date(Number(ts)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+            const titleEl = document.createElement('strong');
+            titleEl.textContent = `${booking.guestName || 'Guest'} (${booking.bookingNumber || booking.id})`;
+            const roomLine = document.createElement('span');
+            roomLine.textContent = `${booking.roomType || booking.roomCategoryId || 'Room'} • ${fmt(booking.checkInDate)} → ${fmt(booking.checkOutDate)}`;
+            const statusLine = document.createElement('span');
+            statusLine.textContent = `Current status: ${status.replace(/_/g, ' ')}`;
+            summaryEl.append(titleEl, roomLine, statusLine);
+        }
+
+        const dateBtn = document.getElementById('ba-date-change-btn');
+        const cancelBtn = document.getElementById('ba-cancel-btn');
+        const noShowBtn = document.getElementById('ba-noshow-btn');
+        const noShowHint = document.getElementById('ba-noshow-hint');
+
+        if (dateBtn) dateBtn.disabled = isClosed;
+        if (cancelBtn) cancelBtn.disabled = isClosed;
+
+        const eligibility = getNoShowEligibility(booking);
+        if (noShowBtn) noShowBtn.disabled = !eligibility.allowed;
+        if (noShowHint) noShowHint.textContent = eligibility.reason;
+
+        const inInput = document.getElementById('ba-new-checkin');
+        const outInput = document.getElementById('ba-new-checkout');
+        if (inInput && booking.checkInDate) inInput.value = formatDateKeyLocal(new Date(Number(booking.checkInDate)));
+        if (outInput && booking.checkOutDate) outInput.value = formatDateKeyLocal(new Date(Number(booking.checkOutDate)));
+    }
+    window.refreshBookingActionsModal = renderBookingActionsModalState;
+
+    window.openBookingActionsModal = (bookingId) => {
+        activeBookingActionId = bookingId;
+        document.getElementById('ba-date-change-panel')?.classList.add('hidden');
+        document.getElementById('ba-cancel-panel')?.classList.add('hidden');
+        const statusEl = document.getElementById('ba-action-status');
+        if (statusEl) statusEl.textContent = '';
+        const noteEl = document.getElementById('ba-date-note');
+        const reasonEl = document.getElementById('ba-cancel-reason');
+        if (noteEl) noteEl.value = '';
+        if (reasonEl) reasonEl.value = '';
+        renderBookingActionsModalState();
+        document.getElementById('booking-actions-modal')?.classList.remove('hidden');
+    };
+
+    window.closeBookingActionsModal = () => {
+        activeBookingActionId = null;
+        document.getElementById('booking-actions-modal')?.classList.add('hidden');
+    };
+
+    window.toggleBookingDateChangeForm = (forceOpen) => {
+        const panel = document.getElementById('ba-date-change-panel');
+        if (!panel) return;
+        const show = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !show);
+        if (show) document.getElementById('ba-cancel-panel')?.classList.add('hidden');
+    };
+
+    window.toggleBookingCancelConfirm = (forceOpen) => {
+        const panel = document.getElementById('ba-cancel-panel');
+        if (!panel) return;
+        const show = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !show);
+        if (show) document.getElementById('ba-date-change-panel')?.classList.add('hidden');
+    };
+
+    window.submitBookingDateChange = async () => {
+        const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
+        const statusEl = document.getElementById('ba-action-status');
+        if (!booking) return;
+
+        const inDate = parseDateKeyLocal(document.getElementById('ba-new-checkin')?.value);
+        const outDate = parseDateKeyLocal(document.getElementById('ba-new-checkout')?.value);
+        if (!inDate || !outDate || outDate.getTime() <= inDate.getTime()) {
+            if (statusEl) statusEl.textContent = 'Check-out date must be after check-in date.';
+            return;
+        }
+
+        const nights = Math.max(1, Math.round((outDate.getTime() - inDate.getTime()) / 86400000));
+        const updates = {
+            checkInDate: inDate.getTime(),
+            checkOutDate: outDate.getTime(),
+            nights,
+            dateChangeNote: document.getElementById('ba-date-note')?.value.trim() || '',
+            dateChangeRequestedAt: Date.now()
+        };
+
+        const rent = Number(booking.roomRent);
+        if (Number.isFinite(rent) && rent > 0) {
+            const amounts = calculateBookingAmounts({
+                roomRent: rent,
+                nights,
+                roomQuantity: Math.max(1, Number(booking.roomQuantity) || 1),
+                discountPercent: Number(booking.discountPercent) || 0,
+                taxSettings: currentTaxSettings
+            });
+            updates.gstAmount = amounts.gstAmount;
+            updates.totalAmount = amounts.totalAmount;
+        }
+
+        if (statusEl) statusEl.textContent = 'Updating booking dates…';
+        try {
+            await db.ref(`hotels/${getHotelId()}/bookings/${booking.id}`).update(updates);
+            if (statusEl) statusEl.textContent = 'Booking dates updated.';
+            document.getElementById('ba-date-change-panel')?.classList.add('hidden');
+            renderBookingActionsModalState();
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Could not update dates: ${err.message}`;
+        }
+    };
+
+    window.submitBookingCancelRequest = async () => {
+        const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
+        const statusEl = document.getElementById('ba-action-status');
+        if (!booking) return;
+
+        if (statusEl) statusEl.textContent = 'Cancelling reservation…';
+        try {
+            await db.ref(`hotels/${getHotelId()}/bookings/${booking.id}`).update({
+                status: 'CANCELLED',
+                cancellationReason: document.getElementById('ba-cancel-reason')?.value.trim() || '',
+                cancelledAt: Date.now()
+            });
+            if (statusEl) statusEl.textContent = 'Reservation cancelled.';
+            document.getElementById('ba-cancel-panel')?.classList.add('hidden');
+            renderBookingActionsModalState();
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Could not cancel: ${err.message}`;
+        }
+    };
+
+    window.submitBookingNoShow = async () => {
+        const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
+        const statusEl = document.getElementById('ba-action-status');
+        if (!booking) return;
+
+        const eligibility = getNoShowEligibility(booking);
+        if (!eligibility.allowed) {
+            if (statusEl) statusEl.textContent = eligibility.reason;
+            return;
+        }
+        if (!confirm(`Mark ${booking.guestName || 'this booking'} as a No-Show? Room inventory will be released.`)) return;
+
+        if (statusEl) statusEl.textContent = 'Marking as no-show…';
+        try {
+            await db.ref(`hotels/${getHotelId()}/bookings/${booking.id}`).update({
+                status: 'NO_SHOW',
+                markedNoShowAt: Date.now()
+            });
+            if (statusEl) statusEl.textContent = 'Marked as no-show.';
+            renderBookingActionsModalState();
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Could not mark as no-show: ${err.message}`;
         }
     };
 
