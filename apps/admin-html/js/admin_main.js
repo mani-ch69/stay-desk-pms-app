@@ -2222,6 +2222,11 @@ function bindGlobalFunctions() {
                 const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
                 window.switchSubTab(activeSub);
             }
+        } else if (type === 'rates') {
+            const calTab = document.getElementById('tab-pms-grid');
+            if (calTab?.classList.contains('hidden')) {
+                window.switchTab('pms-grid');
+            }
         }
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
         if (!isOpen) navItem.classList.add('open', 'show-dropdown');
@@ -2823,6 +2828,8 @@ function bindGlobalFunctions() {
 
     window.switchCalendarView = (mode) => {
         calViewMode = mode === 'matrix' ? 'matrix' : 'monthly';
+        const modeSelect = document.getElementById('cal-view-mode');
+        if (modeSelect && modeSelect.value !== calViewMode) modeSelect.value = calViewMode;
         document.getElementById('cal-monthly-workspace')?.classList.toggle('hidden', calViewMode !== 'monthly');
         document.getElementById('cal-matrix-container')?.classList.toggle('hidden', calViewMode !== 'matrix');
         if (calViewMode === 'matrix') {
