@@ -30,6 +30,7 @@ let allBookings = [];
 let allNotifications = [];
 let allReviews = [];
 let allInboxMessages = [];
+let channelManagerConfig = {};
 let financeRange = 'This Month';
 let pmsStartDate = new Date();
 let activeFirebaseUserId = null;
@@ -920,6 +921,97 @@ function renderDashboardFeed() {
     renderDashBookings(cardsEl, allBookings, allRooms, dashboardStayFilter, globalSearchQuery);
 }
 
+const OTA_CHANNELS = [
+    { key: 'booking_com', name: 'Booking.com', badge: 'B.', color: '#003580', desc: 'Sync rates, availability & reservations' },
+    { key: 'makemytrip', name: 'MakeMyTrip', badge: 'MMT', color: '#E11D48', desc: 'Indian domestic OTA distribution' },
+    { key: 'goibibo', name: 'Goibibo', badge: 'go', color: '#EA580C', desc: 'Instant inventory & booking sync' },
+    { key: 'agoda', name: 'Agoda', badge: 'ag', color: '#0F766E', desc: 'International & Asia travel channel' },
+    { key: 'airbnb', name: 'Airbnb', badge: 'Ab', color: '#FF385C', desc: 'iCal calendar & homestay listing sync' },
+    { key: 'expedia', name: 'Expedia', badge: 'Ex', color: '#1E3A8A', desc: 'Global hotel distribution network' }
+];
+
+function renderChannelManager() {
+    const grid = document.getElementById('channel-manager-grid');
+    const connectedEl = document.getElementById('cm-connected-count');
+    const roomsCountEl = document.getElementById('cm-rooms-count');
+    const hotelIdEl = document.getElementById('cm-hotel-id');
+    const mappingBody = document.getElementById('cm-room-mapping-body');
+
+    const hotelId = getHotelId();
+    const channels = channelManagerConfig?.channels || {};
+    const connectedCount = OTA_CHANNELS.filter(ch => channels[ch.key]?.connected === true).length;
+
+    if (connectedEl) connectedEl.textContent = String(connectedCount);
+    if (roomsCountEl) roomsCountEl.textContent = String(allRooms.length);
+    if (hotelIdEl) hotelIdEl.textContent = hotelId || '—';
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    if (grid) {
+        grid.innerHTML = OTA_CHANNELS.map(ch => {
+            const cfg = channels[ch.key] || {};
+            const isConnected = cfg.connected === true;
+            const extId = esc(cfg.propertyId || '');
+            const icalUrl = esc(cfg.icalUrl || '');
+            const updatedStr = cfg.updatedAt
+                ? `Updated ${new Date(Number(cfg.updatedAt)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`
+                : 'Not configured';
+
+            return `
+                <article class="channel-card apk-glass-panel">
+                    <div class="channel-card-top">
+                        <div class="channel-brand">
+                            <span class="channel-logo" style="background:${ch.color};">${esc(ch.badge)}</span>
+                            <div>
+                                <h3>${esc(ch.name)}</h3>
+                                <small>${esc(ch.desc)}</small>
+                            </div>
+                        </div>
+                        <span class="status-badge-v2 ${isConnected ? 'status-green' : 'status-gray'}">${isConnected ? 'Connected' : 'Disconnected'}</span>
+                    </div>
+                    <div class="channel-card-fields">
+                        <div class="form-group" style="margin-bottom: 10px;">
+                            <label for="cm-id-${ch.key}">${esc(ch.name)} Property / Hotel ID</label>
+                            <input id="cm-id-${ch.key}" type="text" class="form-input-text" value="${extId}" placeholder="Enter OTA Property ID">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="cm-ical-${ch.key}">iCal Sync URL (optional)</label>
+                            <input id="cm-ical-${ch.key}" type="url" class="form-input-text" value="${icalUrl}" placeholder="https://...">
+                        </div>
+                    </div>
+                    <div class="channel-card-actions">
+                        <small style="color:var(--text-muted);">${esc(updatedStr)}</small>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleChannelConnection('${ch.key}')">${isConnected ? 'Disconnect' : 'Connect'}</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="saveChannelConfig('${ch.key}')">Save</button>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }).join('');
+    }
+
+    if (mappingBody) {
+        if (allRooms.length === 0) {
+            mappingBody.innerHTML = `<tr><td colspan="4" class="ledger-empty-state">No rooms configured yet.</td></tr>`;
+        } else {
+            mappingBody.innerHTML = allRooms.map(r => {
+                const available = r.isAvailable !== false;
+                const price = Number(r.basePrice ?? r.price);
+                const priceText = Number.isFinite(price) && price > 0 ? `₹${price.toLocaleString('en-IN')}` : 'Not set';
+                return `
+                    <tr>
+                        <td><strong>${esc(r.roomType || 'Standard Room')}</strong></td>
+                        <td>${Number(r.totalUnits) || 1} rooms</td>
+                        <td>${priceText}</td>
+                        <td><span class="ledger-status ${available ? 'ledger-status-confirmed' : 'ledger-status-cancelled'}">${available ? 'Open on Channels' : 'Closed'}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
 function startRealtimeSync() {
     const hotelId = getHotelId();
     console.log("Starting Realtime Sync for Hotel:", hotelId);
@@ -962,6 +1054,7 @@ function startRealtimeSync() {
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
         renderDashboardStats(allBookings, allRooms);
         renderDashboardFeed();
+        renderChannelManager();
         populateRoomSelectModal();
     });
 
@@ -1008,6 +1101,12 @@ function startRealtimeSync() {
         }
         allReviews.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
         renderReviewsPanel(allReviews);
+    });
+
+    // Channel Manager
+    watchRealtime(db.ref(`hotels/${hotelId}/channel_manager`), snap => {
+        channelManagerConfig = snap.val() || {};
+        renderChannelManager();
     });
 }
 
@@ -1309,12 +1408,14 @@ function stopRealtimeSync() {
     allNotifications = [];
     allReviews = [];
     allInboxMessages = [];
+    channelManagerConfig = {};
     renderDashboardStats(allBookings, allRooms);
     renderRoomDetails(allRooms, document.getElementById('room-details-container'));
     renderDashboardFeed();
     renderNotificationsPanel(allNotifications);
     renderReviewsPanel(allReviews);
     renderFinanceTab();
+    renderChannelManager();
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
     renderGuestLedger(allBookings);
     renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
@@ -1768,6 +1869,40 @@ function bindGlobalFunctions() {
     window.setFinanceRange = (range) => {
         financeRange = range || 'This Month';
         renderFinanceTab();
+    };
+
+    window.saveChannelConfig = async (channelKey) => {
+        const hotelId = getHotelId();
+        const propertyId = document.getElementById(`cm-id-${channelKey}`)?.value.trim() || '';
+        const icalUrl = document.getElementById(`cm-ical-${channelKey}`)?.value.trim() || '';
+        const existing = channelManagerConfig?.channels?.[channelKey] || {};
+        try {
+            await db.ref(`hotels/${hotelId}/channel_manager/channels/${channelKey}`).update({
+                propertyId,
+                icalUrl,
+                connected: existing.connected === true || Boolean(propertyId || icalUrl),
+                updatedAt: Date.now()
+            });
+        } catch (err) {
+            alert(`Could not save channel settings: ${err.message}`);
+        }
+    };
+
+    window.toggleChannelConnection = async (channelKey) => {
+        const hotelId = getHotelId();
+        const existing = channelManagerConfig?.channels?.[channelKey] || {};
+        const propertyId = document.getElementById(`cm-id-${channelKey}`)?.value.trim() || existing.propertyId || '';
+        const icalUrl = document.getElementById(`cm-ical-${channelKey}`)?.value.trim() || existing.icalUrl || '';
+        try {
+            await db.ref(`hotels/${hotelId}/channel_manager/channels/${channelKey}`).update({
+                propertyId,
+                icalUrl,
+                connected: !(existing.connected === true),
+                updatedAt: Date.now()
+            });
+        } catch (err) {
+            alert(`Could not update channel status: ${err.message}`);
+        }
     };
 
     window.markAllNotificationsAsRead = async () => {

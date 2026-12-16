@@ -3060,6 +3060,64 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     flex-wrap: wrap;
 }
 
+.channel-manager-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+.channel-card {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.channel-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.channel-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.channel-brand h3 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.channel-brand small {
+    font-size: 0.74rem;
+    color: #64748B;
+}
+
+.channel-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.channel-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
 .apk-notifications-list {
     display: flex;
     flex-direction: column;
