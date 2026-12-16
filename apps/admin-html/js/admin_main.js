@@ -16,7 +16,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=apk-redesign-19';
+} from './components/adminUI.js?v=apk-redesign-22';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -2856,16 +2856,6 @@ function bindGlobalFunctions() {
         const roomAmenitiesState = existingRoom
             ? normalizeRoomAmenities(existingRoom.amenities)
             : currentRoomAmenities;
-        const cleanNum = v => String(v || '').replace(/^Room\s+/i, '').trim();
-        const usedNumbers = new Set(
-            allRooms
-                .filter(r => !existingRoom || getRoomCategoryId(r) !== getRoomCategoryId(existingRoom))
-                .map(r => cleanNum(r.roomNumber))
-                .filter(Boolean)
-        );
-        const presetRoomNumbers = Array.from({ length: 99 }, (_, index) => String(101 + index));
-        const existingRoomNum = cleanNum(existingRoom?.roomNumber);
-        const defaultRoomNum = existingRoomNum || presetRoomNumbers.find(num => !usedNumbers.has(num)) || '101';
 
         const container = document.getElementById('add-room-form-container');
         if (container) {
@@ -2888,12 +2878,10 @@ function bindGlobalFunctions() {
                             <input type="text" id="new-room-custom-type" class="form-input-text room-custom-type hidden" maxlength="60" placeholder="Enter room type">
                         </div>
                         <div class="form-group">
-                            <label for="new-room-number">Room number</label>
-                            <select id="new-room-number" class="form-select" required>
-                                ${presetRoomNumbers.map(num => `<option value="${num}" ${num === defaultRoomNum ? 'selected' : ''}>Room ${num}${usedNumbers.has(num) ? ' (In use)' : ''}</option>`).join('')}
-                                <option value="custom">Custom room number</option>
+                            <label for="new-room-units">Number of rooms in this category</label>
+                            <select id="new-room-units" class="form-select" required>
+                                ${Array.from({ length: 50 }, (_, index) => `<option value="${index + 1}" ${index === 0 ? 'selected' : ''}>${index + 1}</option>`).join('')}
                             </select>
-                            <input type="text" id="new-room-custom-number" class="form-input-text room-custom-type hidden" maxlength="20" placeholder="Enter custom room number (e.g. 201 or G-01)">
                         </div>
                     </div>
                 </section>
@@ -2937,7 +2925,7 @@ function bindGlobalFunctions() {
                         </div>
                         <fieldset class="form-group room-private-bathroom">
                             <legend>Is the bathroom private?</legend>
-                            <label><input type="radio" name="room-bathroom-private" value="yes" required> Yes</label>
+                            <label><input type="radio" name="room-bathroom-private" value="yes" checked required> Yes</label>
                             <label><input type="radio" name="room-bathroom-private" value="no" required> No</label>
                         </fieldset>
                     </div>
@@ -2960,8 +2948,8 @@ function bindGlobalFunctions() {
                         </fieldset>
                     </div>
                 </section>
-                <p id="room-form-status" class="room-form-status" role="status" aria-live="polite"></p>
             `;
+            setRoomFormStatus('');
 
             const typeSelect = document.getElementById('new-room-type');
             const existingTypes = [...new Set(allRooms.map(room => room.roomType).filter(Boolean))];
@@ -2976,24 +2964,16 @@ function bindGlobalFunctions() {
                 if (typeSelect.value !== 'custom') customType.value = '';
             });
 
-            const numSelect = document.getElementById('new-room-number');
-            const customNumInput = document.getElementById('new-room-custom-number');
-            if (numSelect && existingRoomNum && ![...numSelect.options].some(opt => opt.value === existingRoomNum)) {
-                numSelect.add(new Option(`Room ${existingRoomNum}`, existingRoomNum), numSelect.options.length - 1);
-                numSelect.value = existingRoomNum;
-            }
-            numSelect?.addEventListener('change', () => {
-                const isCustom = numSelect.value === 'custom';
-                customNumInput?.classList.toggle('hidden', !isCustom);
-                if (!isCustom && customNumInput) customNumInput.value = '';
-            });
-
             if (existingRoom) {
                 if (existingRoom.roomType) {
                     if (![...typeSelect.options].some(opt => opt.value === existingRoom.roomType)) {
                         typeSelect.add(new Option(existingRoom.roomType, existingRoom.roomType), typeSelect.options.length - 1);
                     }
                     typeSelect.value = existingRoom.roomType;
+                }
+                const unitsEl = document.getElementById('new-room-units');
+                if (unitsEl && existingRoom.totalUnits) {
+                    unitsEl.value = String(Math.min(50, Math.max(1, Number(existingRoom.totalUnits) || 1)));
                 }
                 const maxAdultsEl = document.getElementById('new-room-max-adults');
                 if (maxAdultsEl) {
@@ -3059,11 +3039,7 @@ function bindGlobalFunctions() {
         const roomType = typeChoice === 'custom'
             ? document.getElementById('new-room-custom-type')?.value.trim() || ''
             : typeChoice;
-        const numChoice = document.getElementById('new-room-number')?.value || '';
-        const roomNumber = (numChoice === 'custom'
-            ? document.getElementById('new-room-custom-number')?.value
-            : numChoice
-        )?.replace(/^Room\s+/i, '').trim() || '';
+        const units = Number(document.getElementById('new-room-units')?.value);
         const bedArrangements = [...document.querySelectorAll('#room-bed-arrangements .room-bed-row')]
             .map(row => ({
                 type: row.querySelector('.room-bed-type')?.value || '',
@@ -3079,34 +3055,26 @@ function bindGlobalFunctions() {
             setRoomFormStatus('Select or enter a valid room category.', true);
             return;
         }
-        if (!roomNumber || roomNumber.length > 20) {
-            setRoomFormStatus('Select or enter a valid room number (e.g. 101).', true);
-            return;
-        }
-        const duplicateRoomNumber = allRooms.find(room => {
-            const existingNum = String(room.roomNumber || '').replace(/^Room\s+/i, '').trim();
-            if (!existingNum) return false;
-            if (editingRoomCategoryId && getRoomCategoryId(room) === editingRoomCategoryId) return false;
-            return existingNum.toLowerCase() === roomNumber.toLowerCase();
-        });
-        if (duplicateRoomNumber) {
-            setRoomFormStatus(`Room ${roomNumber} is already assigned to "${duplicateRoomNumber.roomType || 'another room'}". Choose another room number.`, true);
-            return;
-        }
-        if (!Number.isFinite(roomSize) || roomSize <= 0 ||
+        if (!Number.isInteger(units) || units < 1 ||
+            !Number.isFinite(roomSize) || roomSize <= 0 ||
             !Number.isInteger(maxAdults) || maxAdults < 1 ||
             !Number.isInteger(maxChildren) || maxChildren < 0 ||
             !Number.isInteger(numberOfBathrooms) || numberOfBathrooms < 0 ||
             bedArrangements.length === 0 || bedArrangements.some(bed => !bed.type || !Number.isInteger(bed.count) || bed.count < 1) ||
             !document.querySelector('input[name="room-bathroom-private"]:checked')) {
-            setRoomFormStatus('Complete the room bed arrangement, guest capacity, room size, and bathroom options.', true);
+            setRoomFormStatus('Complete the room quantity, bed arrangement, guest capacity, room size, and bathroom options.', true);
             return;
         }
 
         const existingRoom = editingRoomCategoryId
             ? allRooms.find(room => getRoomCategoryId(room) === editingRoomCategoryId)
             : null;
-        const roomCategoryId = editingRoomCategoryId || makeRoomCategoryId(`${roomType}-${roomNumber}`);
+        const baseCategoryId = makeRoomCategoryId(roomType);
+        const roomCategoryId = editingRoomCategoryId || (
+            allRooms.some(room => getRoomCategoryId(room) === baseCategoryId)
+                ? `${baseCategoryId}-${Date.now().toString(36)}`
+                : baseCategoryId
+        );
 
         const saveButton = document.getElementById('save-new-room-button');
         const closeButton = document.getElementById('close-add-room-modal');
@@ -3127,8 +3095,7 @@ function bindGlobalFunctions() {
                 ...(existingRoom || {}),
                 roomCategoryId,
                 roomType,
-                roomNumber,
-                totalUnits: existingRoom ? Math.max(1, Number(existingRoom.totalUnits) || 1) : 1,
+                totalUnits: units,
                 hotelId,
                 imageUrl: existingRoom?.imageUrl || '',
                 ...(existingRoom?.imageStoragePath ? { imageStoragePath: existingRoom.imageStoragePath } : {}),
