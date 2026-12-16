@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-10">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-11">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -534,29 +534,127 @@
             </div>
         </section>
 
-        <!-- SECTION: TIMELINE CALENDAR -->
+        <!-- SECTION: MONTHLY & MATRIX CALENDAR (EXTRANET STYLE + ADMIN APK SYNC) -->
         <section id="tab-pms-grid" class="tab-pane hidden">
-            <div class="calendar-controls-v2">
-                <div class="ctrl-left">
-                    <button class="ctrl-btn" onclick="pmsShift(-30)">«</button>
-                    <button class="ctrl-btn" onclick="pmsShift(-7)">‹</button>
-                    <button class="ctrl-btn-text" onclick="pmsToday()"><span class="icon-bookmark">🔖</span> Today</button>
-                    <button class="ctrl-btn" onclick="pmsShift(7)">›</button>
-                    <button class="ctrl-btn" onclick="pmsShift(30)">»</button>
+            <div class="cal-toolbar apk-glass-card">
+                <div class="cal-toolbar-left">
+                    <label class="sr-only" for="cal-month-select">Select month</label>
+                    <select id="cal-month-select" class="cal-select" onchange="setCalendarMonth(this.value)"></select>
+                    <div class="cal-nav-arrows">
+                        <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(-1)" aria-label="Previous month">‹</button>
+                        <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(1)" aria-label="Next month">›</button>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="calGoToday()">Today</button>
+                </div>
+                <div class="cal-toolbar-right">
+                    <label class="sr-only" for="cal-view-mode">Calendar view</label>
+                    <select id="cal-view-mode" class="cal-select" onchange="switchCalendarView(this.value)">
+                        <option value="monthly" selected>Monthly view</option>
+                        <option value="matrix">Room matrix view</option>
+                    </select>
                 </div>
             </div>
 
-            <div class="timeline-container">
-                <div class="timeline-scroll-sync">
-                    <div class="timeline-header">
-                        <div class="timeline-sidebar-placeholder"></div>
-                        <div class="timeline-months-row" id="pms-months-header"></div>
+            <div id="cal-monthly-workspace" class="cal-workspace">
+                <div id="cal-monthly-container" class="cal-months-pane">
+                    <!-- 3-month calendar grid injected by JS -->
+                </div>
+
+                <aside class="cal-editor-sidebar apk-glass-panel" aria-label="Edit selected dates and rates">
+                    <div class="cal-editor-head">
+                        <strong id="cal-selected-count">1 date selected</strong>
                     </div>
-                    <div class="timeline-days-header">
-                        <div class="timeline-sidebar-placeholder"></div>
-                        <div class="timeline-days-row" id="pms-days-header"></div>
+
+                    <div class="cal-editor-field">
+                        <label for="cal-edit-start">Start date</label>
+                        <input id="cal-edit-start" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
                     </div>
-                    <div class="timeline-body" id="pms-timeline-content"></div>
+                    <div class="cal-editor-field">
+                        <label for="cal-edit-end">End date</label>
+                        <input id="cal-edit-end" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
+                    </div>
+
+                    <div class="cal-editor-divider"></div>
+
+                    <div class="cal-editor-field">
+                        <span class="cal-editor-label">Open or close for bookings</span>
+                        <div class="cal-radio-row">
+                            <label><input type="radio" name="cal-open-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                            <label><input type="radio" name="cal-open-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                        </div>
+                    </div>
+
+                    <div class="cal-editor-field">
+                        <label for="cal-edit-rooms-to-sell">Select amount to sell</label>
+                        <select id="cal-edit-rooms-to-sell" class="form-select" onchange="onCalendarEditorInput()">
+                            <option value="">All available rooms</option>
+                        </select>
+                    </div>
+
+                    <div class="cal-editor-divider"></div>
+
+                    <div class="cal-editor-field">
+                        <span class="cal-editor-section-title">Rates</span>
+                        <span class="cal-editor-sub">Standard rate</span>
+                        <div class="cal-radio-row" style="margin: 6px 0 8px;">
+                            <label><input type="radio" name="cal-rate-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                            <label><input type="radio" name="cal-rate-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                        </div>
+                        <div class="cal-rate-input-wrap">
+                            <span class="cal-currency-prefix">₹</span>
+                            <input id="cal-edit-price" type="number" min="0" step="1" value="1500" aria-label="Standard rate price in rupees" oninput="onCalendarEditorInput()">
+                            <span class="cal-person-badge" title="Base 1 guest rate">👤 1</span>
+                        </div>
+                    </div>
+
+                    <div class="cal-editor-field">
+                        <span class="cal-editor-sub">Early booker rate plan (15+ days)</span>
+                        <div class="cal-rate-input-wrap is-readonly">
+                            <span class="cal-currency-prefix">₹</span>
+                            <input id="cal-edit-early-price" type="text" readonly value="1350">
+                            <span class="cal-person-badge">10% off</span>
+                        </div>
+                    </div>
+
+                    <div class="cal-editor-divider"></div>
+
+                    <p id="cal-edit-summary" class="cal-edit-summary">Changes will be made to the selected date.</p>
+                    <p id="cal-save-status" class="cal-save-status" role="status" aria-live="polite"></p>
+                    <div class="cal-editor-actions">
+                        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="cancelCalendarSelection()">Cancel</button>
+                        <button id="cal-save-btn" type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveCalendarDateChanges()">Save</button>
+                    </div>
+
+                    <div class="cal-last-updated">
+                        <strong>Last updated</strong>
+                        <span id="cal-last-updated">Synced live with StayDesk</span>
+                    </div>
+                </aside>
+            </div>
+
+            <div id="cal-matrix-container" class="hidden">
+                <div class="calendar-controls-v2">
+                    <div class="ctrl-left">
+                        <button class="ctrl-btn" onclick="pmsShift(-30)">«</button>
+                        <button class="ctrl-btn" onclick="pmsShift(-7)">‹</button>
+                        <button class="ctrl-btn-text" onclick="pmsToday()"><span class="icon-bookmark">🔖</span> Today</button>
+                        <button class="ctrl-btn" onclick="pmsShift(7)">›</button>
+                        <button class="ctrl-btn" onclick="pmsShift(30)">»</button>
+                    </div>
+                </div>
+
+                <div class="timeline-container">
+                    <div class="timeline-scroll-sync">
+                        <div class="timeline-header">
+                            <div class="timeline-sidebar-placeholder"></div>
+                            <div class="timeline-months-row" id="pms-months-header"></div>
+                        </div>
+                        <div class="timeline-days-header">
+                            <div class="timeline-sidebar-placeholder"></div>
+                            <div class="timeline-days-row" id="pms-days-header"></div>
+                        </div>
+                        <div class="timeline-body" id="pms-timeline-content"></div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1103,7 +1201,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-10"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-11"></script>
 </body>
 
 </html>

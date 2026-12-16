@@ -8,7 +8,7 @@ import {
     createEmailAccount,
     signInWithEmail,
     signOut
-} from './services/firebaseService.js?v=apk-redesign-9';
+} from './services/firebaseService.js?v=apk-redesign-11';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -31,8 +31,13 @@ let allNotifications = [];
 let allReviews = [];
 let allInboxMessages = [];
 let channelManagerConfig = {};
+let calendarDatesConfig = {};
 let financeRange = 'This Month';
 let pmsStartDate = new Date();
+let calBaseMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let calSelectedStart = '';
+let calSelectedEnd = '';
+let calViewMode = 'monthly';
 let activeFirebaseUserId = null;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
@@ -921,6 +926,244 @@ function renderDashboardFeed() {
     renderDashBookings(cardsEl, allBookings, allRooms, dashboardStayFilter, globalSearchQuery);
 }
 
+function formatDateKeyLocal(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function parseDateKeyLocal(key) {
+    const parts = String(key || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function getDefaultRoomBasePrice() {
+    const pricedRoom = (allRooms || []).find(r => Number(r.basePrice ?? r.price) > 0);
+    return pricedRoom ? Number(pricedRoom.basePrice ?? pricedRoom.price) : 1500;
+}
+
+function getTotalInventoryUnits() {
+    const sum = (allRooms || []).reduce((acc, r) => acc + Math.max(1, Number(r.totalUnits) || 1), 0);
+    return Math.max(1, sum);
+}
+
+function ensureCalendarSelectionDefaults() {
+    if (!calSelectedStart) {
+        calSelectedStart = formatDateKeyLocal(new Date());
+    }
+    if (!calSelectedEnd) {
+        calSelectedEnd = calSelectedStart;
+    }
+}
+
+function populateCalendarMonthSelect() {
+    const select = document.getElementById('cal-month-select');
+    if (!select) return;
+
+    const currentVal = `${calBaseMonth.getFullYear()}-${String(calBaseMonth.getMonth() + 1).padStart(2, '0')}`;
+    const startYear = calBaseMonth.getFullYear();
+    const startMonth = calBaseMonth.getMonth();
+    const options = [];
+    for (let offset = -3; offset <= 11; offset++) {
+        const d = new Date(startYear, startMonth + offset, 1);
+        const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        options.push(`<option value="${val}" ${val === currentVal ? 'selected' : ''}>${label}</option>`);
+    }
+    select.innerHTML = options.join('');
+}
+
+function populateCalendarRoomsToSellOptions(maxUnits) {
+    const select = document.getElementById('cal-edit-rooms-to-sell');
+    if (!select) return;
+    const prev = select.value;
+    const opts = [`<option value="">All (${maxUnits} rooms)</option>`];
+    for (let i = 0; i <= maxUnits; i++) {
+        opts.push(`<option value="${i}">${i} ${i === 1 ? 'option' : 'options'} to sell</option>`);
+    }
+    select.innerHTML = opts.join('');
+    if ([...select.options].some(o => o.value === prev)) select.value = prev;
+}
+
+function syncCalendarEditorFromSelection() {
+    ensureCalendarSelectionDefaults();
+    const startKey = calSelectedStart <= calSelectedEnd ? calSelectedStart : calSelectedEnd;
+    const endKey = calSelectedStart <= calSelectedEnd ? calSelectedEnd : calSelectedStart;
+
+    const startInput = document.getElementById('cal-edit-start');
+    const endInput = document.getElementById('cal-edit-end');
+    if (startInput) startInput.value = startKey;
+    if (endInput) endInput.value = endKey;
+
+    const startDate = parseDateKeyLocal(startKey);
+    const endDate = parseDateKeyLocal(endKey);
+    const dayCount = (startDate && endDate)
+        ? Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1)
+        : 1;
+
+    const countEl = document.getElementById('cal-selected-count');
+    if (countEl) countEl.textContent = dayCount === 1 ? '1 date selected' : `${dayCount} dates selected`;
+
+    const summaryEl = document.getElementById('cal-edit-summary');
+    if (summaryEl && startDate && endDate) {
+        const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        summaryEl.textContent = dayCount === 1
+            ? `Changes will be made to the following date: ${fmt(startDate)}`
+            : `Changes will be made to ${dayCount} dates: ${fmt(startDate)} – ${fmt(endDate)}`;
+    }
+
+    const totalUnits = getTotalInventoryUnits();
+    populateCalendarRoomsToSellOptions(totalUnits);
+
+    const cfg = calendarDatesConfig?.[startKey] || {};
+    const isOpen = cfg.isOpen !== false;
+    const price = Number(cfg.basePrice) > 0 ? Number(cfg.basePrice) : getDefaultRoomBasePrice();
+    const roomsToSell = cfg.roomsToSell !== undefined && cfg.roomsToSell !== null ? String(cfg.roomsToSell) : '';
+
+    document.querySelectorAll('input[name="cal-open-status"]').forEach(r => {
+        r.checked = (r.value === 'open') === isOpen;
+    });
+    document.querySelectorAll('input[name="cal-rate-status"]').forEach(r => {
+        r.checked = (r.value === 'open') === isOpen;
+    });
+
+    const sellSelect = document.getElementById('cal-edit-rooms-to-sell');
+    if (sellSelect) sellSelect.value = roomsToSell;
+
+    const priceInput = document.getElementById('cal-edit-price');
+    const earlyInput = document.getElementById('cal-edit-early-price');
+    if (priceInput) priceInput.value = String(Math.round(price));
+    if (earlyInput) earlyInput.value = String(Math.round(price * 0.9 * 10) / 10);
+}
+
+function renderMonthlyCalendar() {
+    ensureCalendarSelectionDefaults();
+    populateCalendarMonthSelect();
+    const container = document.getElementById('cal-monthly-container');
+    if (!container) return;
+
+    const totalUnits = getTotalInventoryUnits();
+    const defaultPrice = getDefaultRoomBasePrice();
+    const startKey = calSelectedStart <= calSelectedEnd ? calSelectedStart : calSelectedEnd;
+    const endKey = calSelectedStart <= calSelectedEnd ? calSelectedEnd : calSelectedStart;
+
+    const activeBookings = (allBookings || []).filter(b => {
+        const st = String(b.status || 'BOOKED').toUpperCase();
+        return st !== 'CANCELLED' && st !== 'CANCELED';
+    }).map(b => {
+        const inMs = Number(b.checkInDate) || 0;
+        const outMs = Number(b.checkOutDate) || 0;
+        const inKey = inMs ? formatDateKeyLocal(new Date(inMs)) : '';
+        const outKey = outMs ? formatDateKeyLocal(new Date(outMs)) : '';
+        return {
+            inKey,
+            outKey: outKey && outKey > inKey ? outKey : inKey,
+            singleDay: !outKey || outKey <= inKey,
+            qty: Math.max(1, Number(b.roomQuantity) || 1)
+        };
+    }).filter(b => b.inKey);
+
+    const getBookingsOnDateKey = (dateKey, nextDateKey) => {
+        let bookingCount = 0;
+        let roomsBooked = 0;
+        let hasPrevOverlap = false;
+        let hasNextOverlap = false;
+        activeBookings.forEach(b => {
+            const occupied = b.singleDay
+                ? b.inKey === dateKey
+                : (b.inKey <= dateKey && dateKey < b.outKey);
+            if (occupied) {
+                bookingCount += 1;
+                roomsBooked += b.qty;
+                if (b.inKey < dateKey) hasPrevOverlap = true;
+                if (!b.singleDay && b.outKey > nextDateKey) hasNextOverlap = true;
+            }
+        });
+        return { bookingCount, roomsBooked, hasPrevOverlap, hasNextOverlap };
+    };
+
+    const monthsHtml = [];
+    for (let mOffset = 0; mOffset < 3; mOffset++) {
+        const monthDate = new Date(calBaseMonth.getFullYear(), calBaseMonth.getMonth() + mOffset, 1);
+        const year = monthDate.getFullYear();
+        const month = monthDate.getMonth();
+        const monthTitle = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        const firstDayOfWeek = monthDate.getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const cells = [];
+        for (let blank = 0; blank < firstDayOfWeek; blank++) {
+            cells.push(`<div class="cal-day-cell is-empty"></div>`);
+        }
+
+        for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+            const d = new Date(year, month, dayNum);
+            const key = formatDateKeyLocal(d);
+            const cfg = calendarDatesConfig?.[key] || {};
+            const isOpen = cfg.isOpen !== false;
+            const dayPrice = Number(cfg.basePrice) > 0 ? Number(cfg.basePrice) : defaultPrice;
+            const configuredLimit = cfg.roomsToSell !== undefined && cfg.roomsToSell !== null && cfg.roomsToSell !== ''
+                ? Math.max(0, Number(cfg.roomsToSell))
+                : totalUnits;
+
+            const nextDay = new Date(year, month, dayNum + 1);
+            const nextKey = formatDateKeyLocal(nextDay);
+            const { bookingCount, roomsBooked, hasPrevOverlap, hasNextOverlap } = getBookingsOnDateKey(key, nextKey);
+            const leftToSell = Math.max(0, configuredLimit - roomsBooked);
+            const isSoldOut = isOpen && leftToSell <= 0;
+            const isSelected = key >= startKey && key <= endKey;
+            const isRangeStart = key === startKey;
+            const isRangeEnd = key === endKey;
+
+            const stateClass = !isOpen ? 'is-closed' : isSoldOut ? 'is-sold-out' : 'is-open';
+            const statusText = !isOpen ? 'Closed' : isSoldOut ? 'Sold out' : `${leftToSell} left to sell`;
+
+            const bookingBar = bookingCount > 0
+                ? `<div class="cal-booking-pill${hasPrevOverlap ? ' cont-left' : ''}${hasNextOverlap ? ' cont-right' : ''}">${bookingCount} ${bookingCount === 1 ? 'booking' : 'bookings'}</div>`
+                : '';
+
+            const handlesHtml = isSelected
+                ? `${isRangeStart ? '<span class="cal-sel-handle is-left"></span>' : ''}${isRangeEnd ? '<span class="cal-sel-handle is-right"></span>' : ''}`
+                : '';
+
+            cells.push(`
+                <div class="cal-day-cell ${stateClass}${isSelected ? ' is-selected' : ''}" data-date-key="${key}" onclick="selectCalendarDate('${key}', event.shiftKey)">
+                    ${handlesHtml}
+                    <div class="cal-day-top">
+                        <span class="cal-day-num">${dayNum}</span>
+                    </div>
+                    ${bookingBar}
+                    <div class="cal-day-status">${statusText}</div>
+                    ${isOpen ? `<div class="cal-day-price">₹ ${Math.round(dayPrice).toLocaleString('en-IN')} <span>⌄</span></div>` : ''}
+                </div>
+            `);
+        }
+
+        const totalCells = firstDayOfWeek + daysInMonth;
+        const trailing = (7 - (totalCells % 7)) % 7;
+        for (let t = 0; t < trailing; t++) {
+            cells.push(`<div class="cal-day-cell is-empty"></div>`);
+        }
+
+        monthsHtml.push(`
+            <div class="cal-month-block">
+                ${mOffset > 0 ? `<h3 class="cal-month-heading">${monthTitle}</h3>` : ''}
+                <div class="cal-weekdays">
+                    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                </div>
+                <div class="cal-days-grid">
+                    ${cells.join('')}
+                </div>
+            </div>
+        `);
+    }
+
+    container.innerHTML = monthsHtml.join('');
+    syncCalendarEditorFromSelection();
+}
+
 const OTA_CHANNELS = [
     { key: 'booking_com', name: 'Booking.com', badge: 'B.', color: '#003580', desc: 'Sync rates, availability & reservations' },
     { key: 'makemytrip', name: 'MakeMyTrip', badge: 'MMT', color: '#E11D48', desc: 'Indian domestic OTA distribution' },
@@ -1052,6 +1295,7 @@ function startRealtimeSync() {
 
         renderRoomDetails(allRooms, document.getElementById('room-details-container'));
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+        renderMonthlyCalendar();
         renderDashboardStats(allBookings, allRooms);
         renderDashboardFeed();
         renderChannelManager();
@@ -1071,6 +1315,7 @@ function startRealtimeSync() {
         applyReservationFilters();
         filterGuestLedger();
         renderFinanceTab();
+        renderMonthlyCalendar();
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
     });
 
@@ -1107,6 +1352,12 @@ function startRealtimeSync() {
     watchRealtime(db.ref(`hotels/${hotelId}/channel_manager`), snap => {
         channelManagerConfig = snap.val() || {};
         renderChannelManager();
+    });
+
+    // Calendar Dates Overrides (Synced with Admin APK PropertyConfigRepository)
+    watchRealtime(db.ref(`hotels/${hotelId}/property_config/calendarDates`), snap => {
+        calendarDatesConfig = snap.val() || {};
+        renderMonthlyCalendar();
     });
 }
 
@@ -1409,6 +1660,7 @@ function stopRealtimeSync() {
     allReviews = [];
     allInboxMessages = [];
     channelManagerConfig = {};
+    calendarDatesConfig = {};
     renderDashboardStats(allBookings, allRooms);
     renderRoomDetails(allRooms, document.getElementById('room-details-container'));
     renderDashboardFeed();
@@ -1416,6 +1668,7 @@ function stopRealtimeSync() {
     renderReviewsPanel(allReviews);
     renderFinanceTab();
     renderChannelManager();
+    renderMonthlyCalendar();
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
     renderGuestLedger(allBookings);
     renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
@@ -2456,6 +2709,127 @@ function bindGlobalFunctions() {
     window.pmsToday = () => {
         pmsStartDate = new Date();
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+    };
+
+    window.selectCalendarDate = (dateKey, isShift = false) => {
+        if (!dateKey) return;
+        if (isShift && calSelectedStart) {
+            calSelectedEnd = dateKey;
+        } else {
+            calSelectedStart = dateKey;
+            calSelectedEnd = dateKey;
+        }
+        const statusEl = document.getElementById('cal-save-status');
+        if (statusEl) statusEl.textContent = '';
+        renderMonthlyCalendar();
+    };
+
+    window.onCalendarDateInputsChange = () => {
+        const startVal = document.getElementById('cal-edit-start')?.value;
+        const endVal = document.getElementById('cal-edit-end')?.value;
+        if (startVal) calSelectedStart = startVal;
+        if (endVal) calSelectedEnd = endVal;
+        renderMonthlyCalendar();
+    };
+
+    window.onCalendarEditorInput = () => {
+        const priceVal = Number(document.getElementById('cal-edit-price')?.value || 0);
+        const earlyInput = document.getElementById('cal-edit-early-price');
+        if (earlyInput) earlyInput.value = String(Math.round(Math.max(0, priceVal) * 0.9 * 10) / 10);
+    };
+
+    window.cancelCalendarSelection = () => {
+        const statusEl = document.getElementById('cal-save-status');
+        if (statusEl) statusEl.textContent = '';
+        syncCalendarEditorFromSelection();
+    };
+
+    window.saveCalendarDateChanges = async () => {
+        ensureCalendarSelectionDefaults();
+        const startKey = calSelectedStart <= calSelectedEnd ? calSelectedStart : calSelectedEnd;
+        const endKey = calSelectedStart <= calSelectedEnd ? calSelectedEnd : calSelectedStart;
+        const startDate = parseDateKeyLocal(startKey);
+        const endDate = parseDateKeyLocal(endKey);
+        if (!startDate || !endDate) return;
+
+        const openRadio = document.querySelector('input[name="cal-open-status"]:checked')?.value || 'open';
+        const rateRadio = document.querySelector('input[name="cal-rate-status"]:checked')?.value || 'open';
+        const isOpen = openRadio === 'open' && rateRadio === 'open';
+        const price = Math.max(0, Number(document.getElementById('cal-edit-price')?.value) || getDefaultRoomBasePrice());
+        const sellVal = document.getElementById('cal-edit-rooms-to-sell')?.value;
+        const roomsToSell = sellVal !== '' && sellVal !== undefined ? Number(sellVal) : null;
+
+        const saveBtn = document.getElementById('cal-save-btn');
+        const statusEl = document.getElementById('cal-save-status');
+        if (saveBtn) saveBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Saving calendar updates…';
+
+        const hotelId = getHotelId();
+        const patch = {};
+        const iter = new Date(startDate.getTime());
+        let guard = 0;
+        while (iter.getTime() <= endDate.getTime() && guard < 366) {
+            const key = formatDateKeyLocal(iter);
+            const existing = calendarDatesConfig?.[key] || {};
+            patch[`hotels/${hotelId}/property_config/calendarDates/${key}`] = {
+                ...existing,
+                isOpen,
+                basePrice: price,
+                roomsToSell,
+                ratePlanPrices: {
+                    ...(existing.ratePlanPrices || {}),
+                    'Standard Rate': price,
+                    'Early booker rate plan (15+ days)': Math.round(price * 0.9 * 10) / 10
+                }
+            };
+            iter.setDate(iter.getDate() + 1);
+            guard++;
+        }
+
+        try {
+            await db.ref().update(patch);
+            if (statusEl) statusEl.textContent = `Saved ${guard} ${guard === 1 ? 'date' : 'dates'}.`;
+            const updatedEl = document.getElementById('cal-last-updated');
+            if (updatedEl) {
+                updatedEl.textContent = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Save failed: ${err.message}`;
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    };
+
+    window.calShiftMonth = (delta) => {
+        calBaseMonth = new Date(calBaseMonth.getFullYear(), calBaseMonth.getMonth() + delta, 1);
+        renderMonthlyCalendar();
+    };
+
+    window.setCalendarMonth = (ymStr) => {
+        const [y, m] = String(ymStr || '').split('-').map(Number);
+        if (!Number.isFinite(y) || !Number.isFinite(m)) return;
+        calBaseMonth = new Date(y, m - 1, 1);
+        renderMonthlyCalendar();
+    };
+
+    window.calGoToday = () => {
+        const now = new Date();
+        calBaseMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const todayKey = formatDateKeyLocal(now);
+        calSelectedStart = todayKey;
+        calSelectedEnd = todayKey;
+        renderMonthlyCalendar();
+    };
+
+    window.switchCalendarView = (mode) => {
+        calViewMode = mode === 'matrix' ? 'matrix' : 'monthly';
+        document.getElementById('cal-monthly-workspace')?.classList.toggle('hidden', calViewMode !== 'monthly');
+        document.getElementById('cal-matrix-container')?.classList.toggle('hidden', calViewMode !== 'matrix');
+        if (calViewMode === 'matrix') {
+            renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+        } else {
+            renderMonthlyCalendar();
+        }
     };
 
     window.toggleMoreFilters = () => {
