@@ -2462,6 +2462,16 @@ function bindGlobalFunctions() {
     });
 
     window.switchTab = (tabId) => {
+        if (tabId === 'property-detail') {
+            const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
+            window.switchSubTab(activeSub);
+            return;
+        }
+        if (tabId === 'pms-grid') {
+            window.switchRatesTool(activeRatesTool || 'calendar');
+            return;
+        }
+
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
         const target = document.getElementById(`tab-${tabId}`);
         if (target) target.classList.remove('hidden');
@@ -2472,7 +2482,6 @@ function bindGlobalFunctions() {
 
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
         document.querySelectorAll(`[data-nav="${tabId}"]`).forEach(i => i.classList.add('active'));
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     };
 
     window.toggleDashboardStayFilter = (filterKey) => {
@@ -2645,52 +2654,28 @@ function bindGlobalFunctions() {
         });
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
         document.querySelectorAll('[data-nav="property-detail"]').forEach(i => i.classList.add('active'));
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
-    };
-
-    window.toggleDropdown = (event, type) => {
-        event.stopPropagation();
-        if (event.target.closest('.dropdown-content')) return;
-        const navItem = event.currentTarget;
-        const isOpen = navItem.classList.contains('open');
-        if (type === 'property') {
-            const propTab = document.getElementById('tab-property-detail');
-            if (propTab?.classList.contains('hidden')) {
-                const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
-                window.switchSubTab(activeSub);
-            }
-        } else if (type === 'rates') {
-            const calOpen = !document.getElementById('tab-pms-grid')?.classList.contains('hidden');
-            const toolsOpen = !document.getElementById('tab-rates-tools')?.classList.contains('hidden');
-            if (!calOpen && !toolsOpen) {
-                window.switchRatesTool(activeRatesTool || 'calendar');
-            }
-        }
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
-        if (!isOpen) navItem.classList.add('open', 'show-dropdown');
     };
 
     window.switchRatesTool = (toolId = 'calendar') => {
         activeRatesTool = toolId || 'calendar';
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-pms-grid')?.classList.remove('hidden');
         document.body.classList.remove('dashboard-theme-active');
 
+        document.querySelectorAll('.rates-sub-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`rates-sub-${activeRatesTool}`)?.classList.remove('hidden');
+        document.querySelectorAll('.rates-sub-tabs .sub-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.ratesTool === activeRatesTool);
+        });
+
         if (activeRatesTool === 'calendar') {
-            document.getElementById('tab-pms-grid')?.classList.remove('hidden');
             renderMonthlyCalendar();
         } else {
-            document.getElementById('tab-rates-tools')?.classList.remove('hidden');
-            document.querySelectorAll('.rates-sub-pane').forEach(p => p.classList.add('hidden'));
-            document.getElementById(`rates-sub-${activeRatesTool}`)?.classList.remove('hidden');
-            document.querySelectorAll('.rates-sub-pill').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.ratesTool === activeRatesTool);
-            });
             syncRatesToolsUI();
         }
 
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
         document.querySelectorAll('[data-nav="pms-grid"]').forEach(i => i.classList.add('active'));
-        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     };
 
     window.openManualBooking = () => {

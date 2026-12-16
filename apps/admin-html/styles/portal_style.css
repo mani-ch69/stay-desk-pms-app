@@ -319,8 +319,8 @@ body { background: var(--bg-body); color: var(--text-main); font-size: 14px; lin
 .status-tag.canceled { background: #fee2e2; color: #b91c1c; }
 
 /* --- TABS --- */
-.sub-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
-.sub-tab { padding: 12px 4px; font-weight: 700; cursor: pointer; color: var(--text-muted); position: relative; transition: 0.2s; }
+.sub-tabs { display: flex; flex-wrap: wrap; gap: 6px 22px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+.sub-tab { padding: 12px 4px; font-weight: 700; cursor: pointer; color: var(--text-muted); position: relative; transition: 0.2s; background: transparent; border: none; font-family: inherit; font-size: 0.9rem; white-space: nowrap; }
 .sub-tab.active { color: var(--primary); }
 .sub-tab.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 3px; background: var(--primary); }
 
