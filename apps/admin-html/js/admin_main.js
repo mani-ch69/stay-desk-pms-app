@@ -14,8 +14,7 @@ import {
     renderDashBookings,
     renderReservationsTable,
     renderGuestLedger,
-    renderRoomDetails,
-    renderPmsGrid
+    renderRoomDetails
 } from './components/adminUI.js?v=apk-redesign-1';
 import {
     DEFAULT_TAX_SETTINGS,
@@ -31,13 +30,13 @@ let allNotifications = [];
 let allReviews = [];
 let allInboxMessages = [];
 let channelManagerConfig = {};
+let propertyConfigData = {};
 let calendarDatesConfig = {};
 let financeRange = 'This Month';
-let pmsStartDate = new Date();
 let calBaseMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let calSelectedStart = '';
 let calSelectedEnd = '';
-let calViewMode = 'monthly';
+let activeRatesTool = 'calendar';
 let activeFirebaseUserId = null;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
@@ -1294,11 +1293,11 @@ function startRealtimeSync() {
         }
 
         renderRoomDetails(allRooms, document.getElementById('room-details-container'));
-        renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
         renderMonthlyCalendar();
         renderDashboardStats(allBookings, allRooms);
         renderDashboardFeed();
         renderChannelManager();
+        syncRatesToolsUI();
         populateRoomSelectModal();
     });
 
@@ -1316,7 +1315,7 @@ function startRealtimeSync() {
         filterGuestLedger();
         renderFinanceTab();
         renderMonthlyCalendar();
-        renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+        syncRatesToolsUI();
     });
 
     // Notifications
@@ -1354,10 +1353,12 @@ function startRealtimeSync() {
         renderChannelManager();
     });
 
-    // Calendar Dates Overrides (Synced with Admin APK PropertyConfigRepository)
-    watchRealtime(db.ref(`hotels/${hotelId}/property_config/calendarDates`), snap => {
-        calendarDatesConfig = snap.val() || {};
+    // Property Config (Calendar Dates, Rate Plans, Value Adds, Restrictions & Discounts - Synced with Admin APK)
+    watchRealtime(db.ref(`hotels/${hotelId}/property_config`), snap => {
+        propertyConfigData = snap.val() || {};
+        calendarDatesConfig = propertyConfigData.calendarDates || {};
         renderMonthlyCalendar();
+        syncRatesToolsUI();
     });
 }
 
@@ -1660,6 +1661,7 @@ function stopRealtimeSync() {
     allReviews = [];
     allInboxMessages = [];
     channelManagerConfig = {};
+    propertyConfigData = {};
     calendarDatesConfig = {};
     renderDashboardStats(allBookings, allRooms);
     renderRoomDetails(allRooms, document.getElementById('room-details-container'));
@@ -1669,9 +1671,281 @@ function stopRealtimeSync() {
     renderFinanceTab();
     renderChannelManager();
     renderMonthlyCalendar();
+    syncRatesToolsUI();
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
     renderGuestLedger(allBookings);
-    renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+}
+
+const DEFAULT_RATE_PLANS = [
+    { id: 'standard', name: 'Standard Rate', discountPct: 0, minNights: 1, refundable: true, isActive: true },
+    { id: 'non_refundable', name: 'Non-refundable Rate', discountPct: 10, minNights: 1, refundable: false, isActive: true },
+    { id: 'early_booker', name: 'Early Booker Rate Plan (15+ days)', discountPct: 10, minNights: 1, refundable: true, isActive: true },
+    { id: 'weekly_stay', name: 'Weekly Stay Rate (7+ nights)', discountPct: 15, minNights: 7, refundable: true, isActive: false }
+];
+
+const DEFAULT_VALUE_ADDS = [
+    { id: 'wifi_welcome', title: 'Complimentary Wi-Fi & Welcome Drink', description: 'Included for all guests', price: 0, isActive: true },
+    { id: 'breakfast', title: 'Breakfast Included', description: 'Daily breakfast per guest', price: 250, isActive: false },
+    { id: 'early_checkin', title: 'Early Check-in / Late Check-out', description: 'Subject to room availability', price: 500, isActive: false }
+];
+
+function configToArray(raw, fallback) {
+    if (Array.isArray(raw) && raw.length > 0) return raw.filter(Boolean);
+    if (raw && typeof raw === 'object') {
+        const list = Object.values(raw).filter(Boolean);
+        if (list.length > 0) return list;
+    }
+    return fallback.map(item => ({ ...item }));
+}
+
+function getActiveRatePlansList() {
+    return configToArray(propertyConfigData?.ratePlans, DEFAULT_RATE_PLANS);
+}
+
+function getActiveValueAddsList() {
+    return configToArray(propertyConfigData?.valueAdds, DEFAULT_VALUE_ADDS);
+}
+
+function renderRatePlansEditor() {
+    const container = document.getElementById('rate-plans-list');
+    if (!container) return;
+    const plans = getActiveRatePlansList();
+    container.replaceChildren();
+
+    plans.forEach((plan, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rates-plan-item';
+
+        const head = document.createElement('div');
+        head.className = 'rates-plan-item-head';
+        const title = document.createElement('strong');
+        title.textContent = plan.name || `Plan ${idx + 1}`;
+        const toggleLabel = document.createElement('label');
+        toggleLabel.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;cursor:pointer;';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = plan.isActive !== false;
+        chk.dataset.rpActiveIdx = String(idx);
+        toggleLabel.append(chk, document.createTextNode('Active'));
+        head.append(title, toggleLabel);
+
+        const meta = document.createElement('div');
+        meta.className = 'rates-plan-item-meta';
+        meta.textContent = `${plan.refundable === false ? 'Non-refundable' : 'Flexible cancellation'} • Min ${Number(plan.minNights) || 1} night(s)`;
+
+        const discRow = document.createElement('div');
+        discRow.className = 'form-group';
+        discRow.style.marginBottom = '0';
+        const lbl = document.createElement('label');
+        lbl.textContent = 'Discount vs Standard (%)';
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.max = '80';
+        inp.className = 'form-input-text';
+        inp.value = String(Number(plan.discountPct) || 0);
+        inp.dataset.rpDiscountIdx = String(idx);
+        discRow.append(lbl, inp);
+
+        card.append(head, meta, discRow);
+        container.appendChild(card);
+    });
+}
+
+function renderValueAddsEditor() {
+    const container = document.getElementById('value-adds-list');
+    if (!container) return;
+    const items = getActiveValueAddsList();
+    container.replaceChildren();
+
+    items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rates-plan-item';
+
+        const head = document.createElement('div');
+        head.className = 'rates-plan-item-head';
+        const title = document.createElement('strong');
+        title.textContent = item.title || 'Perk';
+        const toggleLabel = document.createElement('label');
+        toggleLabel.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;cursor:pointer;';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = item.isActive === true;
+        chk.dataset.vaActiveIdx = String(idx);
+        toggleLabel.append(chk, document.createTextNode('Enabled'));
+        head.append(title, toggleLabel);
+
+        const meta = document.createElement('div');
+        meta.className = 'rates-plan-item-meta';
+        const priceNum = Number(item.price) || 0;
+        meta.textContent = priceNum <= 0 ? 'Complimentary (₹0)' : `Add-on price: ₹${priceNum.toLocaleString('en-IN')}`;
+
+        const footer = document.createElement('div');
+        footer.style.cssText = 'display:flex;justify-content:flex-end;';
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-outline btn-sm';
+        removeBtn.textContent = 'Remove';
+        removeBtn.onclick = () => window.removeValueAddItem(idx);
+        footer.appendChild(removeBtn);
+
+        card.append(head, meta, footer);
+        container.appendChild(card);
+    });
+}
+
+function renderAvailabilityPlannerTable() {
+    const headEl = document.getElementById('avail-planner-head');
+    const bodyEl = document.getElementById('avail-planner-body');
+    if (!headEl || !bodyEl) return;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let i = 0; i < 14; i++) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+        const nextD = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i + 1);
+        days.push({
+            key: formatDateKeyLocal(d),
+            nextKey: formatDateKeyLocal(nextD),
+            label: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+        });
+    }
+
+    const headRow = document.createElement('tr');
+    const roomTh = document.createElement('th');
+    roomTh.textContent = 'Room Category';
+    headRow.appendChild(roomTh);
+    days.forEach(day => {
+        const th = document.createElement('th');
+        th.textContent = day.label;
+        headRow.appendChild(th);
+    });
+    headEl.replaceChildren(headRow);
+
+    bodyEl.replaceChildren();
+    if (!allRooms || allRooms.length === 0) {
+        const emptyRow = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = days.length + 1;
+        td.className = 'ledger-empty-state';
+        td.textContent = 'No room categories configured yet.';
+        emptyRow.appendChild(td);
+        bodyEl.appendChild(emptyRow);
+        return;
+    }
+
+    allRooms.forEach(room => {
+        const tr = document.createElement('tr');
+        const nameTd = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = room.roomType || 'Standard Room';
+        nameTd.appendChild(strong);
+        tr.appendChild(nameTd);
+
+        const totalUnits = Math.max(1, Number(room.totalUnits) || 1);
+        const catId = String(room.roomCategoryId || room.roomNumber || '');
+        days.forEach(day => {
+            const cfg = calendarDatesConfig?.[day.key] || {};
+            const dayClosed = cfg.isOpen === false || cfg.closedRooms?.[catId] === true;
+            const startMs = parseDateKeyLocal(day.key)?.getTime() || 0;
+            const endMs = parseDateKeyLocal(day.nextKey)?.getTime() || 0;
+            const available = dayClosed
+                ? 0
+                : Math.max(0, getRoomAvailableUnits(room, allBookings, startMs, endMs));
+            const td = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `ledger-status ${dayClosed || available === 0 ? 'ledger-status-cancelled' : 'ledger-status-confirmed'}`;
+            badge.textContent = dayClosed ? 'Closed' : `${available}/${totalUnits}`;
+            td.appendChild(badge);
+            tr.appendChild(td);
+        });
+        bodyEl.appendChild(tr);
+    });
+}
+
+function syncRatesToolsUI() {
+    const today = new Date();
+    const weekOut = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+    const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    const nextMonthWeek = new Date(today.getFullYear(), today.getMonth() + 1, 8);
+    const todayKey = formatDateKeyLocal(today);
+    const weekKey = formatDateKeyLocal(weekOut);
+
+    const setDefaultVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && !el.value) el.value = val;
+    };
+    setDefaultVal('ocr-start-date', todayKey);
+    setDefaultVal('ocr-end-date', weekKey);
+    setDefaultVal('cr-source-start', todayKey);
+    setDefaultVal('cr-source-end', weekKey);
+    setDefaultVal('cr-target-start', formatDateKeyLocal(nextMonthStart));
+    setDefaultVal('cr-target-end', formatDateKeyLocal(nextMonthWeek));
+
+    const ocrRoomSel = document.getElementById('ocr-room-select');
+    if (ocrRoomSel) {
+        const prev = ocrRoomSel.value || 'ALL';
+        ocrRoomSel.replaceChildren(new Option('All rooms', 'ALL'));
+        (allRooms || []).forEach(r => {
+            const val = String(r.roomCategoryId || r.roomType || '');
+            if (val) ocrRoomSel.appendChild(new Option(r.roomType || val, val));
+        });
+        ocrRoomSel.value = [...ocrRoomSel.options].some(o => o.value === prev) ? prev : 'ALL';
+    }
+
+    const drr = propertyConfigData?.dynamicRestrictions || {};
+    const assignInput = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = String(val);
+    };
+    const assignCheck = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.checked = Boolean(val);
+    };
+
+    assignInput('drr-min-stay', drr.minStay ?? 1);
+    assignInput('drr-max-stay', drr.maxStay ?? 30);
+    assignInput('drr-cutoff-hours', drr.cutoffHours ?? 2);
+    assignInput('drr-lead-days', drr.leadDays ?? 0);
+    assignCheck('drr-closed-arrival', drr.closedToArrival === true);
+    assignCheck('drr-auto-close', drr.autoCloseOnZero !== false);
+
+    const ppg = propertyConfigData?.guestPricing || {};
+    assignInput('ppg-two-guests', ppg.twoGuestsPct ?? 25);
+    assignInput('ppg-three-guests', ppg.threeGuestsPct ?? 50);
+    assignInput('ppg-four-guests', ppg.fourGuestsPct ?? 75);
+    assignInput('ppg-extra-bed', ppg.extraAdultFee ?? 500);
+
+    const ctr = propertyConfigData?.countryRates || {};
+    assignInput('ctr-market', ctr.market || 'IN');
+    assignInput('ctr-discount', ctr.discountPct ?? 10);
+    assignCheck('ctr-enabled', ctr.enabled === true);
+
+    const mob = propertyConfigData?.mobileRates || {};
+    assignInput('mob-discount', mob.discountPct ?? 10);
+    assignInput('mob-min-nights', mob.minNights ?? 1);
+    assignCheck('mob-enabled', mob.enabled !== false);
+
+    const pol = propertyConfigData?.propertyPolicies || {};
+    assignInput('ch-free-age', pol.minChildAge ?? 6);
+    assignInput('ch-paid-percent', pol.childRatePercent ?? 50);
+    assignCheck('ch-allow-children', pol.allowChildren !== false);
+
+    renderRatePlansEditor();
+    renderValueAddsEditor();
+    renderAvailabilityPlannerTable();
+}
+
+async function savePropertyConfigNode(nodeName, payload, statusElId, successMsg) {
+    const statusEl = document.getElementById(statusElId);
+    if (statusEl) statusEl.textContent = 'Saving…';
+    try {
+        await db.ref(`hotels/${getHotelId()}/property_config/${nodeName}`).set(payload);
+        if (statusEl) statusEl.textContent = successMsg;
+    } catch (err) {
+        if (statusEl) statusEl.textContent = `Save failed: ${err.message}`;
+    }
 }
 
 function getManualStayRange() {
@@ -2223,13 +2497,37 @@ function bindGlobalFunctions() {
                 window.switchSubTab(activeSub);
             }
         } else if (type === 'rates') {
-            const calTab = document.getElementById('tab-pms-grid');
-            if (calTab?.classList.contains('hidden')) {
-                window.switchTab('pms-grid');
+            const calOpen = !document.getElementById('tab-pms-grid')?.classList.contains('hidden');
+            const toolsOpen = !document.getElementById('tab-rates-tools')?.classList.contains('hidden');
+            if (!calOpen && !toolsOpen) {
+                window.switchRatesTool(activeRatesTool || 'calendar');
             }
         }
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
         if (!isOpen) navItem.classList.add('open', 'show-dropdown');
+    };
+
+    window.switchRatesTool = (toolId = 'calendar') => {
+        activeRatesTool = toolId || 'calendar';
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+        document.body.classList.remove('dashboard-theme-active');
+
+        if (activeRatesTool === 'calendar') {
+            document.getElementById('tab-pms-grid')?.classList.remove('hidden');
+            renderMonthlyCalendar();
+        } else {
+            document.getElementById('tab-rates-tools')?.classList.remove('hidden');
+            document.querySelectorAll('.rates-sub-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`rates-sub-${activeRatesTool}`)?.classList.remove('hidden');
+            document.querySelectorAll('.rates-sub-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.ratesTool === activeRatesTool);
+            });
+            syncRatesToolsUI();
+        }
+
+        document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('[data-nav="pms-grid"]').forEach(i => i.classList.add('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     };
 
     window.openManualBooking = () => {
@@ -2706,14 +3004,202 @@ function bindGlobalFunctions() {
         window.open(`https://stay-desk-pms-app.onrender.com/?hotel=${encodeURIComponent(hotelId)}`, '_blank');
     };
 
-    window.pmsShift = (days) => {
-        pmsStartDate = new Date(pmsStartDate.getTime() + days * 86400000);
-        renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+    window.applyBulkOpenCloseRooms = async () => {
+        const startDate = parseDateKeyLocal(document.getElementById('ocr-start-date')?.value);
+        const endDate = parseDateKeyLocal(document.getElementById('ocr-end-date')?.value);
+        const statusEl = document.getElementById('ocr-save-status');
+        if (!startDate || !endDate || endDate < startDate) {
+            if (statusEl) statusEl.textContent = 'Select a valid start and end date range.';
+            return;
+        }
+        const selectedWeekdays = new Set(
+            [...document.querySelectorAll('#ocr-weekdays input:checked')].map(el => Number(el.value))
+        );
+        const roomScope = document.getElementById('ocr-room-select')?.value || 'ALL';
+        const openSelected = document.getElementById('ocr-status-select')?.value !== 'closed';
+        const hotelId = getHotelId();
+        const patch = {};
+        const iter = new Date(startDate.getTime());
+        let count = 0;
+
+        while (iter.getTime() <= endDate.getTime() && count < 366) {
+            if (selectedWeekdays.has(iter.getDay())) {
+                const key = formatDateKeyLocal(iter);
+                const existing = calendarDatesConfig?.[key] || {};
+                if (roomScope === 'ALL') {
+                    patch[`hotels/${hotelId}/property_config/calendarDates/${key}`] = {
+                        ...existing,
+                        isOpen: openSelected
+                    };
+                } else {
+                    const closedRooms = { ...(existing.closedRooms || {}) };
+                    if (openSelected) delete closedRooms[roomScope];
+                    else closedRooms[roomScope] = true;
+                    patch[`hotels/${hotelId}/property_config/calendarDates/${key}`] = {
+                        ...existing,
+                        closedRooms
+                    };
+                }
+                count++;
+            }
+            iter.setDate(iter.getDate() + 1);
+        }
+
+        if (count === 0) {
+            if (statusEl) statusEl.textContent = 'No dates matched the selected weekdays.';
+            return;
+        }
+        if (statusEl) statusEl.textContent = 'Updating room availability…';
+        try {
+            await db.ref().update(patch);
+            if (statusEl) statusEl.textContent = `Updated ${count} date(s) (${openSelected ? 'Open' : 'Closed'}).`;
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Update failed: ${err.message}`;
+        }
     };
 
-    window.pmsToday = () => {
-        pmsStartDate = new Date();
-        renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
+    window.copyRatesToFutureDates = async () => {
+        const srcStart = parseDateKeyLocal(document.getElementById('cr-source-start')?.value);
+        const srcEnd = parseDateKeyLocal(document.getElementById('cr-source-end')?.value);
+        const tgtStart = parseDateKeyLocal(document.getElementById('cr-target-start')?.value);
+        const tgtEnd = parseDateKeyLocal(document.getElementById('cr-target-end')?.value);
+        const statusEl = document.getElementById('cr-save-status');
+        if (!srcStart || !srcEnd || !tgtStart || !tgtEnd || srcEnd < srcStart || tgtEnd < tgtStart) {
+            if (statusEl) statusEl.textContent = 'Please select valid source and target date ranges.';
+            return;
+        }
+
+        const overrideRaw = document.getElementById('cr-override-price')?.value;
+        const overridePrice = overrideRaw !== '' && Number(overrideRaw) > 0 ? Number(overrideRaw) : null;
+        const sourceConfigs = [];
+        const sIter = new Date(srcStart.getTime());
+        while (sIter.getTime() <= srcEnd.getTime() && sourceConfigs.length < 366) {
+            const sKey = formatDateKeyLocal(sIter);
+            sourceConfigs.push(calendarDatesConfig?.[sKey] || {});
+            sIter.setDate(sIter.getDate() + 1);
+        }
+
+        const hotelId = getHotelId();
+        const patch = {};
+        const tIter = new Date(tgtStart.getTime());
+        let idx = 0;
+        while (tIter.getTime() <= tgtEnd.getTime() && idx < 366) {
+            const tKey = formatDateKeyLocal(tIter);
+            const src = sourceConfigs[idx % sourceConfigs.length] || {};
+            const basePrice = overridePrice ?? (Number(src.basePrice) > 0 ? Number(src.basePrice) : getDefaultRoomBasePrice());
+            patch[`hotels/${hotelId}/property_config/calendarDates/${tKey}`] = {
+                ...(calendarDatesConfig?.[tKey] || {}),
+                isOpen: src.isOpen !== false,
+                basePrice,
+                roomsToSell: src.roomsToSell ?? null,
+                ratePlanPrices: {
+                    ...(src.ratePlanPrices || {}),
+                    'Standard Rate': basePrice,
+                    'Early booker rate plan (15+ days)': Math.round(basePrice * 0.9 * 10) / 10
+                }
+            };
+            tIter.setDate(tIter.getDate() + 1);
+            idx++;
+        }
+
+        if (statusEl) statusEl.textContent = 'Copying rates…';
+        try {
+            await db.ref().update(patch);
+            if (statusEl) statusEl.textContent = `Copied rates across ${idx} target date(s).`;
+        } catch (err) {
+            if (statusEl) statusEl.textContent = `Copy failed: ${err.message}`;
+        }
+    };
+
+    window.saveDynamicRestrictions = () => savePropertyConfigNode('dynamicRestrictions', {
+        minStay: Math.max(1, Number(document.getElementById('drr-min-stay')?.value) || 1),
+        maxStay: Math.max(1, Number(document.getElementById('drr-max-stay')?.value) || 30),
+        cutoffHours: Math.max(0, Number(document.getElementById('drr-cutoff-hours')?.value) || 0),
+        leadDays: Math.max(0, Number(document.getElementById('drr-lead-days')?.value) || 0),
+        closedToArrival: Boolean(document.getElementById('drr-closed-arrival')?.checked),
+        autoCloseOnZero: Boolean(document.getElementById('drr-auto-close')?.checked),
+        updatedAt: Date.now()
+    }, 'drr-save-status', 'Dynamic restriction rules saved.');
+
+    window.saveRatePlansConfig = () => {
+        const plans = getActiveRatePlansList().map((plan, idx) => {
+            const activeEl = document.querySelector(`input[data-rp-active-idx="${idx}"]`);
+            const discEl = document.querySelector(`input[data-rp-discount-idx="${idx}"]`);
+            return {
+                ...plan,
+                isActive: activeEl ? activeEl.checked : plan.isActive !== false,
+                discountPct: discEl ? Math.max(0, Math.min(80, Number(discEl.value) || 0)) : (Number(plan.discountPct) || 0)
+            };
+        });
+        return savePropertyConfigNode('ratePlans', plans, 'rp-save-status', 'Rate plans saved.');
+    };
+
+    window.addValueAddItem = async () => {
+        const titleInput = document.getElementById('va-new-title');
+        const priceInput = document.getElementById('va-new-price');
+        const title = titleInput?.value.trim() || '';
+        const statusEl = document.getElementById('va-save-status');
+        if (!title) {
+            if (statusEl) statusEl.textContent = 'Enter a perk title first.';
+            return;
+        }
+        const items = getActiveValueAddsList();
+        items.push({
+            id: `va_${Date.now()}`,
+            title,
+            description: 'Custom property value add',
+            price: Math.max(0, Number(priceInput?.value) || 0),
+            isActive: true
+        });
+        await savePropertyConfigNode('valueAdds', items, 'va-save-status', 'Value add added and saved.');
+        if (titleInput) titleInput.value = '';
+        if (priceInput) priceInput.value = '';
+    };
+
+    window.removeValueAddItem = (idx) => {
+        const items = getActiveValueAddsList().filter((_, i) => i !== idx);
+        return savePropertyConfigNode('valueAdds', items, 'va-save-status', 'Value add removed.');
+    };
+
+    window.saveValueAddsConfig = () => {
+        const items = getActiveValueAddsList().map((item, idx) => {
+            const chk = document.querySelector(`input[data-va-active-idx="${idx}"]`);
+            return { ...item, isActive: chk ? chk.checked : item.isActive === true };
+        });
+        return savePropertyConfigNode('valueAdds', items, 'va-save-status', 'Value adds saved.');
+    };
+
+    window.savePricingPerGuest = () => savePropertyConfigNode('guestPricing', {
+        twoGuestsPct: Math.max(0, Number(document.getElementById('ppg-two-guests')?.value) || 0),
+        threeGuestsPct: Math.max(0, Number(document.getElementById('ppg-three-guests')?.value) || 0),
+        fourGuestsPct: Math.max(0, Number(document.getElementById('ppg-four-guests')?.value) || 0),
+        extraAdultFee: Math.max(0, Number(document.getElementById('ppg-extra-bed')?.value) || 0),
+        updatedAt: Date.now()
+    }, 'ppg-save-status', 'Pricing per guest saved.');
+
+    window.saveCountryRates = () => savePropertyConfigNode('countryRates', {
+        market: document.getElementById('ctr-market')?.value || 'IN',
+        discountPct: Math.max(0, Math.min(60, Number(document.getElementById('ctr-discount')?.value) || 0)),
+        enabled: Boolean(document.getElementById('ctr-enabled')?.checked),
+        updatedAt: Date.now()
+    }, 'ctr-save-status', 'Country rates saved.');
+
+    window.saveMobileRates = () => savePropertyConfigNode('mobileRates', {
+        discountPct: Math.max(0, Math.min(50, Number(document.getElementById('mob-discount')?.value) || 0)),
+        minNights: Math.max(1, Number(document.getElementById('mob-min-nights')?.value) || 1),
+        enabled: Boolean(document.getElementById('mob-enabled')?.checked),
+        updatedAt: Date.now()
+    }, 'mob-save-status', 'Mobile rates saved.');
+
+    window.saveChildRates = () => {
+        const existingPolicies = propertyConfigData?.propertyPolicies || {};
+        return savePropertyConfigNode('propertyPolicies', {
+            ...existingPolicies,
+            minChildAge: Math.max(0, Math.min(17, Number(document.getElementById('ch-free-age')?.value) || 0)),
+            childRatePercent: Math.max(0, Math.min(100, Number(document.getElementById('ch-paid-percent')?.value) || 0)),
+            allowChildren: Boolean(document.getElementById('ch-allow-children')?.checked),
+            updatedAt: Date.now()
+        }, 'ch-save-status', 'Child rates saved.');
     };
 
     window.selectCalendarDate = (dateKey, isShift = false) => {
@@ -2824,19 +3310,6 @@ function bindGlobalFunctions() {
         calSelectedStart = todayKey;
         calSelectedEnd = todayKey;
         renderMonthlyCalendar();
-    };
-
-    window.switchCalendarView = (mode) => {
-        calViewMode = mode === 'matrix' ? 'matrix' : 'monthly';
-        const modeSelect = document.getElementById('cal-view-mode');
-        if (modeSelect && modeSelect.value !== calViewMode) modeSelect.value = calViewMode;
-        document.getElementById('cal-monthly-workspace')?.classList.toggle('hidden', calViewMode !== 'monthly');
-        document.getElementById('cal-matrix-container')?.classList.toggle('hidden', calViewMode !== 'matrix');
-        if (calViewMode === 'matrix') {
-            renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
-        } else {
-            renderMonthlyCalendar();
-        }
     };
 
     window.toggleMoreFilters = () => {

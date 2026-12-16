@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-11">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-13">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -99,9 +99,17 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                     <span>Rates &amp; Availability</span>
                     <div class="dropdown-content">
-                        <div class="dropdown-item" onclick="switchTab('pms-grid'); switchCalendarView('monthly')">Calendar</div>
-                        <div class="dropdown-item" onclick="switchTab('pms-grid'); switchCalendarView('matrix')">Room Matrix / Availability</div>
-                        <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('room-details')">Open / Close Rooms</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('calendar')">Calendar</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('open-close-rooms')">Open/close rooms</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('copy-rates')">Copy rates to future dates</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('dynamic-restrictions')">Dynamic Restriction Rules</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('rate-plans')">Rate plans</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('value-adds')">Value adds</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('availability-planner')">Availability planner</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('pricing-per-guest')">Pricing per guest</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('country-rates')">Country rates</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('mobile-rates')">Mobile rates</div>
+                        <div class="dropdown-item" onclick="switchRatesTool('child-rates')">Child rates</div>
                     </div>
                 </div>
                 <div class="nav-item" data-nav="reservations" onclick="switchTab('reservations')">
@@ -552,11 +560,7 @@
                     <button type="button" class="btn btn-outline btn-sm" onclick="calGoToday()">Today</button>
                 </div>
                 <div class="cal-toolbar-right">
-                    <label class="sr-only" for="cal-view-mode">Calendar view</label>
-                    <select id="cal-view-mode" class="cal-select" onchange="switchCalendarView(this.value)">
-                        <option value="monthly" selected>Monthly view</option>
-                        <option value="matrix">Room matrix view</option>
-                    </select>
+                    <span class="cal-toolbar-badge">3-Month Live Calendar</span>
                 </div>
             </div>
 
@@ -636,29 +640,333 @@
                     </div>
                 </aside>
             </div>
+        </section>
 
-            <div id="cal-matrix-container" class="hidden">
-                <div class="calendar-controls-v2">
-                    <div class="ctrl-left">
-                        <button class="ctrl-btn" onclick="pmsShift(-30)">«</button>
-                        <button class="ctrl-btn" onclick="pmsShift(-7)">‹</button>
-                        <button class="ctrl-btn-text" onclick="pmsToday()"><span class="icon-bookmark">🔖</span> Today</button>
-                        <button class="ctrl-btn" onclick="pmsShift(7)">›</button>
-                        <button class="ctrl-btn" onclick="pmsShift(30)">»</button>
+        <!-- SECTION: RATES & AVAILABILITY SUB-TOOLS (OPEN/CLOSE, COPY RATES, PLANS, DISCOUNTS) -->
+        <section id="tab-rates-tools" class="tab-pane hidden">
+            <div class="rates-tools-subnav apk-glass-card">
+                <button type="button" class="rates-sub-pill" data-rates-tool="calendar" onclick="switchRatesTool('calendar')">Calendar</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="open-close-rooms" onclick="switchRatesTool('open-close-rooms')">Open/close rooms</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="copy-rates" onclick="switchRatesTool('copy-rates')">Copy rates to future dates</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="dynamic-restrictions" onclick="switchRatesTool('dynamic-restrictions')">Dynamic Restriction Rules</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="rate-plans" onclick="switchRatesTool('rate-plans')">Rate plans</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="value-adds" onclick="switchRatesTool('value-adds')">Value adds</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="availability-planner" onclick="switchRatesTool('availability-planner')">Availability planner</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="pricing-per-guest" onclick="switchRatesTool('pricing-per-guest')">Pricing per guest</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="country-rates" onclick="switchRatesTool('country-rates')">Country rates</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="mobile-rates" onclick="switchRatesTool('mobile-rates')">Mobile rates</button>
+                <button type="button" class="rates-sub-pill" data-rates-tool="child-rates" onclick="switchRatesTool('child-rates')">Child rates</button>
+            </div>
+
+            <!-- 1. Open/close rooms -->
+            <div id="rates-sub-open-close-rooms" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Open / close rooms</h2>
+                            <p>Bulk open or close inventory across a date range and weekdays (synced with calendarDates).</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="ocr-start-date">From date</label>
+                            <input id="ocr-start-date" type="date" class="form-input-text">
+                        </div>
+                        <div class="form-group">
+                            <label for="ocr-end-date">To date</label>
+                            <input id="ocr-end-date" type="date" class="form-input-text">
+                        </div>
+                        <div class="form-group">
+                            <label for="ocr-room-select">Room category</label>
+                            <select id="ocr-room-select" class="form-select">
+                                <option value="ALL">All rooms</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ocr-status-select">Status</label>
+                            <select id="ocr-status-select" class="form-select">
+                                <option value="open">Open for bookings</option>
+                                <option value="closed">Close rooms (Stop sell)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rates-weekday-wrap">
+                        <span class="cal-editor-label">Apply on weekdays</span>
+                        <div class="rates-weekday-chips" id="ocr-weekdays">
+                            <label><input type="checkbox" value="1" checked> Mon</label>
+                            <label><input type="checkbox" value="2" checked> Tue</label>
+                            <label><input type="checkbox" value="3" checked> Wed</label>
+                            <label><input type="checkbox" value="4" checked> Thu</label>
+                            <label><input type="checkbox" value="5" checked> Fri</label>
+                            <label><input type="checkbox" value="6" checked> Sat</label>
+                            <label><input type="checkbox" value="0" checked> Sun</label>
+                        </div>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="ocr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="applyBulkOpenCloseRooms()">Apply Changes</button>
                     </div>
                 </div>
+            </div>
 
-                <div class="timeline-container">
-                    <div class="timeline-scroll-sync">
-                        <div class="timeline-header">
-                            <div class="timeline-sidebar-placeholder"></div>
-                            <div class="timeline-months-row" id="pms-months-header"></div>
+            <!-- 2. Copy rates to future dates -->
+            <div id="rates-sub-copy-rates" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Copy rates to future dates</h2>
+                            <p>Copy base nightly rates, open status, and availability from a source date range to future dates.</p>
                         </div>
-                        <div class="timeline-days-header">
-                            <div class="timeline-sidebar-placeholder"></div>
-                            <div class="timeline-days-row" id="pms-days-header"></div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="cr-source-start">Source start date</label>
+                            <input id="cr-source-start" type="date" class="form-input-text">
                         </div>
-                        <div class="timeline-body" id="pms-timeline-content"></div>
+                        <div class="form-group">
+                            <label for="cr-source-end">Source end date</label>
+                            <input id="cr-source-end" type="date" class="form-input-text">
+                        </div>
+                        <div class="form-group">
+                            <label for="cr-target-start">Target start date</label>
+                            <input id="cr-target-start" type="date" class="form-input-text">
+                        </div>
+                        <div class="form-group">
+                            <label for="cr-target-end">Target end date</label>
+                            <input id="cr-target-end" type="date" class="form-input-text">
+                        </div>
+                    </div>
+                    <div class="rates-form-grid" style="margin-top:12px;">
+                        <div class="form-group">
+                            <label for="cr-override-price">Rate adjustment (optional ₹ base override)</label>
+                            <input id="cr-override-price" type="number" min="0" step="1" class="form-input-text" placeholder="Leave blank to copy source date prices">
+                        </div>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="cr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="copyRatesToFutureDates()">Copy Yearly Rates</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Dynamic Restriction Rules -->
+            <div id="rates-sub-dynamic-restrictions" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Dynamic Restriction Rules</h2>
+                            <p>Configure automatic minimum stay, advance notice, and cutoff window rules.</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="drr-min-stay">Minimum length of stay (nights)</label>
+                            <input id="drr-min-stay" type="number" min="1" max="30" class="form-input-text" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label for="drr-max-stay">Maximum length of stay (nights)</label>
+                            <input id="drr-max-stay" type="number" min="1" max="90" class="form-input-text" value="30">
+                        </div>
+                        <div class="form-group">
+                            <label for="drr-cutoff-hours">Same-day booking cutoff (hours before check-in)</label>
+                            <input id="drr-cutoff-hours" type="number" min="0" max="24" class="form-input-text" value="2">
+                        </div>
+                        <div class="form-group">
+                            <label for="drr-lead-days">Minimum advance booking (days)</label>
+                            <input id="drr-lead-days" type="number" min="0" max="365" class="form-input-text" value="0">
+                        </div>
+                    </div>
+                    <div class="rates-toggle-row">
+                        <label><input id="drr-closed-arrival" type="checkbox"> Close to arrival (CTA) on sold-out weekends</label>
+                        <label><input id="drr-auto-close" type="checkbox" checked> Auto-close room category when inventory reaches 0</label>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="drr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveDynamicRestrictions()">Save Rules</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Rate plans -->
+            <div id="rates-sub-rate-plans" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Rate plans</h2>
+                            <p>Manage Standard, Non-refundable, Early Booker, and Weekly rate plans.</p>
+                        </div>
+                    </div>
+                    <div id="rate-plans-list" class="rates-plan-grid"></div>
+                    <div class="rates-tool-actions">
+                        <span id="rp-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveRatePlansConfig()">Save Rate Plans</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Value adds -->
+            <div id="rates-sub-value-adds" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Value adds</h2>
+                            <p>Offer complimentary or add-on perks (breakfast, airport pickup, early check-in).</p>
+                        </div>
+                    </div>
+                    <div id="value-adds-list" class="rates-plan-grid"></div>
+                    <div class="rates-add-inline">
+                        <input id="va-new-title" type="text" class="form-input-text" placeholder="Perk title (e.g. Complimentary Breakfast)" aria-label="New value add title">
+                        <input id="va-new-price" type="number" min="0" class="form-input-text" placeholder="Price ₹ (0 for Free)" aria-label="New value add price" style="max-width:160px;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addValueAddItem()">+ Add</button>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="va-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveValueAddsConfig()">Save Value Adds</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Availability planner -->
+            <div id="rates-sub-availability-planner" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Availability planner</h2>
+                            <p>Next 14 days inventory breakdown per room category (Total, Booked, Available to sell).</p>
+                        </div>
+                    </div>
+                    <div class="ledger-table-wrap">
+                        <table class="table-reservations ledger-table">
+                            <thead id="avail-planner-head"></thead>
+                            <tbody id="avail-planner-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7. Pricing per guest -->
+            <div id="rates-sub-pricing-per-guest" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Pricing per guest</h2>
+                            <p>Adjust occupancy-based pricing multipliers relative to the 1-guest base rate.</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="ppg-two-guests">2 Guests adjustment (%)</label>
+                            <input id="ppg-two-guests" type="number" min="0" max="200" step="1" class="form-input-text" value="25">
+                        </div>
+                        <div class="form-group">
+                            <label for="ppg-three-guests">3 Guests adjustment (%)</label>
+                            <input id="ppg-three-guests" type="number" min="0" max="300" step="1" class="form-input-text" value="50">
+                        </div>
+                        <div class="form-group">
+                            <label for="ppg-four-guests">4 Guests adjustment (%)</label>
+                            <input id="ppg-four-guests" type="number" min="0" max="400" step="1" class="form-input-text" value="75">
+                        </div>
+                        <div class="form-group">
+                            <label for="ppg-extra-bed">Extra adult charge (₹ / night)</label>
+                            <input id="ppg-extra-bed" type="number" min="0" step="50" class="form-input-text" value="500">
+                        </div>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="ppg-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="savePricingPerGuest()">Save Guest Pricing</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 8. Country rates -->
+            <div id="rates-sub-country-rates" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Country rates</h2>
+                            <p>Target specific domestic or international traveler markets with promotional discounts.</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="ctr-market">Target market / country</label>
+                            <select id="ctr-market" class="form-select">
+                                <option value="IN">India (Domestic)</option>
+                                <option value="US">United States</option>
+                                <option value="GB">United Kingdom</option>
+                                <option value="AE">United Arab Emirates</option>
+                                <option value="INTL">All International Markets</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ctr-discount">Discount (%)</label>
+                            <input id="ctr-discount" type="number" min="0" max="60" step="1" class="form-input-text" value="10">
+                        </div>
+                    </div>
+                    <div class="rates-toggle-row">
+                        <label><input id="ctr-enabled" type="checkbox"> Enable targeted country rate</label>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="ctr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveCountryRates()">Save Country Rate</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 9. Mobile rates -->
+            <div id="rates-sub-mobile-rates" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Mobile rates</h2>
+                            <p>Boost direct app and mobile web bookings with an exclusive mobile-only discount.</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="mob-discount">Mobile discount (%)</label>
+                            <input id="mob-discount" type="number" min="5" max="50" step="1" class="form-input-text" value="10">
+                        </div>
+                        <div class="form-group">
+                            <label for="mob-min-nights">Minimum nights</label>
+                            <input id="mob-min-nights" type="number" min="1" max="14" step="1" class="form-input-text" value="1">
+                        </div>
+                    </div>
+                    <div class="rates-toggle-row">
+                        <label><input id="mob-enabled" type="checkbox" checked> Activate Mobile Rate (shown with Mobile badge)</label>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="mob-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveMobileRates()">Save Mobile Rate</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10. Child rates -->
+            <div id="rates-sub-child-rates" class="rates-sub-pane hidden">
+                <div class="apk-glass-panel rates-tool-card">
+                    <div class="rates-tool-head">
+                        <div>
+                            <h2>Child rates</h2>
+                            <p>Define free stay age limits and discounted child pricing rules.</p>
+                        </div>
+                    </div>
+                    <div class="rates-form-grid">
+                        <div class="form-group">
+                            <label for="ch-free-age">Children stay free up to age (years)</label>
+                            <input id="ch-free-age" type="number" min="0" max="17" step="1" class="form-input-text" value="6">
+                        </div>
+                        <div class="form-group">
+                            <label for="ch-paid-percent">Chargeable child rate (% of adult rate)</label>
+                            <input id="ch-paid-percent" type="number" min="0" max="100" step="5" class="form-input-text" value="50">
+                        </div>
+                    </div>
+                    <div class="rates-toggle-row">
+                        <label><input id="ch-allow-children" type="checkbox" checked> Children of all ages are welcome</label>
+                    </div>
+                    <div class="rates-tool-actions">
+                        <span id="ch-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveChildRates()">Save Child Rates</button>
                     </div>
                 </div>
             </div>
@@ -1206,7 +1514,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-12"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-13"></script>
 </body>
 
 </html>
