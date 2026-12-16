@@ -3038,6 +3038,13 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
 }
 
 /* NOTIFICATIONS */
+.finance-range-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 .apk-notifications-list {
     display: flex;
     flex-direction: column;

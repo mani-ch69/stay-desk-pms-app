@@ -7,9 +7,8 @@ import {
     getStorage,
     createEmailAccount,
     signInWithEmail,
-    signInWithGoogle,
     signOut
-} from './services/firebaseService.js?v=apk-redesign-1';
+} from './services/firebaseService.js?v=apk-redesign-6';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -29,6 +28,9 @@ import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUt
 let allRooms = [];
 let allBookings = [];
 let allNotifications = [];
+let allReviews = [];
+let allInboxMessages = [];
+let financeRange = 'This Month';
 let pmsStartDate = new Date();
 let activeFirebaseUserId = null;
 let hotelSetupUserId = null;
@@ -158,7 +160,7 @@ window.onload = () => {
 
     auth.onAuthStateChanged(user => {
         const isAdminUser = Boolean(user && !user.isAnonymous &&
-            user.providerData.some(provider => ['google.com', 'password'].includes(provider.providerId)));
+            user.providerData.some(provider => provider.providerId === 'password'));
         const header = document.querySelector('.header-main');
         const main = document.querySelector('main.container');
         const bottomNav = document.getElementById('mobile-bottom-nav');
@@ -588,13 +590,11 @@ function updateProfileMenu(user) {
     const nameElement = document.getElementById('profile-display-name');
     const emailElement = document.getElementById('profile-email');
     const avatarElement = document.getElementById('profile-avatar');
-    const signInButton = document.getElementById('google-sign-in');
     const signOutButton = document.getElementById('google-sign-out');
 
     const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : '';
     if (nameElement) nameElement.textContent = user ? resolvedName : 'Not signed in';
     if (emailElement) emailElement.textContent = user ? (user.email || 'Signed in') : 'Sign in to connect your account';
-    if (signInButton) signInButton.classList.toggle('hidden', Boolean(user));
     if (signOutButton) signOutButton.classList.toggle('hidden', !user);
 
     if (avatarElement) {
@@ -692,34 +692,205 @@ function updateGeneralInfoPanel(d, hotelId) {
 function renderNotificationsPanel(notifications) {
     const container = document.getElementById('notifications-list-container');
     const badge = document.getElementById('unread-notifications-badge');
+    const inboxBadge = document.getElementById('inbox-nav-badge');
     const unreadCount = notifications.filter(n => !n.isRead && !n.read).length;
 
     if (badge) {
         badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
         badge.classList.toggle('hidden', unreadCount === 0);
     }
+    if (inboxBadge) {
+        inboxBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        inboxBadge.classList.toggle('hidden', unreadCount === 0);
+    }
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const cardsMarkup = notifications.length === 0
+        ? `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No notifications yet.</div>`
+        : notifications.map(n => {
+            const unread = !n.isRead && !n.read;
+            const ts = n.timestamp ? new Date(Number(n.timestamp)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+            return `
+                <article class="apk-notif-card${unread ? ' is-unread' : ''}" onclick="markNotificationAsRead('${esc(n.id || '')}')">
+                    <div class="apk-notif-dot${unread ? ' is-active' : ''}"></div>
+                    <div class="apk-notif-body">
+                        <div class="apk-notif-top">
+                            <strong>${esc(n.title || 'Booking Alert')}</strong>
+                            <small>${esc(ts)}</small>
+                        </div>
+                        <p>${esc(n.message || n.body || '')}</p>
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+    if (container) container.innerHTML = cardsMarkup;
+    renderInboxPanel();
+}
+
+function renderInboxPanel() {
+    const container = document.getElementById('inbox-list-container');
+    if (!container) return;
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    const combined = [
+        ...allInboxMessages.map(m => ({
+            id: m.id || '',
+            title: m.guestName ? `Message from ${m.guestName}` : (m.title || 'Guest Message'),
+            message: m.message || m.text || m.body || '',
+            timestamp: Number(m.timestamp) || 0,
+            unread: !m.isRead && !m.read,
+            isMessage: true
+        })),
+        ...allNotifications.map(n => ({
+            id: n.id || '',
+            title: n.title || 'Reservation Alert',
+            message: n.message || n.body || '',
+            timestamp: Number(n.timestamp) || 0,
+            unread: !n.isRead && !n.read,
+            isMessage: false
+        }))
+    ].sort((a, b) => b.timestamp - a.timestamp);
+
+    if (combined.length === 0) {
+        container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No messages or alerts yet.</div>`;
+        return;
+    }
+
+    container.innerHTML = combined.map(item => {
+        const ts = item.timestamp ? new Date(item.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        const clickHandler = !item.isMessage && item.id ? `onclick="markNotificationAsRead('${esc(item.id)}')"` : '';
+        return `
+            <article class="apk-notif-card${item.unread ? ' is-unread' : ''}" ${clickHandler}>
+                <div class="apk-notif-dot${item.unread ? ' is-active' : ''}"></div>
+                <div class="apk-notif-body">
+                    <div class="apk-notif-top">
+                        <strong>${esc(item.title)}</strong>
+                        <small>${esc(ts)}</small>
+                    </div>
+                    <p>${esc(item.message)}</p>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function renderReviewsPanel(reviews) {
+    const container = document.getElementById('reviews-list-container');
+    const avgEl = document.getElementById('reviews-avg-rating');
+    const totalEl = document.getElementById('reviews-total-count');
+    const fiveEl = document.getElementById('reviews-five-star-count');
+
+    const total = reviews.length;
+    const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    const fiveStars = reviews.filter(r => Math.round(Number(r.rating) || 0) >= 5).length;
+    if (avgEl) avgEl.textContent = total > 0 ? `${(sum / total).toFixed(1)} / 5` : '—';
+    if (totalEl) totalEl.textContent = String(total);
+    if (fiveEl) fiveEl.textContent = String(fiveStars);
 
     if (!container) return;
-    if (notifications.length === 0) {
-        container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No notifications yet.</div>`;
+    if (total === 0) {
+        container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No guest reviews submitted yet.</div>`;
         return;
     }
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    container.innerHTML = notifications.map(n => {
-        const unread = !n.isRead && !n.read;
-        const ts = n.timestamp ? new Date(Number(n.timestamp)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    container.innerHTML = reviews.map(r => {
+        const rating = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 5)));
+        const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+        const ts = r.timestamp ? new Date(Number(r.timestamp)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
         return `
-            <article class="apk-notif-card${unread ? ' is-unread' : ''}" onclick="markNotificationAsRead('${esc(n.id || '')}')">
-                <div class="apk-notif-dot${unread ? ' is-active' : ''}"></div>
+            <article class="apk-notif-card">
                 <div class="apk-notif-body">
                     <div class="apk-notif-top">
-                        <strong>${esc(n.title || 'Booking Alert')}</strong>
+                        <strong>${esc(r.guestName || 'Guest')} · <span style="color:#F59E0B;">${stars}</span></strong>
                         <small>${esc(ts)}</small>
                     </div>
-                    <p>${esc(n.message || n.body || '')}</p>
+                    <p>${esc(r.comment || r.review || 'No comment provided.')}</p>
                 </div>
             </article>
+        `;
+    }).join('');
+}
+
+function renderFinanceTab() {
+    const tbody = document.getElementById('finance-transactions-body');
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const start30Days = startOfToday - (30 * 86400000);
+
+    const filtered = (allBookings || []).filter(b => {
+        const status = String(b.status || 'BOOKED').toUpperCase();
+        if (status === 'CANCELLED' || status === 'CANCELED') return false;
+        const ts = Number(b.checkInDate) || Number(b.timestamp) || 0;
+        if (financeRange === 'Today') return ts >= startOfToday;
+        if (financeRange === 'This Month') return ts >= startOfMonth;
+        if (financeRange === 'Last 30 Days') return ts >= start30Days;
+        return true;
+    }).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+    let totalRevenue = 0;
+    let totalCollected = 0;
+    let totalPending = 0;
+    let totalGst = 0;
+
+    filtered.forEach(b => {
+        const nights = b.checkInDate && b.checkOutDate
+            ? Math.max(1, Math.round((Number(b.checkOutDate) - Number(b.checkInDate)) / 86400000))
+            : 1;
+        const rent = Number(b.roomRent) || 0;
+        const subtotal = rent * nights * Math.max(1, Number(b.roomQuantity) || 1);
+        const gstRate = rent <= 1000 ? 0 : rent <= 7500 ? 0.05 : 0.18;
+        const gstVal = Number(b.gstAmount) || (subtotal * gstRate);
+        const total = Number(b.totalAmount) > 0 ? Number(b.totalAmount) : Math.max(0, subtotal + gstVal - (Number(b.discount) || 0));
+        const paid = Number(b.advancePaid) || 0;
+        totalRevenue += total;
+        totalCollected += paid;
+        totalPending += Math.max(0, total - paid);
+        totalGst += gstVal;
+    });
+
+    const fmt = v => `₹ ${Math.round(v).toLocaleString('en-IN')}`;
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    setText('finance-total-revenue', fmt(totalRevenue));
+    setText('finance-total-collected', fmt(totalCollected));
+    setText('finance-total-pending', fmt(totalPending));
+    setText('finance-total-gst', fmt(totalGst));
+
+    document.querySelectorAll('.finance-range-btn').forEach(btn => {
+        const active = btn.dataset.range === financeRange;
+        btn.classList.toggle('btn-primary', active);
+        btn.classList.toggle('is-active', active);
+        btn.classList.toggle('btn-outline', !active);
+    });
+
+    if (!tbody) return;
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="ledger-empty-state">No transactions found for ${financeRange}.</td></tr>`;
+        return;
+    }
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    tbody.innerHTML = filtered.map(b => {
+        const total = Number(b.totalAmount) || 0;
+        const paid = Number(b.advancePaid) || 0;
+        const due = Math.max(0, total - paid);
+        const dateStr = b.checkInDate ? new Date(Number(b.checkInDate)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+        return `
+            <tr>
+                <td><b>#${esc(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b></td>
+                <td><strong>${esc(b.guestName || 'Guest')}</strong><br><small class="ledger-muted">${esc(b.guestPhone || '')}</small></td>
+                <td>${esc(b.roomType || b.roomCategoryId || 'Room')}</td>
+                <td>${esc(dateStr)}</td>
+                <td><strong>₹${Math.round(total).toLocaleString('en-IN')}</strong></td>
+                <td class="ledger-paid">₹${Math.round(paid).toLocaleString('en-IN')}</td>
+                <td class="${due > 0 ? 'ledger-due' : 'ledger-paid'}">₹${Math.round(due).toLocaleString('en-IN')}</td>
+                <td><span class="ledger-status ${due <= 0 ? 'ledger-status-confirmed' : 'ledger-status-pending'}">${due <= 0 ? 'Settled' : 'Pending'}</span></td>
+            </tr>
         `;
     }).join('');
 }
@@ -806,6 +977,7 @@ function startRealtimeSync() {
         renderDashboardFeed();
         applyReservationFilters();
         filterGuestLedger();
+        renderFinanceTab();
         renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
     });
 
@@ -817,6 +989,25 @@ function startRealtimeSync() {
         }
         allNotifications.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
         renderNotificationsPanel(allNotifications);
+    });
+
+    // Guest Messages (Inbox)
+    watchRealtime(db.ref(`hotels/${hotelId}/messages`), snap => {
+        allInboxMessages = [];
+        if (snap.exists()) {
+            snap.forEach(c => allInboxMessages.push({ ...c.val(), id: c.val().id || c.key }));
+        }
+        renderInboxPanel();
+    });
+
+    // Guest Reviews
+    watchRealtime(db.ref(`hotels/${hotelId}/reviews`), snap => {
+        allReviews = [];
+        if (snap.exists()) {
+            snap.forEach(c => allReviews.push({ ...c.val(), id: c.val().id || c.key }));
+        }
+        allReviews.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        renderReviewsPanel(allReviews);
     });
 }
 
@@ -1116,10 +1307,14 @@ function stopRealtimeSync() {
     allRooms = [];
     allBookings = [];
     allNotifications = [];
+    allReviews = [];
+    allInboxMessages = [];
     renderDashboardStats(allBookings, allRooms);
     renderRoomDetails(allRooms, document.getElementById('room-details-container'));
     renderDashboardFeed();
     renderNotificationsPanel(allNotifications);
+    renderReviewsPanel(allReviews);
+    renderFinanceTab();
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
     renderGuestLedger(allBookings);
     renderPmsGrid(document.getElementById('pms-timeline-content'), allRooms, allBookings, pmsStartDate);
@@ -1348,8 +1543,8 @@ function bindGlobalFunctions() {
         if (title) title.textContent = isSignup ? 'Create your Stay Desk account' : 'Log in to Stay Desk';
         if (description) {
             description.textContent = isSignup
-                ? 'Create an account with your email and password, or continue with Google.'
-                : 'Log in with your email and password, or continue with Google.';
+                ? 'Create an account with your email and password.'
+                : 'Log in with your email and password.';
         }
         showProfileAuthMessage('');
     };
@@ -1457,24 +1652,6 @@ function bindGlobalFunctions() {
         const isOpening = menu.classList.contains('hidden');
         menu.classList.toggle('hidden', !isOpening);
         trigger.setAttribute('aria-expanded', String(isOpening));
-    };
-
-    window.loginWithGoogle = async () => {
-        showProfileAuthMessage('Connecting to Google…');
-        const signInButton = document.getElementById('google-sign-in');
-        if (signInButton) signInButton.disabled = true;
-
-        try {
-            await signInWithGoogle();
-            showProfileAuthMessage('');
-            document.getElementById('profile-dropdown')?.classList.add('hidden');
-            document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
-        } catch (error) {
-            console.error("Google Sign-In Error:", error);
-            showProfileAuthMessage(`Google sign-in failed: ${error.message}`);
-        } finally {
-            if (signInButton) signInButton.disabled = false;
-        }
     };
 
     window.logoutFromApp = async () => {
@@ -1586,6 +1763,11 @@ function bindGlobalFunctions() {
         try {
             await db.ref(`hotels/${hotelId}/notifications/${notifId}`).update({ isRead: true });
         } catch (_) { /* ignore */ }
+    };
+
+    window.setFinanceRange = (range) => {
+        financeRange = range || 'This Month';
+        renderFinanceTab();
     };
 
     window.markAllNotificationsAsRead = async () => {

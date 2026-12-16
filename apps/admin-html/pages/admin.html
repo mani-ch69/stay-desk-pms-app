@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-5">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-7">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -82,10 +82,6 @@
                             <small id="profile-hotel-id" class="profile-hotel-id-tag">ID: —</small>
                         </div>
                         <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
-                        <button id="google-sign-in" class="google-sign-in" type="button" onclick="loginWithGoogle()">
-                            <span class="google-mark" aria-hidden="true">G</span>
-                            <span>Continue with Google</span>
-                        </button>
                         <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
                     </div>
                 </div>
@@ -127,6 +123,18 @@
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('your-profile')">Your Profile</div>
                         <div class="dropdown-item" onclick="switchTab('property-detail'); switchSubTab('messaging')">Messaging Preferences</div>
                     </div>
+                </div>
+                <div class="nav-item" data-nav="inbox" onclick="switchTab('inbox')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    <span>Inbox <span id="inbox-nav-badge" class="badge-nav hidden">0</span></span>
+                </div>
+                <div class="nav-item" data-nav="reviews" onclick="switchTab('reviews')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                    <span>Guest Reviews</span>
+                </div>
+                <div class="nav-item" data-nav="finance" onclick="switchTab('finance')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <span>Finance</span>
                 </div>
                 <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
@@ -173,11 +181,6 @@
                     </form>
                     <p class="auth-mode-switch">Already have an account? <button type="button" onclick="switchAuthMode('login')">Log in</button></p>
                 </div>
-                <div class="auth-divider"><span>or</span></div>
-                <button class="btn btn-outline auth-google-button" type="button" onclick="loginWithGoogle()">
-                    <span class="google-mark" aria-hidden="true">G</span>
-                    Continue with Google
-                </button>
                 <div id="auth-page-message" class="auth-page-message" role="status" aria-live="polite"></div>
             </div>
         </div>
@@ -822,6 +825,127 @@
                 <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No notifications yet.</div>
             </div>
         </section>
+
+        <!-- SECTION: INBOX -->
+        <section id="tab-inbox" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">GUEST COMMUNICATION</span>
+                    <h1>Inbox</h1>
+                    <p>Reservation messages, booking alerts, and guest inquiries.</p>
+                </div>
+                <button class="btn btn-outline btn-sm" type="button" onclick="markAllNotificationsAsRead()">Mark all as read</button>
+            </div>
+            <div id="inbox-list-container" class="apk-notifications-list">
+                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No messages or alerts yet.</div>
+            </div>
+        </section>
+
+        <!-- SECTION: GUEST REVIEWS -->
+        <section id="tab-reviews" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">FEEDBACK &amp; EXPERIENCE</span>
+                <h1>Guest Reviews</h1>
+                <p>Monitor verified guest ratings and feedback for your property.</p>
+            </div>
+            <div class="ledger-summary-grid">
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-amber">★</span>
+                    <div><label>Average Rating</label><strong id="reviews-avg-rating">—</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-blue">R</span>
+                    <div><label>Total Reviews</label><strong id="reviews-total-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-green">5★</span>
+                    <div><label>5-Star Reviews</label><strong id="reviews-five-star-count">0</strong></div>
+                </div>
+            </div>
+            <div id="reviews-list-container" class="apk-notifications-list">
+                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No guest reviews submitted yet.</div>
+            </div>
+        </section>
+
+        <!-- SECTION: FINANCE -->
+        <section id="tab-finance" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">PAYMENTS &amp; REPORTS</span>
+                    <h1>Finance</h1>
+                    <p>Revenue summary, advance collections, pending balances, and GST overview.</p>
+                </div>
+                <div class="finance-range-chips" role="group" aria-label="Finance date range">
+                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Today" onclick="setFinanceRange('Today')">Today</button>
+                    <button type="button" class="btn btn-primary btn-sm finance-range-btn is-active" data-range="This Month" onclick="setFinanceRange('This Month')">This Month</button>
+                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Last 30 Days" onclick="setFinanceRange('Last 30 Days')">Last 30 Days</button>
+                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="All Time" onclick="setFinanceRange('All Time')">All Time</button>
+                </div>
+            </div>
+
+            <div class="stats-grid" style="margin-bottom: 20px;">
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-blue">📈</div>
+                    <div class="stat-content">
+                        <label>Total Revenue</label>
+                        <h3 id="finance-total-revenue">₹ 0</h3>
+                        <span class="trend-neutral">Gross bookings</span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-green">✓</div>
+                    <div class="stat-content">
+                        <label>Collected</label>
+                        <h3 id="finance-total-collected">₹ 0</h3>
+                        <span class="trend-up">Payments received</span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-red">⏳</div>
+                    <div class="stat-content">
+                        <label>Outstanding</label>
+                        <h3 id="finance-total-pending">₹ 0</h3>
+                        <span class="trend-down">Balance due</span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-indigo">🧾</div>
+                    <div class="stat-content">
+                        <label>Estimated GST</label>
+                        <h3 id="finance-total-gst">₹ 0</h3>
+                        <span class="trend-neutral">Tax component</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-ui ledger-card">
+                <div class="ledger-toolbar">
+                    <div>
+                        <h2>Transactions</h2>
+                        <p>Booking payments and settlement status.</p>
+                    </div>
+                </div>
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Booking #</th>
+                                <th>Guest</th>
+                                <th>Room</th>
+                                <th>Check-in</th>
+                                <th>Total</th>
+                                <th>Paid</th>
+                                <th>Balance Due</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="finance-transactions-body">
+                            <tr><td colspan="8" class="ledger-empty-state">No transactions found.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- MOBILE BOTTOM BAR (5-SLOT NAVIGATION) -->
@@ -973,7 +1097,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-5"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-7"></script>
 </body>
 
 </html>

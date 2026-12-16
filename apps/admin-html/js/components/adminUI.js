@@ -1,4 +1,4 @@
-import { db, getHotelId } from '../services/firebaseService.js?v=apk-redesign-1';
+import { db, getHotelId } from '../services/firebaseService.js?v=apk-redesign-6';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
 
 const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
