@@ -473,10 +473,8 @@ export function renderRoomDetails(allRooms, container) {
         const roomCategoryArgument = escapeRoomField(JSON.stringify(roomCategoryId));
         const available = room.isAvailable !== false;
         const bedType = escapeRoomField(room.bedType || 'Not set');
-        const basePriceNum = Number(room.basePrice ?? room.price);
-        const priceLabel = Number.isFinite(basePriceNum) && basePriceNum > 0
-            ? `₹${basePriceNum.toLocaleString('en-IN')} / night`
-            : 'Not set';
+        const cleanRoomNum = String(room.roomNumber || '').replace(/^Room\s+/i, '').trim();
+        const roomNumLabel = cleanRoomNum ? escapeRoomField(`Room ${cleanRoomNum}`) : 'Not set';
         const amenities = normalizeRoomAmenities(room.amenities);
         const amenityMarkup = ROOM_AMENITIES
             .filter(amenity => amenities[amenity.id])
@@ -492,8 +490,8 @@ export function renderRoomDetails(allRooms, container) {
                     </div>
                 </div>
                 <div class="room-card-content" style="padding: 16px;">
+                    <div class="stat-row" style="margin-bottom: 6px;">Room Number: <b>${roomNumLabel}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Total Units: <b>${room.totalUnits || 1} rooms</b></div>
-                    <div class="stat-row" style="margin-bottom: 6px;">Base Price: <b>${priceLabel}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests per room</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Bed Type: <b>${bedType}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Room Size: <b>${room.roomSize ? `${room.roomSize} sq. ft.` : 'Not set'}</b></div>
