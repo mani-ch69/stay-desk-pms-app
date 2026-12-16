@@ -2648,6 +2648,28 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     margin-bottom: 20px;
 }
 
+.dashboard-date-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.apk-date-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #0F172A;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
 .apk-eyebrow {
     display: inline-block;
     color: #1E3A8A;
@@ -3014,117 +3036,6 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     font-size: 0.7rem;
     font-weight: 700;
 }
-
-/* MORE HUB (MATCHING ADMIN APK AdminMoreContent) */
-.apk-more-container {
-    max-width: 780px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.apk-more-profile-card {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 20px;
-    border-radius: 24px;
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(14px);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-}
-
-.apk-more-avatar {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: rgba(30, 58, 138, 0.12);
-    color: #1E3A8A;
-    display: grid;
-    place-items: center;
-    font-size: 1.5rem;
-    font-weight: 800;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-.apk-more-avatar img { width: 100%; height: 100%; object-fit: cover; }
-
-.apk-more-profile-info { flex: 1; min-width: 0; }
-.apk-more-profile-info h2 { font-size: 1.15rem; font-weight: 800; color: #0F172A; }
-.apk-more-profile-info p { font-size: 0.82rem; color: #475569; word-break: break-all; }
-.apk-more-id-badge {
-    display: inline-block;
-    margin-top: 6px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: rgba(30, 58, 138, 0.1);
-    color: #1E3A8A;
-    font-size: 0.74rem;
-    font-weight: 800;
-}
-
-.apk-more-logout-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: none;
-    background: #FFEBEE;
-    color: #D32F2F;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.apk-more-group-title {
-    font-size: 0.82rem;
-    font-weight: 800;
-    color: #0F172A;
-    padding: 6px 4px 0;
-}
-
-.apk-more-group-card {
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.74);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(14px);
-    overflow: hidden;
-}
-
-.apk-more-row {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(203, 213, 225, 0.45);
-    cursor: pointer;
-    text-align: left;
-    font-family: inherit;
-    transition: 0.15s;
-}
-.apk-more-row:last-child { border-bottom: none; }
-.apk-more-row:hover { background: rgba(255, 255, 255, 0.65); }
-
-.apk-more-row-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: rgba(30, 58, 138, 0.1);
-    display: grid;
-    place-items: center;
-    font-size: 1.05rem;
-    flex-shrink: 0;
-}
-
-.apk-more-row-text { flex: 1; min-width: 0; }
-.apk-more-row-text strong { display: block; font-size: 0.92rem; font-weight: 700; color: #0F172A; }
-.apk-more-row-text small { display: block; font-size: 0.74rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.apk-more-chevron { font-size: 1.35rem; color: #94A3B8; font-weight: 700; }
 
 /* NOTIFICATIONS */
 .apk-notifications-list {

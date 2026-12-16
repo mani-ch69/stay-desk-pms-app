@@ -68,13 +68,6 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
     const nameEl = document.getElementById('header-hotel-name');
     const idEl = document.getElementById('display-hotel-id');
     const profileHotelEl = document.getElementById('profile-hotel-id');
-    const welcomeEl = document.getElementById('welcome-text');
-    const welcomeSubEl = document.getElementById('welcome-property-sub');
-    const moreNameEl = document.getElementById('more-profile-name');
-    const moreEmailEl = document.getElementById('more-profile-email');
-    const moreHotelEl = document.getElementById('more-profile-hotel-id');
-    const moreAvatarEl = document.getElementById('more-profile-avatar');
-    const moreGuestLinkEl = document.getElementById('more-guest-link-preview');
     const profileTabNameEl = document.getElementById('profile-tab-name');
     const profileTabEmailEl = document.getElementById('profile-tab-email');
     const profileTabHotelEl = document.getElementById('profile-tab-hotel-id');
@@ -88,34 +81,9 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
     }
     if (idEl) idEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
     if (profileHotelEl) profileHotelEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
-    if (welcomeEl) welcomeEl.textContent = user ? `Good Morning, ${currentLoginName}` : 'Good Morning';
-    if (welcomeSubEl) {
-        welcomeSubEl.textContent = hotelLabel
-            ? `${hotelLabel} (${safeHotelId}) — Live property overview`
-            : "Here's what's happening at your property today.";
-    }
-    if (moreNameEl) moreNameEl.textContent = user ? currentLoginName : 'Admin';
-    if (moreEmailEl) moreEmailEl.textContent = user ? (user.email || user.phoneNumber || 'Signed in') : '—';
-    if (moreHotelEl) moreHotelEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
     if (profileTabNameEl) profileTabNameEl.textContent = user ? currentLoginName : '—';
     if (profileTabEmailEl) profileTabEmailEl.textContent = user ? (user.email || user.phoneNumber || '—') : '—';
     if (profileTabHotelEl) profileTabHotelEl.textContent = user ? safeHotelId : '—';
-    if (moreGuestLinkEl) {
-        moreGuestLinkEl.textContent = user
-            ? `https://stay-desk-pms-app.onrender.com/?hotel=${safeHotelId}`
-            : 'Share direct booking link with guests';
-    }
-    if (moreAvatarEl) {
-        moreAvatarEl.textContent = '';
-        if (user?.photoURL) {
-            const img = document.createElement('img');
-            img.src = user.photoURL;
-            img.alt = currentLoginName;
-            moreAvatarEl.appendChild(img);
-        } else {
-            moreAvatarEl.textContent = (currentLoginName || 'A').charAt(0).toUpperCase();
-        }
-    }
 }
 
 async function resolveAdminSession(user) {
@@ -1630,17 +1598,6 @@ function bindGlobalFunctions() {
         });
         if (Object.keys(updates).length > 0) {
             await db.ref().update(updates);
-        }
-    };
-
-    window.copyGuestPortalLink = async () => {
-        const hotelId = getHotelId();
-        const url = `https://stay-desk-pms-app.onrender.com/?hotel=${encodeURIComponent(hotelId)}`;
-        try {
-            await navigator.clipboard.writeText(url);
-            alert(`Guest booking link copied:\n${url}`);
-        } catch {
-            prompt('Copy your Guest Booking Link:', url);
         }
     };
 

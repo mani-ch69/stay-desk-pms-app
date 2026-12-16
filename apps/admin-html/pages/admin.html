@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-2">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-5">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
@@ -131,10 +131,6 @@
                 <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
                     <span>Promotion</span>
-                </div>
-                <div class="nav-item" data-nav="more" onclick="switchTab('more')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
-                    <span>More</span>
                 </div>
             </div>
         </div>
@@ -267,18 +263,8 @@
     <main class="container hidden">
         <!-- SECTION: HOME DASHBOARD (ADMIN APK GLASS DESIGN) -->
         <section id="tab-dashboard" class="tab-pane">
-            <div class="dashboard-header apk-glass-card">
-                <div class="welcome-section">
-                    <span class="apk-eyebrow">STAYDESK ADMIN DASHBOARD</span>
-                    <h1 id="welcome-text">Good Morning</h1>
-                    <p id="welcome-property-sub">Here's what's happening at your property today.</p>
-                </div>
-                <div class="header-actions">
-                    <button class="btn btn-primary" onclick="openManualBooking()">+ New Booking</button>
-                    <div class="date-picker-wrap">
-                        <time id="dash-current-date" class="filter-input-lite dashboard-datetime" aria-label="Current date and time">Loading date and time…</time>
-                    </div>
-                </div>
+            <div class="dashboard-date-bar">
+                <time id="dash-current-date" class="apk-date-pill" aria-label="Current date and time">Loading date and time…</time>
             </div>
 
             <!-- UNIFIED GLASS OVERVIEW CARD (ADMIN APK "TODAY'S STAYS" + LIVE METRICS) -->
@@ -836,102 +822,9 @@
                 <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No notifications yet.</div>
             </div>
         </section>
-
-        <!-- SECTION: MORE HUB (MATCHING ADMIN APK AdminMoreContent) -->
-        <section id="tab-more" class="tab-pane hidden">
-            <div class="apk-more-container">
-                <!-- PROFILE CARD -->
-                <div class="apk-more-profile-card">
-                    <div id="more-profile-avatar" class="apk-more-avatar">A</div>
-                    <div class="apk-more-profile-info">
-                        <h2 id="more-profile-name">Admin</h2>
-                        <p id="more-profile-email">—</p>
-                        <span id="more-profile-hotel-id" class="apk-more-id-badge">ID: —</span>
-                    </div>
-                    <button class="apk-more-logout-btn" type="button" onclick="logoutFromApp()" title="Sign out" aria-label="Sign out">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    </button>
-                </div>
-
-                <!-- MANAGEMENT & SERVICES -->
-                <div class="apk-more-group-title">Management &amp; Services</div>
-                <div class="apk-more-group-card">
-                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('general-info')">
-                        <span class="apk-more-row-icon">🏢</span>
-                        <span class="apk-more-row-text"><strong>Property Detail</strong><small>Property profile, status &amp; room setup</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('room-details')">
-                        <span class="apk-more-row-icon">🛏️</span>
-                        <span class="apk-more-row-text"><strong>Room Management</strong><small>Add or manage room categories, beds &amp; photos</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('reservations')">
-                        <span class="apk-more-row-icon">📋</span>
-                        <span class="apk-more-row-text"><strong>Bookings</strong><small>All reservations, check-ins &amp; check-outs</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('guest-ledger')">
-                        <span class="apk-more-row-icon">📖</span>
-                        <span class="apk-more-row-text"><strong>Guest Ledger &amp; Payments</strong><small>Payments ledger, advance paid &amp; balances</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('pms-grid')">
-                        <span class="apk-more-row-icon">📅</span>
-                        <span class="apk-more-row-text"><strong>Availability Calendar</strong><small>Room inventory grid by date</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                </div>
-
-                <!-- SETTINGS & PROPERTY CONFIG -->
-                <div class="apk-more-group-title">Settings &amp; App</div>
-                <div class="apk-more-group-card">
-                    <button type="button" class="apk-more-row" onclick="openHotelSetupFromProperty()">
-                        <span class="apk-more-row-icon">⚙️</span>
-                        <span class="apk-more-row-text"><strong>Business Details &amp; Setup</strong><small>Edit hotel name, owner name, address &amp; phone</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('vat-tax')">
-                        <span class="apk-more-row-icon">🧾</span>
-                        <span class="apk-more-row-text"><strong>VAT / Tax / Charges</strong><small>GST slabs, GSTIN &amp; service charge</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('amenities')">
-                        <span class="apk-more-row-icon">✨</span>
-                        <span class="apk-more-row-text"><strong>Room Amenities</strong><small>Configure room facilities shown to guests</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('property-detail'); switchSubTab('photos')">
-                        <span class="apk-more-row-icon">🖼️</span>
-                        <span class="apk-more-row-text"><strong>Property Photos</strong><small>Upload and manage main gallery images</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                </div>
-
-                <!-- ONLINE WEB PORTALS -->
-                <div class="apk-more-group-title">Online Web Portals</div>
-                <div class="apk-more-group-card">
-                    <button type="button" class="apk-more-row" onclick="viewLiveWebsite()">
-                        <span class="apk-more-row-icon">🌐</span>
-                        <span class="apk-more-row-text"><strong>User Web Portal</strong><small>Open live guest booking website for your Hotel ID</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="copyGuestPortalLink()">
-                        <span class="apk-more-row-icon">🔗</span>
-                        <span class="apk-more-row-text"><strong>Copy Guest Booking Link</strong><small id="more-guest-link-preview">Share direct booking link with guests</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                    <button type="button" class="apk-more-row" onclick="switchTab('promotion')">
-                        <span class="apk-more-row-icon">📣</span>
-                        <span class="apk-more-row-text"><strong>Promotion &amp; Meta Suite</strong><small>Social media and marketing links</small></span>
-                        <span class="apk-more-chevron">›</span>
-                    </button>
-                </div>
-            </div>
-        </section>
     </main>
 
-    <!-- MOBILE BOTTOM BAR (MATCHING ADMIN APK 5-SLOT BOTTOM NAVIGATION) -->
+    <!-- MOBILE BOTTOM BAR (5-SLOT NAVIGATION) -->
     <nav id="mobile-bottom-nav" class="apk-mobile-bottom-nav hidden" aria-label="Mobile Navigation">
         <button type="button" class="apk-bottom-item active" data-nav="dashboard" onclick="switchTab('dashboard')">
             <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -948,9 +841,9 @@
             <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
             <span>Guest Ledger</span>
         </button>
-        <button type="button" class="apk-bottom-item" data-nav="more" onclick="switchTab('more')">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
-            <span>More</span>
+        <button type="button" class="apk-bottom-item" data-nav="property-detail" onclick="switchTab('property-detail'); switchSubTab('general-info')">
+            <svg viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
+            <span>Property</span>
         </button>
     </nav>
 
@@ -1080,7 +973,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-3"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-5"></script>
 </body>
 
 </html>
