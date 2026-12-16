@@ -3845,5 +3845,44 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     background: #F1F5F9;
 }
 
+/* CARD-INLINE RESERVATION ACTIONS */
+.apk-card-reservation-actions {
+    padding-top: 10px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.apk-card-ra-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.apk-card-ra-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ba-action-btn-compact {
+    padding: 8px 10px;
+    font-size: 0.76rem;
+    line-height: 1.25;
+}
+
+.apk-card-ra-hint {
+    font-size: 0.72rem;
+    color: #64748B;
+}
+
+@media (max-width: 720px) {
+    .apk-card-ra-buttons {
+        grid-template-columns: 1fr;
+    }
+}
+
+
 
 

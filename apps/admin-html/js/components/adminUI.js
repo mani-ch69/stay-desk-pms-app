@@ -35,6 +35,25 @@ export const UI = {
     }
 };
 
+export function getNoShowEligibility(booking) {
+    const status = String(booking?.status || 'BOOKED').toUpperCase();
+    const isPendingArrival = status === 'BOOKED' || status === 'CONFIRMED';
+    const rawCheckIn = Number(booking?.checkInDate) || Date.parse(booking?.checkInDate || '');
+    if (!Number.isFinite(rawCheckIn) || rawCheckIn <= 0) {
+        return { allowed: false, reason: 'Check-in date not set.' };
+    }
+    const d = new Date(rawCheckIn);
+    const noonOnCheckIn = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0).getTime();
+    const dateLabel = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    if (!isPendingArrival) {
+        return { allowed: false, reason: `Status is ${status.replace(/_/g, ' ')}.` };
+    }
+    if (Date.now() <= noonOnCheckIn) {
+        return { allowed: false, reason: `Available after 12:00 PM on check-in date (${dateLabel}).` };
+    }
+    return { allowed: true, reason: `Check-in 12:00 PM passed (${dateLabel}) — eligible to mark as no-show.` };
+}
+
 export function getDashboardStayBuckets(bookings) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -199,6 +218,8 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
         const balance = Math.max(0, total - paid);
         const bkNum = escapeRoomField(b.bookingNumber || (b.id ? b.id.slice(-8) : 'BK1001'));
         const bookedDate = formatShortDate(b.timestamp);
+        const isClosed = isCancelled || status === 'COMPLETED' || status === 'CHECKED_OUT' || status === 'NO_SHOW';
+        const noShow = getNoShowEligibility(b);
 
         return `
             <article class="apk-booking-card${isCancelled ? ' is-cancelled' : ''}">
@@ -228,8 +249,16 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                     <div class="apk-booking-actions">
                         ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
                         ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
-                        ${!isCancelled && status !== 'COMPLETED' && status !== 'CHECKED_OUT' && status !== 'NO_SHOW' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.openBookingActionsModal('${id}')">Booking actions</button>` : ''}
                     </div>
+                </div>
+                <div class="apk-card-reservation-actions">
+                    <div class="apk-card-ra-title">Reservation actions</div>
+                    <div class="apk-card-ra-buttons">
+                        <button type="button" class="ba-action-btn ba-action-btn-compact" ${isClosed ? 'disabled' : ''} onclick="window.openBookingActionsModal('${id}', 'date-change')">Request date change</button>
+                        <button type="button" class="ba-action-btn ba-action-btn-compact" ${isClosed ? 'disabled' : ''} onclick="window.openBookingActionsModal('${id}', 'cancel')">Request to cancel reservation</button>
+                        <button type="button" class="ba-action-btn ba-action-btn-compact" ${noShow.allowed ? '' : 'disabled'} title="${escapeRoomField(noShow.reason)}" onclick="window.submitBookingNoShowDirect('${id}')">Mark as a no-show</button>
+                    </div>
+                    ${(status === 'BOOKED' || status === 'CONFIRMED') ? `<div class="apk-card-ra-hint">${escapeRoomField(noShow.reason)}</div>` : ''}
                 </div>
             </article>
         `;
