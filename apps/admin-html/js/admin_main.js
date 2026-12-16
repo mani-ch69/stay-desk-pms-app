@@ -7,6 +7,7 @@ import {
     getStorage,
     createEmailAccount,
     signInWithEmail,
+    signInAnonymously,
     signOut
 } from './services/firebaseService.js?v=apk-redesign-11';
 import {
@@ -59,6 +60,132 @@ let currentLoginName = 'Admin';
 let dashboardStayFilter = 'ALL';
 let globalSearchQuery = '';
 const activeRealtimeListeners = [];
+const QR_SESSION_STORAGE_KEY = 'staydesk_qr_session';
+let activeQrSessionId = null;
+let activeQrRef = null;
+let activeQrCallback = null;
+let qrLoginInProgress = false;
+
+function getStoredQrSession() {
+    try {
+        const raw = localStorage.getItem(QR_SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed.hotelId === 'string' && parsed.hotelId.trim() ? parsed : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function setStoredQrSession(sessionObj) {
+    try {
+        if (!sessionObj) localStorage.removeItem(QR_SESSION_STORAGE_KEY);
+        else localStorage.setItem(QR_SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+    } catch (_) { /* ignore */ }
+}
+
+function stopQrLoginListener() {
+    if (activeQrRef && activeQrCallback) {
+        activeQrRef.off('value', activeQrCallback);
+    }
+    activeQrRef = null;
+    activeQrCallback = null;
+}
+
+function setQrLoginStatus(message) {
+    const el = document.getElementById('auth-qr-status');
+    if (el) el.textContent = message;
+}
+
+function renderQrCodeIntoBox(qrText) {
+    const box = document.getElementById('auth-qr-box');
+    if (!box) return;
+    box.replaceChildren();
+
+    if (typeof window.qrcode === 'function') {
+        try {
+            const qr = window.qrcode(0, 'M');
+            qr.addData(qrText);
+            qr.make();
+            box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+            return;
+        } catch (err) {
+            console.warn('Local QR SVG render failed, falling back to image:', err);
+        }
+    }
+
+    const img = document.createElement('img');
+    img.alt = 'Scan QR code with StayDesk Admin App';
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrText)}`;
+    box.appendChild(img);
+}
+
+function startQrLoginSession() {
+    stopQrLoginListener();
+    qrLoginInProgress = false;
+
+    const sessionId = `qr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    activeQrSessionId = sessionId;
+    const baseOrigin = window.location.origin && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : 'https://stay-desk-pms-app.onrender.com';
+    const qrPayloadUrl = `${baseOrigin}/?session=${encodeURIComponent(sessionId)}`;
+
+    renderQrCodeIntoBox(qrPayloadUrl);
+    setQrLoginStatus('Waiting for StayDesk Admin App scan…');
+
+    const sessionRef = db.ref(`web_sessions/${sessionId}`);
+    const listener = async snapshot => {
+        const val = snapshot.val();
+        if (!val || val.authenticated !== true || !val.hotelId || qrLoginInProgress) return;
+
+        qrLoginInProgress = true;
+        stopQrLoginListener();
+        const linkedHotelId = String(val.hotelId).trim();
+        const linkedEmail = String(val.adminEmail || '').trim();
+        const linkedName = String(val.adminName || 'Admin').trim();
+
+        setQrLoginStatus(`Linked as ${linkedName}! Opening dashboard…`);
+        setStoredQrSession({
+            sessionId,
+            hotelId: linkedHotelId,
+            adminEmail: linkedEmail,
+            adminName: linkedName,
+            timestamp: Number(val.timestamp) || Date.now()
+        });
+
+        try {
+            const anonUser = await signInAnonymously();
+            await db.ref(`admins/${anonUser.uid}`).update({
+                id: anonUser.uid,
+                hotelId: linkedHotelId,
+                name: linkedName,
+                email: linkedEmail,
+                role: 'ADMIN',
+                loginType: 'qr_scan',
+                qrSessionId: sessionId,
+                linkedAt: Date.now()
+            });
+            showProfileAuthMessage('');
+            if (auth.currentUser?.uid === anonUser.uid && hotelSetupUserId !== anonUser.uid) {
+                void continueAfterPhoneVerification(anonUser);
+            }
+        } catch (err) {
+            console.error('QR login sign-in failed:', err);
+            setStoredQrSession(null);
+            qrLoginInProgress = false;
+            setQrLoginStatus(`QR login failed: ${err.message}`);
+            showProfileAuthMessage(`QR login failed: ${err.message}`);
+        }
+    };
+
+    activeQrRef = sessionRef;
+    activeQrCallback = listener;
+    sessionRef.on('value', listener, err => {
+        console.error('QR session listener error:', err);
+        setQrLoginStatus(`Connection error: ${err.message}`);
+    });
+}
 
 function resolveLoginName(user, adminProfile = null, details = {}) {
     const profileName = String(adminProfile?.name || '').trim();
@@ -68,7 +195,7 @@ function resolveLoginName(user, adminProfile = null, details = {}) {
     if (displayName) return displayName;
     const ownerName = String(details?.ownerName || '').trim();
     if (ownerName) return ownerName;
-    const emailPrefix = String(user?.email || '').split('@')[0]?.trim();
+    const emailPrefix = String(user?.email || adminProfile?.email || '').split('@')[0]?.trim();
     if (emailPrefix) return emailPrefix;
     return profileName || 'Admin';
 }
@@ -84,6 +211,7 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
 
     const safeHotelId = hotelId || '—';
     const hotelLabel = String(details?.hotelName || '').trim();
+    const resolvedEmail = user ? (user.email || currentAdminProfile?.email || user.phoneNumber || 'QR Linked') : '—';
 
     if (nameEl) {
         nameEl.textContent = user ? currentLoginName : 'Admin';
@@ -92,29 +220,39 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
     if (idEl) idEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
     if (profileHotelEl) profileHotelEl.textContent = user ? `ID: ${safeHotelId}` : 'ID: —';
     if (profileTabNameEl) profileTabNameEl.textContent = user ? currentLoginName : '—';
-    if (profileTabEmailEl) profileTabEmailEl.textContent = user ? (user.email || user.phoneNumber || '—') : '—';
+    if (profileTabEmailEl) profileTabEmailEl.textContent = resolvedEmail;
     if (profileTabHotelEl) profileTabHotelEl.textContent = user ? safeHotelId : '—';
 }
 
 async function resolveAdminSession(user) {
     const profile = await findAdminProfile(user);
     currentAdminProfile = profile || null;
+    const qrSession = user?.isAnonymous ? getStoredQrSession() : null;
     const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
-    const hotelId = urlHotel || resolveOrGenerateHotelId(profile?.hotelId, user.uid, user.email || '');
+    const hotelId = urlHotel || qrSession?.hotelId || resolveOrGenerateHotelId(profile?.hotelId, user.uid, user.email || '');
     setActiveHotelId(hotelId);
 
     const loginName = resolveLoginName(user, profile, hotelSetupDetails);
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
+    updateProfileMenu(user);
 
     // Sync admin record and hotel link (mirroring Admin APK AuthRepository)
     try {
         const adminUpdates = {};
         if (!profile?.id) adminUpdates.id = user.uid;
-        if (!profile?.hotelId && !urlHotel) adminUpdates.hotelId = hotelId;
+        if ((!profile?.hotelId && !urlHotel) || (qrSession?.hotelId && profile?.hotelId !== hotelId)) {
+            adminUpdates.hotelId = hotelId;
+        }
         if (!profile?.name && loginName) adminUpdates.name = loginName;
-        if (!profile?.email && user.email) adminUpdates.email = user.email;
+        if (!profile?.email && (user.email || qrSession?.adminEmail)) {
+            adminUpdates.email = user.email || qrSession?.adminEmail || '';
+        }
         if (!profile?.photo && user.photoURL) adminUpdates.photo = user.photoURL;
         if (!profile?.role) adminUpdates.role = 'ADMIN';
+        if (qrSession?.sessionId) {
+            adminUpdates.loginType = 'qr_scan';
+            adminUpdates.qrSessionId = qrSession.sessionId;
+        }
         if (Object.keys(adminUpdates).length > 0) {
             await db.ref(`admins/${user.uid}`).update(adminUpdates);
             currentAdminProfile = { ...(profile || {}), ...adminUpdates };
@@ -123,7 +261,7 @@ async function resolveAdminSession(user) {
             hotelId,
             adminUid: user.uid,
             adminName: loginName,
-            adminEmail: user.email || '',
+            adminEmail: user.email || qrSession?.adminEmail || '',
             updatedAt: Date.now()
         });
     } catch (err) {
@@ -167,8 +305,12 @@ window.onload = () => {
     bindGlobalFunctions();
 
     auth.onAuthStateChanged(user => {
-        const isAdminUser = Boolean(user && !user.isAnonymous &&
+        const qrSession = getStoredQrSession();
+        const isPasswordAdmin = Boolean(user && !user.isAnonymous &&
             user.providerData.some(provider => provider.providerId === 'password'));
+        const isQrAdmin = Boolean(user && user.isAnonymous && qrSession?.hotelId);
+        const isAdminUser = isPasswordAdmin || isQrAdmin;
+
         const header = document.querySelector('.header-main');
         const main = document.querySelector('main.container');
         const bottomNav = document.getElementById('mobile-bottom-nav');
@@ -193,9 +335,13 @@ window.onload = () => {
             bottomNav?.classList.add('hidden');
             hotelSetupView?.classList.add('hidden');
             authRequiredView?.classList.remove('hidden');
+            if (!document.getElementById('auth-qr-panel')?.classList.contains('hidden')) {
+                startQrLoginSession();
+            }
             return;
         }
 
+        stopQrLoginListener();
         authRequiredView?.classList.add('hidden');
         if (hotelSetupUserId && hotelSetupUserId !== user.uid) resetHotelSetupState();
         void continueAfterPhoneVerification(user);
@@ -601,8 +747,9 @@ function updateProfileMenu(user) {
     const signOutButton = document.getElementById('google-sign-out');
 
     const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : '';
+    const resolvedEmail = user ? (user.email || currentAdminProfile?.email || 'QR Linked') : 'Sign in to connect your account';
     if (nameElement) nameElement.textContent = user ? resolvedName : 'Not signed in';
-    if (emailElement) emailElement.textContent = user ? (user.email || 'Signed in') : 'Sign in to connect your account';
+    if (emailElement) emailElement.textContent = resolvedEmail;
     if (signOutButton) signOutButton.classList.toggle('hidden', !user);
 
     if (avatarElement) {
@@ -613,7 +760,7 @@ function updateProfileMenu(user) {
             image.alt = '';
             avatarElement.appendChild(image);
         } else if (user) {
-            const initials = (user.displayName || user.email || 'G')
+            const initials = (resolvedName || user.email || 'G')
                 .trim()
                 .split(/\s+/)
                 .slice(0, 2)
@@ -637,6 +784,18 @@ function showProfileAuthMessage(message) {
 async function findAdminProfile(user) {
     const uidSnapshot = await db.ref(`admins/${user.uid}`).once('value');
     const uidProfile = uidSnapshot.val();
+    if (user.isAnonymous) {
+        const qrSession = getStoredQrSession();
+        return qrSession
+            ? {
+                ...(uidProfile || {}),
+                id: user.uid,
+                hotelId: qrSession.hotelId,
+                name: qrSession.adminName || uidProfile?.name || 'Admin',
+                email: qrSession.adminEmail || uidProfile?.email || ''
+            }
+            : uidProfile;
+    }
     if (uidProfile?.phone && uidProfile?.hotelId) return uidProfile;
     if (!user.email) return uidProfile;
 
@@ -2119,17 +2278,39 @@ function makeRoomCategoryId(roomType) {
 function bindGlobalFunctions() {
     window.switchAuthMode = mode => {
         const isSignup = mode === 'signup';
-        document.getElementById('auth-login-panel')?.classList.toggle('hidden', isSignup);
+        const isQr = mode === 'qr';
+        document.getElementById('auth-login-panel')?.classList.toggle('hidden', isSignup || isQr);
+        document.getElementById('auth-qr-panel')?.classList.toggle('hidden', !isQr);
         document.getElementById('auth-signup-panel')?.classList.toggle('hidden', !isSignup);
+
+        document.querySelectorAll('.auth-login-tab').forEach(btn => {
+            const activeTab = isQr ? 'qr' : 'login';
+            btn.classList.toggle('active', btn.dataset.authTab === activeTab);
+        });
+
         const title = document.getElementById('auth-required-title');
         const description = document.getElementById('auth-required-description');
-        if (title) title.textContent = isSignup ? 'Create your Stay Desk account' : 'Log in to Stay Desk';
+        if (title) {
+            title.textContent = isSignup
+                ? 'Create your Stay Desk account'
+                : isQr
+                    ? 'Scan QR to Log in'
+                    : 'Welcome!';
+        }
         if (description) {
             description.textContent = isSignup
                 ? 'Create an account with your email and password.'
-                : 'Log in with your email and password.';
+                : isQr
+                    ? 'Link your browser securely using the StayDesk Admin mobile app.'
+                    : 'Sign in to manage your hotel property.';
         }
         showProfileAuthMessage('');
+        if (isQr) startQrLoginSession();
+        else stopQrLoginListener();
+    };
+
+    window.refreshQrLoginSession = () => {
+        startQrLoginSession();
     };
     window.loginWithEmail = async event => {
         event.preventDefault();
@@ -2239,6 +2420,8 @@ function bindGlobalFunctions() {
 
     window.logoutFromApp = async () => {
         try {
+            stopQrLoginListener();
+            setStoredQrSession(null);
             await signOut();
             showProfileAuthMessage('');
             document.getElementById('profile-dropdown')?.classList.add('hidden');
