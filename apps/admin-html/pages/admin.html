@@ -107,10 +107,6 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                     <span>Calendar</span>
                 </div>
-                <div class="nav-item" data-nav="rooms" onclick="switchTab('property-detail'); switchSubTab('room-details')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M2 17v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6"></path><path d="M4 9V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"></path><path d="M2 17h20v2H2z"></path></svg>
-                    <span>Rooms</span>
-                </div>
                 <div class="nav-item has-dropdown" data-nav="property-detail" onclick="toggleDropdown(event, 'property')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
                     <span>Property Detail</span>
@@ -410,15 +406,6 @@
 
         <!-- SECTION: GUEST LEDGER -->
         <section id="tab-guest-ledger" class="tab-pane hidden">
-            <div class="ledger-page-header apk-glass-card">
-                <div>
-                    <span class="ledger-eyebrow">FRONT DESK</span>
-                    <h1>Guest Ledger</h1>
-                    <p>View guest stays, booking status, and outstanding balances.</p>
-                </div>
-                <button class="btn btn-primary" onclick="openManualBooking()">+ New Booking</button>
-            </div>
-
             <div class="ledger-summary-grid">
                 <div class="ledger-summary-card">
                     <span class="ledger-summary-icon ledger-icon-blue">G</span>
@@ -501,20 +488,6 @@
 
         <!-- SECTION: TIMELINE CALENDAR -->
         <section id="tab-pms-grid" class="tab-pane hidden">
-            <div class="calendar-header-v2 apk-glass-card">
-                <h2 id="calendar-title">Calendar</h2>
-                <div class="header-filters">
-                    <div class="filter-item-clean">
-                        <label>Room type:</label>
-                        <select id="pms-room-type-filter"><option>All</option></select>
-                    </div>
-                    <div class="filter-item-clean">
-                        <label>Sort by:</label>
-                        <select><option>Room type</option></select>
-                    </div>
-                </div>
-            </div>
-
             <div class="calendar-controls-v2">
                 <div class="ctrl-left">
                     <button class="ctrl-btn" onclick="pmsShift(-30)">«</button>
@@ -545,18 +518,6 @@
 
         <!-- SECTION: RESERVATIONS / BOOKINGS (ADMIN APK DESIGN) -->
         <section id="tab-reservations" class="tab-pane hidden">
-            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <span class="ledger-eyebrow">BOOKING MANAGEMENT</span>
-                    <h1>Bookings</h1>
-                    <p>Manage reservations, check-ins, check-outs, and cancellations.</p>
-                </div>
-                <div class="action-links-top">
-                    <button class="btn btn-outline btn-sm" type="button" onclick="switchTab('pms-grid')">📅 Calendar View</button>
-                    <button class="btn btn-primary btn-sm" type="button" onclick="openManualBooking()">+ New Booking</button>
-                </div>
-            </div>
-
             <!-- FILTER BAR -->
             <div class="res-filter-bar">
                 <div class="filter-group-top" style="flex:1; min-width:200px;">

@@ -1819,8 +1819,7 @@ function bindGlobalFunctions() {
             btn.classList.toggle('active', btn.dataset.subtab === subId);
         });
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
-        const navKey = subId === 'room-details' ? 'rooms' : 'property-detail';
-        document.querySelectorAll(`[data-nav="${navKey}"]`).forEach(i => i.classList.add('active'));
+        document.querySelectorAll('[data-nav="property-detail"]').forEach(i => i.classList.add('active'));
     };
 
     window.toggleDropdown = (event, type) => {
