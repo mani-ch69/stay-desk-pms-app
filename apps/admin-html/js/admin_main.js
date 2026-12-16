@@ -31,14 +31,6 @@ let allBookings = [];
 let allNotifications = [];
 let pmsStartDate = new Date();
 let activeFirebaseUserId = null;
-let verifiedFirebaseUserId = null;
-let phoneVerificationUserId = null;
-let phoneVerificationAttempt = 0;
-let phoneConfirmationResult = null;
-let recaptchaVerifier = null;
-let resendCountdownInterval = null;
-let pendingPhoneNumber = null;
-let pendingPhoneIsRegistered = false;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
 let hotelSetupComplete = false;
@@ -203,20 +195,15 @@ window.onload = () => {
         const main = document.querySelector('main.container');
         const bottomNav = document.getElementById('mobile-bottom-nav');
         const authRequiredView = document.getElementById('auth-required-view');
-        const phoneVerificationView = document.getElementById('phone-verification-view');
         const hotelSetupView = document.getElementById('hotel-setup-view');
 
         updateProfileMenu(isAdminUser ? user : null);
 
         if (!isAdminUser) {
-            phoneVerificationAttempt += 1;
-            phoneVerificationUserId = null;
-            verifiedFirebaseUserId = null;
             currentAdminProfile = null;
             currentLoginName = 'Admin';
             setActiveHotelId(null);
             updateHeaderIdentity(null, 'Admin', '—', {});
-            resetPhoneVerification();
             resetHotelSetupState();
             document.body.classList.remove('dashboard-theme-active', 'apk-shell-active');
             if (activeFirebaseUserId) {
@@ -226,35 +213,14 @@ window.onload = () => {
             header?.classList.add('hidden');
             main?.classList.add('hidden');
             bottomNav?.classList.add('hidden');
-            phoneVerificationView?.classList.add('hidden');
             hotelSetupView?.classList.add('hidden');
             authRequiredView?.classList.remove('hidden');
             return;
         }
 
         authRequiredView?.classList.add('hidden');
-        if (verifiedFirebaseUserId === user.uid || user.phoneNumber) {
-            verifiedFirebaseUserId = user.uid;
-            if (hotelSetupUserId && hotelSetupUserId !== user.uid) resetHotelSetupState();
-            void continueAfterPhoneVerification(user);
-            return;
-        }
-        document.body.classList.remove('dashboard-theme-active', 'apk-shell-active');
-        if (activeFirebaseUserId && activeFirebaseUserId !== user.uid) {
-            stopRealtimeSync();
-            activeFirebaseUserId = null;
-        }
-        header?.classList.add('hidden');
-        main?.classList.add('hidden');
-        bottomNav?.classList.add('hidden');
-        hotelSetupView?.classList.add('hidden');
-        phoneVerificationView?.classList.remove('hidden');
-        if (phoneVerificationUserId !== user.uid) {
-            resetPhoneVerification();
-            phoneVerificationUserId = user.uid;
-            const attempt = ++phoneVerificationAttempt;
-            beginPhoneVerification(user, attempt);
-        }
+        if (hotelSetupUserId && hotelSetupUserId !== user.uid) resetHotelSetupState();
+        void continueAfterPhoneVerification(user);
     }, error => {
         console.error("Firebase Auth State Error:", error);
         showProfileAuthMessage(`Unable to check sign-in status: ${error.message}`);
@@ -303,7 +269,6 @@ async function continueAfterPhoneVerification(user) {
     document.querySelector('main.container')?.classList.add('hidden');
     document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
     document.getElementById('auth-required-view')?.classList.add('hidden');
-    document.getElementById('phone-verification-view')?.classList.add('hidden');
     document.getElementById('hotel-setup-view')?.classList.remove('hidden');
     document.getElementById('hotel-setup-form')?.classList.add('hidden');
     document.getElementById('hotel-setup-loading')?.classList.remove('hidden');
@@ -346,7 +311,6 @@ function showHotelSetupForm(user, details) {
     document.querySelector('.header-main')?.classList.add('hidden');
     document.querySelector('main.container')?.classList.add('hidden');
     document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
-    document.getElementById('phone-verification-view')?.classList.add('hidden');
     document.getElementById('auth-required-view')?.classList.add('hidden');
     setupView.classList.remove('hidden');
     document.getElementById('hotel-setup-loading')?.classList.add('hidden');
@@ -377,7 +341,6 @@ function showHotelSetupForm(user, details) {
 
 function showDashboardForUser(user) {
     document.getElementById('auth-required-view')?.classList.add('hidden');
-    document.getElementById('phone-verification-view')?.classList.add('hidden');
     document.getElementById('hotel-setup-view')?.classList.add('hidden');
     document.querySelector('.header-main')?.classList.remove('hidden');
     document.querySelector('main.container')?.classList.remove('hidden');
@@ -432,8 +395,8 @@ async function saveHotelSetup(event) {
     setHotelSetupError('');
 
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setHotelSetupError('Your verified sign-in session expired. Please sign in again.');
+    if (!user || user.uid !== hotelSetupUserId) {
+        setHotelSetupError('Your sign-in session expired. Please sign in again.');
         return;
     }
 
@@ -506,8 +469,8 @@ async function saveHotelSetup(event) {
 
 async function skipHotelSetup() {
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setHotelSetupError('Your verified sign-in session expired. Please sign in again.');
+    if (!user || user.uid !== hotelSetupUserId) {
+        setHotelSetupError('Your sign-in session expired. Please sign in again.');
         return;
     }
 
@@ -535,8 +498,8 @@ async function skipHotelSetup() {
 
 function openHotelSetupFromProperty() {
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        showProfileAuthMessage('Your verified sign-in session expired. Please sign in again.');
+    if (!user || user.uid !== hotelSetupUserId) {
+        showProfileAuthMessage('Your sign-in session expired. Please sign in again.');
         return;
     }
     showHotelSetupForm(user, hotelSetupDetails);
@@ -604,8 +567,8 @@ async function saveTaxSettings(event) {
     setTaxSettingsError('');
 
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setTaxSettingsError('Your verified sign-in session expired. Please sign in again.');
+    if (!user || user.uid !== hotelSetupUserId) {
+        setTaxSettingsError('Your sign-in session expired. Please sign in again.');
         return;
     }
 
@@ -695,43 +658,10 @@ function showProfileAuthMessage(message) {
     });
 }
 
-async function beginPhoneVerification(user, attempt) {
-    setPhoneVerificationError('');
-    setPhoneVerificationStep('loading');
-    setPhoneVerificationStatus('Checking for a registered mobile number…');
-    document.getElementById('retry-phone-lookup')?.classList.add('hidden');
-
-    try {
-        const adminProfile = await findAdminProfile(user);
-        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== user.uid) return;
-
-        const registeredPhone = adminProfile?.phone ? normalizeIndianPhone(adminProfile.phone) : null;
-        if (adminProfile?.phone && !registeredPhone) {
-            throw new Error('The registered mobile number is not a valid Indian phone number. Please update it in your admin profile.');
-        }
-
-        if (registeredPhone) {
-            pendingPhoneIsRegistered = true;
-            await preparePhoneCaptcha(registeredPhone, attempt);
-            return;
-        }
-
-        pendingPhoneIsRegistered = false;
-        setPhoneVerificationStatus('No mobile number is registered. Enter your number to verify it and save it to your admin profile.');
-        setPhoneVerificationStep('phone');
-    } catch (error) {
-        if (attempt !== phoneVerificationAttempt) return;
-        console.error('Phone verification setup failed:', error);
-        setPhoneVerificationStatus('Unable to load your registered mobile number.');
-        setPhoneVerificationError(error.message || 'Please try again.');
-        document.getElementById('retry-phone-lookup')?.classList.remove('hidden');
-    }
-}
-
 async function findAdminProfile(user) {
     const uidSnapshot = await db.ref(`admins/${user.uid}`).once('value');
     const uidProfile = uidSnapshot.val();
-    if (uidProfile?.phone) return uidProfile;
+    if (uidProfile?.phone && uidProfile?.hotelId) return uidProfile;
     if (!user.email) return uidProfile;
 
     const emailSnapshot = await db.ref('admins')
@@ -755,245 +685,6 @@ function normalizeIndianPhone(value) {
     if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
     if (!/^[6-9]\d{9}$/.test(digits)) return null;
     return { local: digits, e164: `+91${digits}` };
-}
-
-function maskIndianPhone(localNumber) {
-    return `+91 ${localNumber.slice(0, 2)}••••••${localNumber.slice(-2)}`;
-}
-
-function setPhoneVerificationStep(step) {
-    document.getElementById('phone-verification-loading')?.classList.toggle('hidden', step !== 'loading');
-    document.getElementById('phone-entry-form')?.classList.toggle('hidden', step !== 'phone');
-    document.getElementById('phone-captcha-form')?.classList.toggle('hidden', step !== 'captcha');
-    document.getElementById('otp-entry-form')?.classList.toggle('hidden', step !== 'otp');
-}
-
-function setPhoneVerificationStatus(message) {
-    const element = document.getElementById('phone-verification-status');
-    if (element) element.textContent = message;
-}
-
-function setPhoneVerificationError(message) {
-    const element = document.getElementById('phone-verification-error');
-    if (element) element.textContent = message;
-}
-
-function createRecaptchaVerifier() {
-    if (recaptchaVerifier) recaptchaVerifier.clear();
-    recaptchaVerifier = new firebase.auth.RecaptchaVerifier('phone-recaptcha-container', {
-        size: 'normal'
-    });
-    return recaptchaVerifier;
-}
-
-async function preparePhoneCaptcha(phone, attempt = phoneVerificationAttempt, preserveMessage = false) {
-    pendingPhoneNumber = phone;
-    phoneConfirmationResult = null;
-    if (!preserveMessage) {
-        setPhoneVerificationError('');
-        setPhoneVerificationStatus(`Verify to receive an OTP at ${maskIndianPhone(phone.local)}.`);
-    }
-    const destination = document.getElementById('phone-otp-destination');
-    if (destination) destination.textContent = maskIndianPhone(phone.local);
-    setPhoneVerificationStep('captcha');
-    document.getElementById('retry-phone-captcha')?.classList.add('hidden');
-
-    try {
-        const verifier = createRecaptchaVerifier();
-        await verifier.render();
-        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== phoneVerificationUserId) {
-            verifier.clear();
-            if (recaptchaVerifier === verifier) recaptchaVerifier = null;
-        }
-    } catch (error) {
-        if (attempt !== phoneVerificationAttempt) return;
-        console.error('Phone reCAPTCHA setup failed:', error);
-        if (recaptchaVerifier) recaptchaVerifier.clear();
-        recaptchaVerifier = null;
-        setPhoneVerificationStatus('Unable to load CAPTCHA. Please try again.');
-        setPhoneVerificationError(`Could not load CAPTCHA: ${error.message}`);
-        document.getElementById('retry-phone-captcha')?.classList.remove('hidden');
-    }
-}
-
-async function sendPhoneOtp(attempt = phoneVerificationAttempt) {
-    const phone = pendingPhoneNumber;
-    if (!phone || !recaptchaVerifier) {
-        setPhoneVerificationError('Complete the CAPTCHA before requesting an OTP.');
-        return;
-    }
-    phoneConfirmationResult = null;
-    setPhoneVerificationError('');
-    document.getElementById('send-phone-code')?.setAttribute('disabled', 'disabled');
-    document.getElementById('resend-phone-code')?.setAttribute('disabled', 'disabled');
-    setPhoneVerificationStatus(`Sending OTP to ${maskIndianPhone(phone.local)}…`);
-
-    try {
-        phoneConfirmationResult = await auth.signInWithPhoneNumber(phone.e164, recaptchaVerifier);
-        if (attempt !== phoneVerificationAttempt || auth.currentUser?.uid !== phoneVerificationUserId) return;
-
-        setPhoneVerificationStatus('Enter the 6-digit code sent to your mobile number.');
-        recaptchaVerifier.clear();
-        recaptchaVerifier = null;
-        setPhoneVerificationStep('otp');
-        clearOtpInputs();
-        startResendCountdown();
-        document.getElementById('otp-digit-1')?.focus();
-    } catch (error) {
-        if (attempt !== phoneVerificationAttempt) return;
-        console.error('Phone OTP send failed:', error);
-        setPhoneVerificationStatus('OTP could not be sent. Check your connection and try again.');
-        const guidance = error.code === 'auth/operation-not-allowed'
-            ? ' Enable India (+91) in Firebase Authentication settings under SMS region policy.'
-            : '';
-        setPhoneVerificationError(`Could not send OTP: ${error.message}${guidance}`);
-        if (recaptchaVerifier) recaptchaVerifier.clear();
-        recaptchaVerifier = null;
-        await preparePhoneCaptcha(phone, attempt, true);
-    } finally {
-        document.getElementById('send-phone-code')?.removeAttribute('disabled');
-        document.getElementById('resend-phone-code')?.removeAttribute('disabled');
-    }
-}
-
-function startResendCountdown() {
-    clearInterval(resendCountdownInterval);
-    let secondsRemaining = 10;
-    const countdown = document.getElementById('phone-resend-countdown');
-    const resendButton = document.getElementById('resend-phone-code');
-    resendButton?.classList.add('hidden');
-    if (countdown) {
-        countdown.classList.remove('hidden');
-        countdown.textContent = `Resend code in ${secondsRemaining}s`;
-    }
-
-    resendCountdownInterval = setInterval(() => {
-        secondsRemaining -= 1;
-        if (secondsRemaining <= 0) {
-            clearInterval(resendCountdownInterval);
-            resendCountdownInterval = null;
-            countdown?.classList.add('hidden');
-            resendButton?.classList.remove('hidden');
-            return;
-        }
-        if (countdown) countdown.textContent = `Resend code in ${secondsRemaining}s`;
-    }, 1000);
-}
-
-function clearOtpInputs() {
-    document.querySelectorAll('.otp-digit').forEach(input => {
-        input.value = '';
-    });
-}
-
-function resetPhoneVerification() {
-    clearInterval(resendCountdownInterval);
-    resendCountdownInterval = null;
-    if (recaptchaVerifier) {
-        recaptchaVerifier.clear();
-        recaptchaVerifier = null;
-    }
-    phoneConfirmationResult = null;
-    pendingPhoneNumber = null;
-    pendingPhoneIsRegistered = false;
-    clearOtpInputs();
-}
-
-async function submitPhoneNumber() {
-    setPhoneVerificationError('');
-    const phone = normalizeIndianPhone(document.getElementById('phone-number-input')?.value);
-    if (!phone) {
-        setPhoneVerificationError('Enter a valid 10-digit Indian mobile number.');
-        return;
-    }
-    pendingPhoneIsRegistered = false;
-    await preparePhoneCaptcha(phone);
-}
-
-async function verifyPhoneOtp() {
-    setPhoneVerificationError('');
-    const code = Array.from(document.querySelectorAll('.otp-digit'))
-        .map(input => input.value)
-        .join('');
-    if (!/^\d{6}$/.test(code)) {
-        setPhoneVerificationError('Enter the complete 6-digit OTP.');
-        return;
-    }
-    if (!phoneConfirmationResult || !pendingPhoneNumber) {
-        setPhoneVerificationError('Request a new OTP before verifying.');
-        return;
-    }
-
-    const verifyButton = document.getElementById('verify-phone-code');
-    if (verifyButton) verifyButton.disabled = true;
-    try {
-        const user = auth.currentUser;
-        if (!user || user.uid !== phoneVerificationUserId) {
-            throw new Error('Your Google sign-in session has expired. Please sign in again.');
-        }
-        const credential = firebase.auth.PhoneAuthProvider.credential(
-            phoneConfirmationResult.verificationId,
-            code
-        );
-        if (user.phoneNumber === pendingPhoneNumber.e164) {
-            await user.reauthenticateWithCredential(credential);
-        } else {
-            await user.linkWithCredential(credential);
-        }
-
-        if (!pendingPhoneIsRegistered) {
-            await db.ref(`admins/${user.uid}`).update({
-                id: user.uid,
-                name: user.displayName || 'Stay Desk Admin',
-                email: user.email || '',
-                phone: pendingPhoneNumber.local,
-                photo: user.photoURL || '',
-                role: 'ADMIN'
-            });
-        }
-
-        verifiedFirebaseUserId = user.uid;
-        phoneVerificationUserId = user.uid;
-        await continueAfterPhoneVerification(user);
-    } catch (error) {
-        console.error('Phone OTP verification failed:', error);
-        setPhoneVerificationError(`Verification failed: ${error.message}`);
-        clearOtpInputs();
-        document.getElementById('otp-digit-1')?.focus();
-    } finally {
-        if (verifyButton) verifyButton.disabled = false;
-    }
-}
-
-function bindOtpInputs() {
-    const inputs = Array.from(document.querySelectorAll('.otp-digit'));
-    inputs.forEach((input, index) => {
-        input.addEventListener('input', () => {
-            const enteredDigits = input.value.replace(/\D/g, '');
-            if (enteredDigits.length > 1) {
-                enteredDigits.slice(0, inputs.length - index).split('').forEach((digit, offset) => {
-                    inputs[index + offset].value = digit;
-                });
-                inputs[Math.min(index + enteredDigits.length, inputs.length) - 1].focus();
-                return;
-            }
-            input.value = enteredDigits;
-            if (input.value && index < inputs.length - 1) inputs[index + 1].focus();
-        });
-        input.addEventListener('keydown', event => {
-            if (event.key === 'Backspace' && !input.value && index > 0) inputs[index - 1].focus();
-        });
-        input.addEventListener('paste', event => {
-            const pasted = event.clipboardData?.getData('text') || '';
-            const digits = pasted.replace(/\D/g, '').slice(0, inputs.length);
-            if (!digits) return;
-            event.preventDefault();
-            inputs.forEach((digitInput, digitIndex) => {
-                digitInput.value = digits[digitIndex] || '';
-            });
-            inputs[Math.min(digits.length, inputs.length) - 1].focus();
-        });
-    });
 }
 
 function updateGeneralInfoPanel(d, hotelId) {
@@ -1279,8 +970,8 @@ async function saveRoomAmenities() {
     }
 
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setRoomAmenitiesStatus('Your verified sign-in session expired. Please sign in again.', true);
+    if (!user || user.uid !== hotelSetupUserId) {
+        setRoomAmenitiesStatus('Your sign-in session expired. Please sign in again.', true);
         return;
     }
 
@@ -1316,8 +1007,8 @@ function setPropertyPhotoStatus(message, isError = false) {
 
 function getVerifiedPhotoUploadUser() {
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setPropertyPhotoStatus('Your verified sign-in session expired. Please sign in again.', true);
+    if (!user || user.uid !== hotelSetupUserId) {
+        setPropertyPhotoStatus('Your sign-in session expired. Please sign in again.', true);
         return null;
     }
     return user;
@@ -1632,8 +1323,8 @@ function makeRoomCategoryId(roomType) {
 
 function getVerifiedRoomPhotoUploadUser() {
     const user = auth.currentUser;
-    if (!user || user.uid !== hotelSetupUserId || (!user.phoneNumber && verifiedFirebaseUserId !== user.uid)) {
-        setRoomFormStatus('Your verified sign-in session expired. Please sign in again.', true);
+    if (!user || user.uid !== hotelSetupUserId) {
+        setRoomFormStatus('Your sign-in session expired. Please sign in again.', true);
         return null;
     }
     return user;
@@ -1680,7 +1371,6 @@ async function uploadRoomPhoto(file, roomCategoryId) {
 }
 
 function bindGlobalFunctions() {
-    bindOtpInputs();
     window.switchAuthMode = mode => {
         const isSignup = mode === 'signup';
         document.getElementById('auth-login-panel')?.classList.toggle('hidden', isSignup);
@@ -1756,9 +1446,6 @@ function bindGlobalFunctions() {
             if (submitButton) submitButton.disabled = false;
         }
     };
-    window.submitPhoneNumber = submitPhoneNumber;
-    window.sendPhoneOtp = sendPhoneOtp;
-    window.verifyPhoneOtp = verifyPhoneOtp;
     window.saveHotelSetup = saveHotelSetup;
     window.saveTaxSettings = saveTaxSettings;
     window.skipHotelSetup = skipHotelSetup;
@@ -1792,18 +1479,6 @@ function bindGlobalFunctions() {
     document.getElementById('tax-settings-form')?.addEventListener('input', () => {
         taxSettingsFormDirty = true;
     });
-    window.retryPhoneLookup = () => {
-        const user = auth.currentUser;
-        if (!user) return;
-        const attempt = ++phoneVerificationAttempt;
-        beginPhoneVerification(user, attempt);
-    };
-    window.retryPhoneOtp = () => {
-        if (pendingPhoneNumber) preparePhoneCaptcha(pendingPhoneNumber);
-    };
-    window.resendPhoneOtp = () => {
-        if (pendingPhoneNumber) preparePhoneCaptcha(pendingPhoneNumber);
-    };
 
     window.toggleProfileMenu = event => {
         event.stopPropagation();

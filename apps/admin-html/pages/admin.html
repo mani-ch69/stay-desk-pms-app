@@ -187,52 +187,6 @@
         </div>
     </section>
 
-    <!-- PHONE VERIFICATION VIEW -->
-    <section id="phone-verification-view" class="auth-required-view phone-verification-view hidden" aria-labelledby="phone-verification-title">
-        <div class="auth-required-card phone-verification-card">
-            <span class="auth-required-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 11.19 18a19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.09 3.18 2 2 0 0 1 4.08 1h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 8.71a16 16 0 0 0 6 6l1.25-1.25a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"></path></svg>
-            </span>
-            <h1 id="phone-verification-title">Verify your mobile number</h1>
-            <p id="phone-verification-status" class="phone-verification-status" role="status" aria-live="polite">Checking your account…</p>
-            <div id="phone-verification-loading" class="phone-verification-loading" aria-hidden="true"></div>
-            <div id="phone-entry-form" class="phone-entry-form hidden">
-                <label for="phone-number-input">Mobile number</label>
-                <div class="phone-number-input">
-                    <span aria-hidden="true">+91</span>
-                    <input id="phone-number-input" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" aria-describedby="phone-number-help">
-                </div>
-                <small id="phone-number-help">We’ll send a one-time code to verify and save this number.</small>
-                <button class="btn btn-primary" type="button" onclick="submitPhoneNumber()">Continue to CAPTCHA</button>
-            </div>
-            <div id="phone-captcha-form" class="phone-captcha-form hidden">
-                <p>Confirm you’re human to continue to OTP verification.</p>
-                <div id="phone-recaptcha-container"></div>
-                <button id="send-phone-code" class="btn btn-primary" type="button" onclick="sendPhoneOtp()">Send OTP</button>
-                <button id="retry-phone-captcha" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneOtp()">Reload CAPTCHA</button>
-            </div>
-            <div id="otp-entry-form" class="otp-entry-form hidden">
-                <p class="otp-destination-label">Code sent to <strong id="phone-otp-destination"></strong></p>
-                <div class="otp-digit-group" role="group" aria-label="6-digit verification code">
-                    <input class="otp-digit" id="otp-digit-1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1">
-                    <input class="otp-digit" id="otp-digit-2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2">
-                    <input class="otp-digit" id="otp-digit-3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3">
-                    <input class="otp-digit" id="otp-digit-4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4">
-                    <input class="otp-digit" id="otp-digit-5" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5">
-                    <input class="otp-digit" id="otp-digit-6" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6">
-                </div>
-                <button id="verify-phone-code" class="btn btn-primary" type="button" onclick="verifyPhoneOtp()">Verify &amp; Continue</button>
-                <div class="otp-resend-row">
-                    <span id="phone-resend-countdown">Resend code in 10s</span>
-                    <button id="resend-phone-code" class="otp-resend-button hidden" type="button" onclick="resendPhoneOtp()">Resend OTP</button>
-                </div>
-            </div>
-            <div id="phone-verification-error" class="phone-verification-error" role="alert" aria-live="assertive"></div>
-            <button id="retry-phone-lookup" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryPhoneLookup()">Try again</button>
-            <button class="phone-verification-sign-out" type="button" onclick="logoutFromApp()">Sign out</button>
-        </div>
-    </section>
-
     <!-- HOTEL SETUP VIEW -->
     <section id="hotel-setup-view" class="auth-required-view hotel-setup-view hidden" aria-labelledby="hotel-setup-title">
         <div class="hotel-setup-shell">
@@ -1126,7 +1080,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-1"></script>
+    <script type="module" src="../js/admin_main.js?v=apk-redesign-3"></script>
 </body>
 
 </html>
