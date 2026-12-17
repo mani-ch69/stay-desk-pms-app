@@ -296,6 +296,7 @@ window.onload = () => {
     if (window.flatpickr) {
         flatpickr("#mb-check-in", {
             dateFormat: "Y-m-d",
+            minDate: "today",
             defaultDate: "today",
             onChange: () => {
                 refreshManualRoomAvailability();
@@ -304,11 +305,20 @@ window.onload = () => {
         });
         flatpickr("#mb-check-out", {
             dateFormat: "Y-m-d",
+            minDate: "today",
             defaultDate: new Date().setDate(new Date().getDate() + 1),
             onChange: () => {
                 refreshManualRoomAvailability();
                 calculateBookingTotal();
             }
+        });
+        flatpickr("#cal-edit-start", {
+            dateFormat: "Y-m-d",
+            minDate: "today"
+        });
+        flatpickr("#cal-edit-end", {
+            dateFormat: "Y-m-d",
+            minDate: "today"
         });
         flatpickr("#res-from-date", {
             dateFormat: "Y-m-d",
@@ -1129,10 +1139,11 @@ function getTotalInventoryUnits() {
 }
 
 function ensureCalendarSelectionDefaults() {
-    if (!calSelectedStart) {
-        calSelectedStart = formatDateKeyLocal(new Date());
+    const todayKey = formatDateKeyLocal(new Date());
+    if (!calSelectedStart || calSelectedStart < todayKey) {
+        calSelectedStart = todayKey;
     }
-    if (!calSelectedEnd) {
+    if (!calSelectedEnd || calSelectedEnd < todayKey) {
         calSelectedEnd = calSelectedStart;
     }
 }
@@ -1277,9 +1288,26 @@ function renderMonthlyCalendar() {
             cells.push(`<div class="cal-day-cell is-empty"></div>`);
         }
 
+        const todayLocal = new Date();
+        todayLocal.setHours(0, 0, 0, 0);
+        const todayKey = formatDateKeyLocal(todayLocal);
+
         for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
             const d = new Date(year, month, dayNum);
             const key = formatDateKeyLocal(d);
+            const isPast = key < todayKey;
+
+            if (isPast) {
+                cells.push(`
+                    <div class="cal-day-cell is-empty is-past" data-date-key="${key}">
+                        <div class="cal-day-top">
+                            <span class="cal-day-num">${dayNum}</span>
+                        </div>
+                    </div>
+                `);
+                continue;
+            }
+
             const cfg = calendarDatesConfig?.[key] || {};
             const isOpen = cfg.isOpen !== false;
             const dayPrice = Number(cfg.basePrice) > 0 ? Number(cfg.basePrice) : defaultPrice;
@@ -3864,7 +3892,9 @@ function bindGlobalFunctions() {
 
     window.selectCalendarDate = (dateKey, isShift = false) => {
         if (!dateKey) return;
-        if (isShift && calSelectedStart) {
+        const todayKey = formatDateKeyLocal(new Date());
+        if (dateKey < todayKey) return;
+        if (isShift && calSelectedStart && calSelectedStart >= todayKey) {
             calSelectedEnd = dateKey;
         } else {
             calSelectedStart = dateKey;
@@ -3899,6 +3929,16 @@ function bindGlobalFunctions() {
         ensureCalendarSelectionDefaults();
         const startKey = calSelectedStart <= calSelectedEnd ? calSelectedStart : calSelectedEnd;
         const endKey = calSelectedStart <= calSelectedEnd ? calSelectedEnd : calSelectedStart;
+        const todayKey = formatDateKeyLocal(new Date());
+        const saveBtn = document.getElementById('cal-save-btn');
+        const statusEl = document.getElementById('cal-save-status');
+
+        if (startKey < todayKey) {
+            if (statusEl) statusEl.textContent = 'Past dates cannot be edited.';
+            if (saveBtn) saveBtn.disabled = false;
+            return;
+        }
+
         const startDate = parseDateKeyLocal(startKey);
         const endDate = parseDateKeyLocal(endKey);
         if (!startDate || !endDate) return;
