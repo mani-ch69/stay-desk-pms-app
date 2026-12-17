@@ -2,20 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Redirecting to Stay Desk...</title>
+    <title>Redirecting to StayDesk Admin Portal...</title>
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const type = urlParams.get('type');
-        if (type === 'user' || type === 'guest') {
-            window.location.href = 'apps/user-html/index.html' + window.location.search;
-        } else if (type === 'super' || type === 'superadmin') {
-            window.location.href = 'apps/super-admin/index.html' + window.location.search;
-        } else {
-            window.location.href = 'apps/admin-html/pages/admin.html' + window.location.search;
-        }
+        window.location.href = 'apps/admin-html/pages/admin.html' + window.location.search;
     </script>
 </head>
 <body>
-    <p>Redirecting to Stay Desk...</p>
+    <p>Redirecting to StayDesk Admin Portal...</p>
 </body>
 </html>

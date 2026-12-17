@@ -1,9 +1,0 @@
-{
-  "name": "@staydesk/super-admin",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Stay Desk Super Admin & Platform Monitoring Console",
-  "scripts": {
-    "build": "echo Static site build complete"
-  }
-}
