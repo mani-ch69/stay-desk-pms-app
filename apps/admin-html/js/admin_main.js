@@ -1851,6 +1851,7 @@ function stopRealtimeSync() {
     renderReviewsPanel(allReviews);
     renderFinanceTab();
     renderChannelManager();
+    renderAgentsTab();
     renderMonthlyCalendar();
     syncRatesToolsUI();
     renderReservationsTable(document.getElementById('reservations-table-body'), allBookings);
@@ -1870,6 +1871,16 @@ const DEFAULT_VALUE_ADDS = [
     { id: 'early_checkin', title: 'Early Check-in / Late Check-out', description: 'Subject to room availability', price: 500, isActive: false }
 ];
 
+const DEFAULT_AGENTS = [
+    { id: 'ag_direct', name: 'Direct / Walk-in', category: 'Direct / Walk-in', phone: '—', email: '—', commission: '0%', isActive: true, isDefault: true },
+    { id: 'ag_website', name: 'Website', category: 'Direct / Walk-in', phone: '—', email: '—', commission: '0%', isActive: true, isDefault: true },
+    { id: 'ag_booking', name: 'Booking.com', category: 'OTA', phone: '1800-123-4567', email: 'support@booking.com', commission: '15%', isActive: true },
+    { id: 'ag_agoda', name: 'Agoda', category: 'OTA', phone: '1800-987-6543', email: 'partner@agoda.com', commission: '15%', isActive: true },
+    { id: 'ag_mmt', name: 'MakeMyTrip', category: 'OTA', phone: '+91 124 4628747', email: 'hotels@makemytrip.com', commission: '18%', isActive: true },
+    { id: 'ag_goibibo', name: 'Goibibo', category: 'OTA', phone: '+91 124 6280400', email: 'partners@goibibo.com', commission: '18%', isActive: true },
+    { id: 'ag_expedia', name: 'Expedia', category: 'OTA', phone: '1800-108-3600', email: 'lodging@expedia.com', commission: '15%', isActive: true }
+];
+
 function configToArray(raw, fallback) {
     if (Array.isArray(raw) && raw.length > 0) return raw.filter(Boolean);
     if (raw && typeof raw === 'object') {
@@ -1877,6 +1888,88 @@ function configToArray(raw, fallback) {
         if (list.length > 0) return list;
     }
     return fallback.map(item => ({ ...item }));
+}
+
+function getActiveAgentsList() {
+    return configToArray(propertyConfigData?.agents, DEFAULT_AGENTS);
+}
+
+function renderAgentsTab() {
+    const tableBody = document.getElementById('agents-table-body');
+    const totalCountEl = document.getElementById('agents-total-count');
+    const otaCountEl = document.getElementById('agents-ota-count');
+    const bookingsCountEl = document.getElementById('agents-bookings-count');
+    const commissionTotalEl = document.getElementById('agents-commission-total');
+
+    if (!tableBody) return;
+
+    const agents = getActiveAgentsList();
+    const searchQuery = (document.getElementById('agent-search-input')?.value || '').toLowerCase().trim();
+
+    const filteredAgents = searchQuery
+        ? agents.filter(a => (a.name || '').toLowerCase().includes(searchQuery) || (a.phone || '').toLowerCase().includes(searchQuery))
+        : agents;
+
+    let totalAgentBookings = 0;
+    let totalCommissionAmount = 0;
+    let otaCount = 0;
+
+    agents.forEach(a => {
+        if (a.category === 'OTA' && a.isActive !== false) otaCount++;
+    });
+
+    const rows = filteredAgents.map((agent, idx) => {
+        const agentBookings = (allBookings || []).filter(b => {
+            const agentName = (b.bookingSource || b.bookingAgent || '').toLowerCase();
+            const targetName = (agent.name || '').toLowerCase();
+            return agentName.includes(targetName) || targetName.includes(agentName);
+        });
+
+        const bookingsCount = agentBookings.length;
+        const totalRevenue = agentBookings.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+        totalAgentBookings += bookingsCount;
+
+        let commVal = 0;
+        const commStr = String(agent.commission || '0');
+        if (commStr.includes('%')) {
+            const pct = Number(commStr.replace('%', '')) || 0;
+            commVal = (totalRevenue * pct) / 100;
+        } else {
+            const fixed = Number(commStr.replace('₹', '').replace(',', '')) || 0;
+            commVal = fixed * bookingsCount;
+        }
+        totalCommissionAmount += commVal;
+
+        const isDefault = agent.isDefault === true || idx <= 1;
+
+        return `
+            <tr>
+                <td><strong>${agent.name || 'Unnamed Agent'}</strong></td>
+                <td><span class="badge" style="background:#f1f5f9; color:#334155; padding:3px 10px; border-radius:12px; font-weight:600; font-size:0.75rem;">${agent.category || 'Travel Agent'}</span></td>
+                <td>${agent.phone || '—'}</td>
+                <td><strong style="color:#2563eb;">${agent.commission || '0%'}</strong></td>
+                <td><strong>${bookingsCount}</strong> booking(s)</td>
+                <td>₹ ${totalRevenue.toLocaleString('en-IN')}</td>
+                <td>
+                    <span class="badge" style="background:${agent.isActive !== false ? '#dcfce7' : '#f3f4f6'}; color:${agent.isActive !== false ? '#166534' : '#6b7280'}; padding:3px 10px; border-radius:12px; font-weight:700; font-size:0.75rem;">
+                        ${agent.isActive !== false ? 'Active' : 'Inactive'}
+                    </span>
+                </td>
+                <td>
+                    ${isDefault ? '<span style="color:#94a3b8; font-size:0.75rem;">System Channel</span>' : `
+                        <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5; padding:2px 8px; font-size:0.75rem;" onclick="removeAgentPartner(${idx})">Remove</button>
+                    `}
+                </td>
+            </tr>
+        `;
+    });
+
+    tableBody.innerHTML = rows.length > 0 ? rows.join('') : `<tr><td colspan="8" class="ledger-empty-state">No matching agents found.</td></tr>`;
+
+    if (totalCountEl) totalCountEl.textContent = String(agents.length);
+    if (otaCountEl) otaCountEl.textContent = String(otaCount);
+    if (bookingsCountEl) bookingsCountEl.textContent = String(totalAgentBookings);
+    if (commissionTotalEl) commissionTotalEl.textContent = `₹ ${Math.round(totalCommissionAmount).toLocaleString('en-IN')}`;
 }
 
 function getActiveRatePlansList() {
@@ -2559,6 +2652,14 @@ function bindGlobalFunctions() {
             window.switchFinanceSubTab(activeSub);
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
+            return;
+        }
+        if (tabId === 'agents') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-agents')?.classList.remove('hidden');
+            renderAgentsTab();
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="agents"]').forEach(i => i.classList.add('active'));
             return;
         }
 
@@ -3640,6 +3741,57 @@ function bindGlobalFunctions() {
         const updatedPlans = currentPlans.filter((_, i) => i !== idx);
         await savePropertyConfigNode('ratePlans', updatedPlans, 'rp-save-status', 'Rate plan removed.');
         renderRatePlansEditor();
+    };
+
+    window.renderAgentsTab = renderAgentsTab;
+
+    window.openAddAgentModal = () => {
+        document.getElementById('add-agent-modal')?.classList.remove('hidden');
+    };
+
+    window.closeAddAgentModal = () => {
+        document.getElementById('add-agent-modal')?.classList.add('hidden');
+    };
+
+    window.saveAgentPartner = async () => {
+        const nameInput = document.getElementById('ag-name');
+        const typeSelect = document.getElementById('ag-type');
+        const commInput = document.getElementById('ag-commission');
+        const phoneInput = document.getElementById('ag-phone');
+        const emailInput = document.getElementById('ag-email');
+        const statusEl = document.getElementById('ag-save-status');
+
+        const name = nameInput?.value.trim() || '';
+        if (!name) {
+            if (statusEl) statusEl.textContent = 'Please enter agent or company name.';
+            return;
+        }
+
+        const agents = getActiveAgentsList();
+        agents.push({
+            id: `ag_${Date.now()}`,
+            name,
+            category: typeSelect?.value || 'Travel Agent',
+            commission: commInput?.value.trim() || '0%',
+            phone: phoneInput?.value.trim() || '—',
+            email: emailInput?.value.trim() || '—',
+            isActive: true
+        });
+
+        await savePropertyConfigNode('agents', agents, 'ag-save-status', 'Agent added successfully.');
+        if (nameInput) nameInput.value = '';
+        if (phoneInput) phoneInput.value = '';
+        if (emailInput) emailInput.value = '';
+        closeAddAgentModal();
+        renderAgentsTab();
+    };
+
+    window.removeAgentPartner = async (idx) => {
+        const agents = getActiveAgentsList();
+        if (idx < 0 || idx >= agents.length) return;
+        const updated = agents.filter((_, i) => i !== idx);
+        await savePropertyConfigNode('agents', updated, 'ag-save-status', 'Agent removed.');
+        renderAgentsTab();
     };
 
     window.addValueAddItem = async () => {

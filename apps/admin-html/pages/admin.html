@@ -121,6 +121,10 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                     <span>Channel Manager</span>
                 </div>
+                <div class="nav-item" data-nav="agents" onclick="switchTab('agents')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <span>Agents</span>
+                </div>
             </div>
         </div>
     </header>
@@ -471,6 +475,70 @@
                         </thead>
                         <tbody id="cm-room-mapping-body">
                             <tr><td colspan="4" class="ledger-empty-state">No rooms configured yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: AGENTS -->
+        <section id="tab-agents" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">PARTNERS &amp; CHANNELS</span>
+                    <h1>Travel Agents &amp; Booking Sources</h1>
+                    <p>Manage travel agency partners, OTAs, direct sources, and commission tracking.</p>
+                </div>
+                <button class="btn btn-primary btn-sm" type="button" onclick="openAddAgentModal()">+ Add New Agent</button>
+            </div>
+
+            <!-- AGENTS SUMMARY CARDS -->
+            <div class="ledger-summary-grid" style="margin-bottom: 20px;">
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-blue">👥</span>
+                    <div><label>Total Partners</label><strong id="agents-total-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-green">🌐</span>
+                    <div><label>Active OTAs</label><strong id="agents-ota-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-amber">📋</span>
+                    <div><label>Agent Bookings</label><strong id="agents-bookings-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-indigo">₹</span>
+                    <div><label>Total Commission</label><strong id="agents-commission-total">₹0</strong></div>
+                </div>
+            </div>
+
+            <!-- AGENTS DIRECTORY & COMMISSION TABLE -->
+            <div class="card-ui ledger-card">
+                <div class="ledger-toolbar">
+                    <div>
+                        <h2>Agents Directory &amp; Sources</h2>
+                        <p>Booking source channels and commission parameters.</p>
+                    </div>
+                    <div class="ledger-filters">
+                        <input id="agent-search-input" type="search" class="filter-input" placeholder="Search agent name or phone..." oninput="renderAgentsTab()">
+                    </div>
+                </div>
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Agent / Source Name</th>
+                                <th>Category</th>
+                                <th>Contact Phone</th>
+                                <th>Commission Rate</th>
+                                <th>Total Bookings</th>
+                                <th>Total Revenue</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agents-table-body">
+                            <tr><td colspan="8" class="ledger-empty-state">Loading agents list…</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1273,6 +1341,53 @@
                 <div class="info-alert">Set the room category, number of rooms, guest capacity, beds, bathroom privacy, and amenities.</div>
                 <p id="room-form-status" class="room-form-status" role="status" aria-live="polite" style="margin: 0 0 10px;"></p>
                 <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD AGENT -->
+    <div id="add-agent-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="max-width: 520px; border-radius: 14px;">
+            <div class="modal-header">
+                <h2>Add New Travel Agent / Source</h2>
+                <button type="button" class="modal-close" onclick="closeAddAgentModal()" aria-label="Close modal">×</button>
+            </div>
+            <div class="modal-content" style="padding: 20px;">
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="ag-name">Agent / Company Name *</label>
+                    <input type="text" id="ag-name" class="form-input-text" placeholder="e.g. MakeMyTrip, Sharma Travels">
+                </div>
+                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
+                    <div class="form-group">
+                        <label for="ag-type">Category</label>
+                        <select id="ag-type" class="form-select">
+                            <option value="OTA">OTA (Online Travel Agency)</option>
+                            <option value="Travel Agent">Travel Agent</option>
+                            <option value="Corporate">Corporate Partner</option>
+                            <option value="Direct / Walk-in">Direct / Walk-in</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ag-commission">Commission Rate</label>
+                        <input type="text" id="ag-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="10%">
+                    </div>
+                </div>
+                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
+                    <div class="form-group">
+                        <label for="ag-phone">Contact Phone</label>
+                        <input type="tel" id="ag-phone" class="form-input-text" placeholder="+91 Mobile">
+                    </div>
+                    <div class="form-group">
+                        <label for="ag-email">Email (Optional)</label>
+                        <input type="email" id="ag-email" class="form-input-text" placeholder="agent@example.com">
+                    </div>
+                </div>
+                <p id="ag-save-status" class="rates-save-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="closeAddAgentModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveAgentPartner()">Save Agent</button>
             </div>
         </div>
     </div>
