@@ -169,11 +169,11 @@ function startQrLoginSession() {
         });
 
         try {
-            const bridgeEmail = `qr.${sessionId}@staydesk-qr.local`;
-            const bridgePassword = `${sessionId}_${Math.random().toString(36).slice(2, 12)}_Sd!`;
-            const cred = await createEmailAccount(bridgeEmail, bridgePassword);
-            const qrUser = cred.user;
-            if (linkedName) {
+            let qrUser = auth.currentUser;
+            if (!qrUser || !qrUser.isAnonymous) {
+                qrUser = await signInAnonymously();
+            }
+            if (linkedName && qrUser?.updateProfile) {
                 await qrUser.updateProfile({ displayName: linkedName }).catch(() => {});
             }
             await db.ref(`admins/${qrUser.uid}`).update({
@@ -194,8 +194,9 @@ function startQrLoginSession() {
             console.error('QR login sign-in failed:', err);
             setStoredQrSession(null);
             qrLoginInProgress = false;
-            setQrLoginStatus(`QR login failed: ${err.message}`);
-            showProfileAuthMessage(`QR login failed: ${err.message}`);
+            const msg = formatAuthErrorMessage(err);
+            setQrLoginStatus(`QR login failed: ${msg}`);
+            showProfileAuthMessage(`QR login failed: ${msg}`, true);
         }
     };
 
@@ -801,10 +802,58 @@ function updateProfileMenu(user) {
     }
 }
 
-function showProfileAuthMessage(message) {
+function formatAuthErrorMessage(error) {
+    if (!error) return '';
+    const code = String(error.code || '');
+    const message = String(error.message || error);
+
+    switch (code) {
+        case 'auth/invalid-credential':
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+            return 'Invalid email or password. Please check your login credentials and try again.';
+        case 'auth/email-already-in-use':
+            return 'An account with this email address already exists. Click "Email Login" to sign in.';
+        case 'auth/invalid-email':
+            return 'Please enter a valid email address.';
+        case 'auth/weak-password':
+            return 'Password is too weak. Please enter at least 6 characters.';
+        case 'auth/network-request-failed':
+            return 'Network connection error. Please check your internet connection and try again.';
+        case 'auth/too-many-requests':
+            return 'Access temporarily paused due to multiple failed attempts. Please try again in a few minutes.';
+        default:
+            return message.replace(/^Firebase:\s*/i, '').replace(/^Error:\s*/i, '');
+    }
+}
+
+function showProfileAuthMessage(message, isError = false) {
     ['profile-auth-message', 'auth-page-message'].forEach(id => {
         const element = document.getElementById(id);
-        if (element) element.textContent = message;
+        if (element) {
+            element.textContent = message || '';
+            if (message) {
+                element.style.display = 'block';
+                if (isError) {
+                    element.style.background = '#fee2e2';
+                    element.style.color = '#991b1b';
+                    element.style.border = '1px solid #fca5a5';
+                    element.style.padding = '10px 14px';
+                    element.style.borderRadius = '8px';
+                    element.style.fontWeight = '600';
+                    element.style.marginTop = '14px';
+                } else {
+                    element.style.background = 'transparent';
+                    element.style.color = '#2563eb';
+                    element.style.border = 'none';
+                    element.style.padding = '0';
+                    element.style.fontWeight = '500';
+                    element.style.marginTop = '14px';
+                }
+            } else {
+                element.style.display = 'none';
+            }
+        }
     });
 }
 
@@ -2481,12 +2530,14 @@ function bindGlobalFunctions() {
     window.switchAuthMode = mode => {
         const isSignup = mode === 'signup';
         const isQr = mode === 'qr';
-        document.getElementById('auth-login-panel')?.classList.toggle('hidden', isSignup || isQr);
+        const isLogin = mode === 'login' || (!isSignup && !isQr);
+
+        document.getElementById('auth-login-panel')?.classList.toggle('hidden', !isLogin);
         document.getElementById('auth-qr-panel')?.classList.toggle('hidden', !isQr);
         document.getElementById('auth-signup-panel')?.classList.toggle('hidden', !isSignup);
 
         document.querySelectorAll('.auth-login-tab').forEach(btn => {
-            const activeTab = isQr ? 'qr' : 'login';
+            const activeTab = isQr ? 'qr' : isSignup ? 'signup' : 'login';
             btn.classList.toggle('active', btn.dataset.authTab === activeTab);
         });
 
@@ -2514,63 +2565,79 @@ function bindGlobalFunctions() {
     window.refreshQrLoginSession = () => {
         startQrLoginSession();
     };
+
     window.loginWithEmail = async event => {
         event.preventDefault();
         const form = event.currentTarget;
         const submitButton = form.querySelector('button[type="submit"]');
+        const email = document.getElementById('login-email')?.value.trim() || '';
+        const password = document.getElementById('login-password')?.value || '';
+
+        if (!email || !password) {
+            showProfileAuthMessage('Please enter both email and password.', true);
+            return;
+        }
+
         if (submitButton) submitButton.disabled = true;
-        showProfileAuthMessage('Logging in…');
+        showProfileAuthMessage('Logging in…', false);
 
         try {
-            const email = document.getElementById('login-email').value.trim();
-            const password = document.getElementById('login-password').value;
             await signInWithEmail(email, password);
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Sign-In Error:', error);
-            showProfileAuthMessage(`Email login failed: ${error.message}`);
+            showProfileAuthMessage(formatAuthErrorMessage(error), true);
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
     };
+
     window.createAccountWithEmail = async event => {
         event.preventDefault();
         const form = event.currentTarget;
         const submitButton = form.querySelector('button[type="submit"]');
         const name = document.getElementById('signup-name')?.value.trim() || '';
-        const password = document.getElementById('signup-password').value;
-        const confirmPassword = document.getElementById('signup-confirm-password').value;
+        const email = document.getElementById('signup-email')?.value.trim() || '';
+        const password = document.getElementById('signup-password')?.value || '';
+        const confirmPassword = document.getElementById('signup-confirm-password')?.value || '';
+
+        if (!email || !password) {
+            showProfileAuthMessage('Please enter email and password.', true);
+            return;
+        }
         if (password !== confirmPassword) {
-            showProfileAuthMessage('Passwords do not match.');
+            showProfileAuthMessage('Passwords do not match.', true);
             return;
         }
         if (password.length < 6) {
-            showProfileAuthMessage('Password must be at least 6 characters.');
+            showProfileAuthMessage('Password must be at least 6 characters.', true);
             return;
         }
 
         if (submitButton) submitButton.disabled = true;
-        showProfileAuthMessage('Creating your account…');
+        showProfileAuthMessage('Creating your account…', false);
         try {
-            const email = document.getElementById('signup-email').value.trim();
             const cred = await createEmailAccount(email, password);
-            if (cred?.user && name) {
-                try {
-                    await cred.user.updateProfile({ displayName: name });
-                } catch (_) { /* optional */ }
+            if (cred?.user) {
+                if (name) {
+                    try {
+                        await cred.user.updateProfile({ displayName: name });
+                    } catch (_) { /* optional */ }
+                }
                 const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
                 await db.ref(`admins/${cred.user.uid}`).update({
                     id: cred.user.uid,
-                    name,
+                    name: name || email.split('@')[0],
                     email,
                     hotelId: resolvedId,
-                    role: 'ADMIN'
+                    role: 'ADMIN',
+                    createdAt: Date.now()
                 });
             }
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Account Creation Error:', error);
-            showProfileAuthMessage(`Account creation failed: ${error.message}`);
+            showProfileAuthMessage(formatAuthErrorMessage(error), true);
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
