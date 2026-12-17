@@ -334,8 +334,7 @@ window.onload = () => {
 
     auth.onAuthStateChanged(user => {
         const qrSession = getStoredQrSession();
-        const isPasswordAdmin = Boolean(user && !user.isAnonymous &&
-            user.providerData.some(provider => provider.providerId === 'password'));
+        const isPasswordAdmin = Boolean(user && !user.isAnonymous);
         const isQrAdmin = Boolean(user && user.isAnonymous && qrSession?.hotelId);
         const isAdminUser = isPasswordAdmin || isQrAdmin;
 
@@ -810,8 +809,15 @@ function showProfileAuthMessage(message) {
 }
 
 async function findAdminProfile(user) {
-    const uidSnapshot = await db.ref(`admins/${user.uid}`).once('value');
-    const uidProfile = uidSnapshot.val();
+    if (!user || !user.uid) return null;
+    let uidProfile = null;
+    try {
+        const uidSnapshot = await db.ref(`admins/${user.uid}`).once('value');
+        uidProfile = uidSnapshot.val();
+    } catch (err) {
+        console.warn('Read admin profile by UID failed:', err);
+    }
+
     if (isQrLinkedUser(user)) {
         const qrSession = getStoredQrSession();
         return qrSession
@@ -827,19 +833,25 @@ async function findAdminProfile(user) {
     if (uidProfile?.phone && uidProfile?.hotelId) return uidProfile;
     if (!user.email) return uidProfile;
 
-    const emailSnapshot = await db.ref('admins')
-        .orderByChild('email')
-        .equalTo(user.email)
-        .limitToFirst(1)
-        .once('value');
-    if (!emailSnapshot.exists()) return uidProfile;
+    try {
+        const emailSnapshot = await db.ref('admins')
+            .orderByChild('email')
+            .equalTo(user.email)
+            .limitToFirst(1)
+            .once('value');
+        if (emailSnapshot && emailSnapshot.exists()) {
+            let emailProfile = null;
+            emailSnapshot.forEach(child => {
+                emailProfile = child.val();
+                return true;
+            });
+            if (emailProfile) return emailProfile;
+        }
+    } catch (err) {
+        console.warn('Read admin profile by email query failed:', err);
+    }
 
-    let emailProfile = null;
-    emailSnapshot.forEach(child => {
-        emailProfile = child.val();
-        return true;
-    });
-    return emailProfile || uidProfile;
+    return uidProfile;
 }
 
 function normalizeIndianPhone(value) {

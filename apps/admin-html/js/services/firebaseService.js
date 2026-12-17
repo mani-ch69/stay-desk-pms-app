@@ -13,13 +13,23 @@ export const db = firebase.database();
 export const auth = firebase.auth();
 export const getStorage = () => firebase.storage();
 
-export const createEmailAccount = (email, password) => auth
-    .setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-    .then(() => auth.createUserWithEmailAndPassword(email, password));
+export const createEmailAccount = async (email, password) => {
+    try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    } catch (e) {
+        console.warn('Set persistence failed:', e);
+    }
+    return auth.createUserWithEmailAndPassword(email, password);
+};
 
-export const signInWithEmail = (email, password) => auth
-    .setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-    .then(() => auth.signInWithEmailAndPassword(email, password));
+export const signInWithEmail = async (email, password) => {
+    try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    } catch (e) {
+        console.warn('Set persistence failed:', e);
+    }
+    return auth.signInWithEmailAndPassword(email, password);
+};
 
 export const signOut = () => auth.signOut();
 
