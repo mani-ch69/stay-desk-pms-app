@@ -2537,6 +2537,13 @@ function bindGlobalFunctions() {
             window.switchRatesTool(activeRatesTool || 'calendar');
             return;
         }
+        if (tabId === 'new-booking') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-new-booking')?.classList.remove('hidden');
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         if (tabId === 'guest-ledger') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
             document.getElementById('tab-finance')?.classList.remove('hidden');
@@ -2764,11 +2771,11 @@ function bindGlobalFunctions() {
     window.openManualBooking = () => {
         populateRoomSelectModal();
         calculateBookingTotal();
-        document.getElementById('manual-booking-modal').classList.remove('hidden');
+        window.switchTab('new-booking');
     };
 
     window.closeManualBooking = () => {
-        document.getElementById('manual-booking-modal').classList.add('hidden');
+        window.switchTab('reservations');
     };
 
     window.calculateBookingTotal = calculateBookingTotal;

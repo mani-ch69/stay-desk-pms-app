@@ -649,6 +649,193 @@
             </div>
         </section>
 
+        <!-- SECTION: NEW BOOKING (FULL PAGE VIEW BELOW HEADER) -->
+        <section id="tab-new-booking" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">RESERVATION CREATION</span>
+                    <h1>New Booking</h1>
+                    <p>Enter stay details, guest info, agent commission, and payment breakdown.</p>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-outline btn-sm" type="button" onclick="closeManualBooking()">Cancel</button>
+                    <button id="mb-confirm-booking-top" class="btn btn-primary btn-sm" type="button" onclick="submitManualBooking()">Confirm Booking</button>
+                </div>
+            </div>
+
+            <div class="booking-form-grid" style="margin-top:16px;">
+
+                <!-- LEFT COLUMN: 01 STAY DETAILS -->
+                <div class="booking-col-left">
+                    <section class="form-section-card booking-section" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <h3><span class="booking-section-number">01</span><span>Stay Details<small>Standard Check-in: 12:00 PM | Check-out: 12:00 PM</small></span></h3>
+                            <div class="form-row-flex booking-date-row">
+                                <div class="form-group">
+                                    <label for="mb-check-in">Check-in Date (12:00 PM)</label>
+                                    <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
+                                </div>
+                                <div class="form-group">
+                                    <label for="mb-check-out">Check-out Date (12:00 PM)</label>
+                                    <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
+                                </div>
+                                <div class="form-group booking-night-field">
+                                    <label for="mb-nights">Nights</label>
+                                    <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
+                                </div>
+                            </div>
+                            <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 140px; gap:12px; margin-top:12px;">
+                                <div class="form-group">
+                                    <label for="mb-room-type">Room Type</label>
+                                    <select id="mb-room-type" class="form-select">
+                                        <option value="">Select type</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="mb-room-quantity">No. of Rooms</label>
+                                    <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
+                                        <option value="">Select</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-row-flex booking-person-row">
+                                <div class="form-group">
+                                    <label for="mb-adults">Adults</label>
+                                    <select id="mb-adults" class="form-select">
+                                        <option value="1">1 Adult</option>
+                                        <option value="2" selected>2 Adults</option>
+                                        <option value="3">3 Adults</option>
+                                        <option value="4">4 Adults</option>
+                                        <option value="5">5 Adults</option>
+                                        <option value="6">6 Adults</option>
+                                        <option value="7">7 Adults</option>
+                                        <option value="8">8 Adults</option>
+                                        <option value="9">9 Adults</option>
+                                        <option value="10">10 Adults</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="mb-children">Children</label>
+                                    <select id="mb-children" class="form-select">
+                                        <option value="0" selected>0 Children</option>
+                                        <option value="1">1 Child</option>
+                                        <option value="2">2 Children</option>
+                                        <option value="3">3 Children</option>
+                                        <option value="4">4 Children</option>
+                                        <option value="5">5 Children</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- RIGHT COLUMN: 02 GUEST DETAILS & 03 AGENT DETAILS -->
+                <div class="booking-col-right">
+                    <!-- 02 GUEST DETAILS -->
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">02</span><span>Guest Details<small>Primary guest contact &amp; ID info</small></span></h3>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="mb-guest-name">Guest Name *</label>
+                                <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-guest-contact">Mobile Number</label>
+                                <input type="tel" id="mb-guest-contact" class="form-input-text" placeholder="+91 Mobile">
+                            </div>
+                        </div>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 140px 1fr; gap:12px; margin-top:12px;">
+                            <div class="form-group">
+                                <label for="mb-id-type">ID Type</label>
+                                <select id="mb-id-type" class="form-select">
+                                    <option value="Aadhaar Card">Aadhaar Card</option>
+                                    <option value="Passport">Passport</option>
+                                    <option value="Driving License">Driving License</option>
+                                    <option value="Voter ID">Voter ID</option>
+                                    <option value="PAN Card">PAN Card</option>
+                                    <option value="Other">Other ID</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-id-number">ID Number</label>
+                                <input type="text" id="mb-id-number" class="form-input-text" placeholder="Enter ID number">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 03 AGENT DETAILS -->
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">03</span><span>Agent Details<small>Source &amp; commission parameters</small></span></h3>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                            <div class="form-group">
+                                <label for="mb-booking-source">Booking Source</label>
+                                <select id="mb-booking-source" class="form-select">
+                                    <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
+                                    <option value="Website">Website</option>
+                                    <option value="Agoda">Agoda</option>
+                                    <option value="Booking.com">Booking.com</option>
+                                    <option value="MakeMyTrip">MakeMyTrip</option>
+                                    <option value="Goibibo">Goibibo</option>
+                                    <option value="Expedia">Expedia</option>
+                                    <option value="Travel Agent">Travel Agent</option>
+                                    <option value="Phone Booking">Phone Booking</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-commission">Commission (% or ₹)</label>
+                                <input type="text" id="mb-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="0%">
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- FULL WIDTH: 04 PAYMENT DETAILS -->
+                <div class="booking-col-full">
+                    <section class="form-section-card booking-section booking-payment-section">
+                        <h3><span class="booking-section-number">04</span><span>Payment Details<small>Room price, GST included total &amp; advance</small></span></h3>
+                        <div class="form-row-flex booking-payment-row">
+                            <div class="form-group">
+                                <label for="mb-rent">Room Price (₹ / night)</label>
+                                <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-discount">Discount (%)</label>
+                                <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
+                            </div>
+                        </div>
+                        <div class="booking-full-pay" style="margin: 12px 0;">
+                            <label class="checkbox-item" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+                                <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
+                            </label>
+                        </div>
+                        <div class="form-row-flex booking-payment-summary">
+                            <div class="form-group booking-total-field">
+                                <label for="mb-total" style="color:#1e40af;">Total (GST Tax Included)</label>
+                                <input type="text" id="mb-total" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #93c5fd; color:#1d4ed8; font-weight:700; font-size:1.05rem;">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-advance">Advance Pay (₹)</label>
+                                <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()" style="background:#ffffff; border:1px solid #dfe5ef; color:#0f172a; font-weight:700;">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-remaining" style="color:#991b1b;">Remaining Balance (₹)</label>
+                                <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #fca5a5; color:#dc2626; font-weight:700; font-size:1.05rem;">
+                            </div>
+                        </div>
+                        <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite" style="margin-top:8px; display:block; color:#475569;"></small>
+                    </section>
+                </div>
+
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:20px; padding:16px 24px; background:#ffffff; border-radius:14px; border:1px solid rgba(148, 163, 184, 0.22);">
+                <button class="btn btn-outline" type="button" onclick="closeManualBooking()">Cancel</button>
+                <button id="mb-confirm-booking" class="btn btn-primary" type="button" onclick="submitManualBooking()">Confirm Booking</button>
+            </div>
+        </section>
+
         <!-- SECTION: RESERVATIONS / BOOKINGS (ADMIN APK DESIGN) -->
         <section id="tab-reservations" class="tab-pane hidden">
             <!-- FILTER BAR -->
@@ -1092,191 +1279,7 @@
         </div>
     </div>
 
-    <!-- MODAL: MANUAL BOOKING -->
-    <div id="manual-booking-modal" class="modal-overlay hidden">
-        <div class="modal-container booking-modal">
-            <div class="modal-header booking-modal-header">
-                <div>
-                    <span class="booking-eyebrow">RESERVATION</span>
-                    <h2>New Booking</h2>
-                    <p>Enter stay details, guest info, agent commission, and payment breakdown.</p>
-                </div>
-                <button class="modal-close" onclick="closeManualBooking()" aria-label="Close booking form">×</button>
-            </div>
-            <div class="modal-content booking-modal-content">
-                <div class="booking-form-grid">
 
-                    <!-- LEFT COLUMN: 01 STAY DETAILS -->
-                    <div class="booking-col-left">
-                        <section class="form-section-card booking-section" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
-                            <div>
-                                <h3><span class="booking-section-number">01</span><span>Stay Details<small>Standard Check-in: 12:00 PM | Check-out: 12:00 PM</small></span></h3>
-                                <div class="form-row-flex booking-date-row">
-                                    <div class="form-group">
-                                        <label for="mb-check-in">Check-in Date (12:00 PM)</label>
-                                        <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="mb-check-out">Check-out Date (12:00 PM)</label>
-                                        <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
-                                    </div>
-                                    <div class="form-group booking-night-field">
-                                        <label for="mb-nights">Nights</label>
-                                        <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
-                                    </div>
-                                </div>
-                                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 140px; gap:12px; margin-top:12px;">
-                                    <div class="form-group">
-                                        <label for="mb-room-type">Room Type</label>
-                                        <select id="mb-room-type" class="form-select">
-                                            <option value="">Select type</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="mb-room-quantity">No. of Rooms</label>
-                                        <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
-                                            <option value="">Select</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="form-row-flex booking-person-row">
-                                    <div class="form-group">
-                                        <label for="mb-adults">Adults</label>
-                                        <select id="mb-adults" class="form-select">
-                                            <option value="1">1 Adult</option>
-                                            <option value="2" selected>2 Adults</option>
-                                            <option value="3">3 Adults</option>
-                                            <option value="4">4 Adults</option>
-                                            <option value="5">5 Adults</option>
-                                            <option value="6">6 Adults</option>
-                                            <option value="7">7 Adults</option>
-                                            <option value="8">8 Adults</option>
-                                            <option value="9">9 Adults</option>
-                                            <option value="10">10 Adults</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="mb-children">Children</label>
-                                        <select id="mb-children" class="form-select">
-                                            <option value="0" selected>0 Children</option>
-                                            <option value="1">1 Child</option>
-                                            <option value="2">2 Children</option>
-                                            <option value="3">3 Children</option>
-                                            <option value="4">4 Children</option>
-                                            <option value="5">5 Children</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-
-                    <!-- RIGHT COLUMN: 02 GUEST DETAILS & 03 AGENT DETAILS -->
-                    <div class="booking-col-right">
-                        <!-- 02 GUEST DETAILS -->
-                        <section class="form-section-card booking-section">
-                            <h3><span class="booking-section-number">02</span><span>Guest Details<small>Primary guest contact &amp; ID info</small></span></h3>
-                            <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                                <div class="form-group">
-                                    <label for="mb-guest-name">Guest Name *</label>
-                                    <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-guest-contact">Mobile Number</label>
-                                    <input type="tel" id="mb-guest-contact" class="form-input-text" placeholder="+91 Mobile">
-                                </div>
-                            </div>
-                            <div class="form-row-flex" style="display:grid; grid-template-columns: 140px 1fr; gap:12px; margin-top:12px;">
-                                <div class="form-group">
-                                    <label for="mb-id-type">ID Type</label>
-                                    <select id="mb-id-type" class="form-select">
-                                        <option value="Aadhaar Card">Aadhaar Card</option>
-                                        <option value="Passport">Passport</option>
-                                        <option value="Driving License">Driving License</option>
-                                        <option value="Voter ID">Voter ID</option>
-                                        <option value="PAN Card">PAN Card</option>
-                                        <option value="Other">Other ID</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-id-number">ID Number</label>
-                                    <input type="text" id="mb-id-number" class="form-input-text" placeholder="Enter ID number">
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- 03 AGENT DETAILS -->
-                        <section class="form-section-card booking-section">
-                            <h3><span class="booking-section-number">03</span><span>Agent Details<small>Source &amp; commission parameters</small></span></h3>
-                            <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                                <div class="form-group">
-                                    <label for="mb-booking-source">Booking Source</label>
-                                    <select id="mb-booking-source" class="form-select">
-                                        <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
-                                        <option value="Website">Website</option>
-                                        <option value="Agoda">Agoda</option>
-                                        <option value="Booking.com">Booking.com</option>
-                                        <option value="MakeMyTrip">MakeMyTrip</option>
-                                        <option value="Goibibo">Goibibo</option>
-                                        <option value="Expedia">Expedia</option>
-                                        <option value="Travel Agent">Travel Agent</option>
-                                        <option value="Phone Booking">Phone Booking</option>
-                                        <option value="Other">Other</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-commission">Commission (% or ₹)</label>
-                                    <input type="text" id="mb-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="0%">
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-
-                    <!-- FULL WIDTH: 04 PAYMENT DETAILS -->
-                    <div class="booking-col-full">
-                        <section class="form-section-card booking-section booking-payment-section">
-                            <h3><span class="booking-section-number">04</span><span>Payment Details<small>Room price, GST included total &amp; advance</small></span></h3>
-                            <div class="form-row-flex booking-payment-row">
-                                <div class="form-group">
-                                    <label for="mb-rent">Room Price (₹ / night)</label>
-                                    <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-discount">Discount (%)</label>
-                                    <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
-                                </div>
-                            </div>
-                            <div class="booking-full-pay" style="margin: 12px 0;">
-                                <label class="checkbox-item" style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
-                                    <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
-                                </label>
-                            </div>
-                            <div class="form-row-flex booking-payment-summary">
-                                <div class="form-group booking-total-field">
-                                    <label for="mb-total" style="color:#1e40af;">Total (GST Tax Included)</label>
-                                    <input type="text" id="mb-total" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #93c5fd; color:#1d4ed8; font-weight:700; font-size:1.05rem;">
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-advance">Advance Pay (₹)</label>
-                                    <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()" style="background:#ffffff; border:1px solid #dfe5ef; color:#0f172a; font-weight:700;">
-                                </div>
-                                <div class="form-group">
-                                    <label for="mb-remaining" style="color:#991b1b;">Remaining Balance (₹)</label>
-                                    <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #fca5a5; color:#dc2626; font-weight:700; font-size:1.05rem;">
-                                </div>
-                            </div>
-                            <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite" style="margin-top:8px; display:block; color:#475569;"></small>
-                        </section>
-                    </div>
-
-                </div>
-            </div>
-            <div class="modal-footer booking-modal-footer">
-                <button class="btn btn-outline" onclick="closeManualBooking()">Cancel</button>
-                <button id="mb-confirm-booking" class="btn btn-primary" onclick="submitManualBooking()">Confirm Booking</button>
-            </div>
-        </div>
-    </div>
 
     <!-- MODAL: BOOKING / RESERVATION ACTIONS -->
     <div id="booking-actions-modal" class="modal-overlay hidden">
