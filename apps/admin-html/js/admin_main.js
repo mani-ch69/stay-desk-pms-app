@@ -833,6 +833,7 @@ function showProfileAuthMessage(message, isError = false) {
         if (element) {
             element.textContent = message || '';
             if (message) {
+                element.classList.remove('hidden');
                 element.style.display = 'block';
                 if (isError) {
                     element.style.background = '#fee2e2';
@@ -841,16 +842,20 @@ function showProfileAuthMessage(message, isError = false) {
                     element.style.padding = '10px 14px';
                     element.style.borderRadius = '8px';
                     element.style.fontWeight = '600';
-                    element.style.marginTop = '14px';
+                    element.style.fontSize = '0.82rem';
+                    element.style.marginTop = '12px';
+                    element.style.marginBottom = '12px';
                 } else {
                     element.style.background = 'transparent';
                     element.style.color = '#2563eb';
                     element.style.border = 'none';
                     element.style.padding = '0';
                     element.style.fontWeight = '500';
-                    element.style.marginTop = '14px';
+                    element.style.marginTop = '12px';
+                    element.style.marginBottom = '12px';
                 }
             } else {
+                element.classList.add('hidden');
                 element.style.display = 'none';
             }
         }

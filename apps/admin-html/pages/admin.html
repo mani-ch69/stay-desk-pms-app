@@ -145,14 +145,14 @@
                 <div class="auth-login-tabs" role="tablist" aria-label="Sign in method">
                     <button type="button" class="auth-login-tab active" data-auth-tab="login" onclick="switchAuthMode('login')">Email Login</button>
                     <button type="button" class="auth-login-tab" data-auth-tab="qr" onclick="switchAuthMode('qr')">QR Scan Login</button>
-                    <button type="button" class="auth-login-tab" data-auth-tab="signup" onclick="switchAuthMode('signup')">Create Account</button>
                 </div>
+                <div id="auth-page-message" class="auth-page-message hidden" role="status" aria-live="polite" style="margin-bottom:12px;"></div>
                 <div id="auth-login-panel" class="auth-mode-panel">
                     <form class="auth-form" onsubmit="loginWithEmail(event)">
                         <label for="login-email">Email</label>
-                        <input id="login-email" type="email" autocomplete="username" required>
+                        <input id="login-email" type="email" autocomplete="username" placeholder="Enter your email" required>
                         <label for="login-password">Password</label>
-                        <input id="login-password" type="password" autocomplete="current-password" required>
+                        <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
                         <button class="btn btn-primary auth-submit-button" type="submit">Log in</button>
                     </form>
                     <p class="auth-mode-switch">Don’t have an account? <button type="button" onclick="switchAuthMode('signup')">Create account</button></p>
@@ -176,16 +176,15 @@
                         <label for="signup-name">Admin Full Name</label>
                         <input id="signup-name" type="text" autocomplete="name" maxlength="100" placeholder="Enter your name" required>
                         <label for="signup-email">Email</label>
-                        <input id="signup-email" type="email" autocomplete="email" required>
+                        <input id="signup-email" type="email" autocomplete="email" placeholder="Enter your email" required>
                         <label for="signup-password">Password</label>
-                        <input id="signup-password" type="password" autocomplete="new-password" minlength="6" required>
+                        <input id="signup-password" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" required>
                         <label for="signup-confirm-password">Confirm password</label>
-                        <input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="6" required>
+                        <input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter password" required>
                         <button class="btn btn-primary auth-submit-button" type="submit">Create account</button>
                     </form>
                     <p class="auth-mode-switch">Already have an account? <button type="button" onclick="switchAuthMode('login')">Log in</button></p>
                 </div>
-                <div id="auth-page-message" class="auth-page-message" role="status" aria-live="polite"></div>
             </div>
         </div>
     </section>
