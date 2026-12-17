@@ -1191,8 +1191,14 @@ body {
     margin-bottom: 14px;
 }
 
-.booking-section .form-group:last-child {
-    margin-bottom: 0;
+.form-row-flex {
+    display: grid;
+    align-items: end;
+    gap: 12px;
+}
+
+.form-row-flex .form-group {
+    margin-bottom: 0 !important;
 }
 
 .booking-section .form-group label {
@@ -1209,6 +1215,7 @@ body {
     border-color: #dfe5ef;
     border-radius: 8px;
     background-color: #fff;
+    box-sizing: border-box;
 }
 
 .booking-section .form-input-text:focus,
@@ -1239,13 +1246,14 @@ body {
 .booking-payment-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
     gap: 12px;
     margin-top: 14px;
 }
 
 .booking-person-row .form-group,
 .booking-payment-row .form-group {
-    margin-bottom: 0;
+    margin-bottom: 0 !important;
 }
 
 .booking-payment-section {
