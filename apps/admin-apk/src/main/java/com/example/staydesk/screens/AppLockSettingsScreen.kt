@@ -25,6 +25,7 @@ import com.example.staydesk.utils.SecurityManager
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.staydesk.ui.auth.UnlockScreen
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun AppLockSettingsScreen(
@@ -52,8 +53,9 @@ fun AppLockSettingsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(2.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                elevation = StayDeskGlass.cardElevation(),
+                colors = StayDeskGlass.cardColors(),
+                border = StayDeskGlass.cardBorder()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -89,8 +91,9 @@ fun AppLockSettingsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(2.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                elevation = StayDeskGlass.cardElevation(),
+                colors = StayDeskGlass.cardColors(),
+                border = StayDeskGlass.cardBorder()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -142,8 +145,9 @@ fun AppLockSettingsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(2.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                    elevation = StayDeskGlass.cardElevation(),
+                    colors = StayDeskGlass.cardColors(),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Row(
                         modifier = Modifier.padding(20.dp).fillMaxWidth(),
@@ -167,8 +171,12 @@ fun AppLockSettingsScreen(
                                     verificationPurpose = "BIOMETRIC"
                                     showVerification = true 
                                 } else {
-                                    securityManager.setAppLock(securityManager.getPin(), false)
+                                    securityManager.setBiometricEnabled(false)
                                     biometricEnabled = false
+                                    val uid = userData["uid"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                                    if (uid.isNotEmpty()) {
+                                        com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, isLockEnabled, false)
+                                    }
                                     Toast.makeText(context, "Biometric Disabled", Toast.LENGTH_SHORT).show()
                                 }
                             },
@@ -193,10 +201,11 @@ fun AppLockSettingsScreen(
             UnlockScreen(
                 userName = userData["name"] ?: "Admin",
                 userEmail = maskedEmail,
-                savedPin = securityManager.getPin(),
                 useBiometric = securityManager.useBiometric(),
+                verifyPin = { input -> securityManager.verifyPin(input) },
                 onUnlockSuccess = {
                     showVerification = false
+                    val uid = userData["uid"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
                     when (verificationPurpose) {
                         "MPIN" -> showNewPinSetup = true
                         "BIOMETRIC" -> showBiometricActivation = true
@@ -204,6 +213,9 @@ fun AppLockSettingsScreen(
                             securityManager.disableLock()
                             isLockEnabled = false
                             biometricEnabled = false
+                            if (uid.isNotEmpty()) {
+                                com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, false, false)
+                            }
                             Toast.makeText(context, "App Lock Disabled", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -220,6 +232,10 @@ fun AppLockSettingsScreen(
             onConfirm = { newPin ->
                 securityManager.setAppLock(newPin, securityManager.useBiometric())
                 isLockEnabled = true
+                val uid = userData["uid"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                if (uid.isNotEmpty()) {
+                    com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, true, securityManager.useBiometric())
+                }
                 showNewPinSetup = false
                 Toast.makeText(context, "Security Lock Updated", Toast.LENGTH_SHORT).show()
             }
@@ -233,8 +249,12 @@ fun AppLockSettingsScreen(
                 biometricEnabled = false 
             },
             onEnable = {
-                securityManager.setAppLock(securityManager.getPin(), true)
+                securityManager.setBiometricEnabled(true)
                 biometricEnabled = true
+                val uid = userData["uid"] ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                if (uid.isNotEmpty()) {
+                    com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, true, true)
+                }
                 showBiometricActivation = false
                 Toast.makeText(context, "Biometric Enabled Successfully", Toast.LENGTH_SHORT).show()
             }

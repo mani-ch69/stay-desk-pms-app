@@ -32,6 +32,7 @@ import com.example.staydesk.data.model.Room
 import com.example.staydesk.ui.common.DateDisplayBox
 import com.example.staydesk.ui.common.CommonDateRangePicker
 import com.example.staydesk.ui.common.DateRangeUtils
+import com.example.staydesk.ui.theme.StayDeskGlass
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -50,7 +51,6 @@ fun AvailabilityCalendarScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         if (rooms.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -87,11 +87,12 @@ fun TypeAvailabilityCalendar(
     var showBulkEdit by remember { mutableStateOf(false) }
     val sdfMonth = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
 
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = Color.White),
-        elevation = CardDefaults.elevatedCardElevation(6.dp)
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header for Room Type
@@ -302,7 +303,7 @@ fun BulkEditDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF1F5F9)
+            color = StayDeskGlass.BarColor
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 TopAppBar(
@@ -312,7 +313,7 @@ fun BulkEditDialog(
                             Icon(Icons.Default.Close, null, tint = Color.Black)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = StayDeskGlass.BarColor)
                 )
 
                 LazyColumn(
@@ -323,7 +324,9 @@ fun BulkEditDialog(
                     // 1. Date and Days Section
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = StayDeskGlass.cardColors(),
+                            elevation = StayDeskGlass.cardElevation(),
+                            border = StayDeskGlass.cardBorder(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -562,9 +565,10 @@ fun BulkEditExpandableSection(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(0.5.dp, Color.LightGray.copy(alpha = 0.5f))
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(

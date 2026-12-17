@@ -1,25 +1,35 @@
 package com.example.staydesk.ui.waiter
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.staydesk.data.BusinessDetailsRepository
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun VatTaxChargesScreen() {
+    val context = LocalContext.current
+    val details by BusinessDetailsRepository.details.collectAsState()
+    var showEditDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -27,103 +37,145 @@ fun VatTaxChargesScreen() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text(
-                    text = "VAT/Tax/Charges",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E293B)
-                )
-                Text(
-                    text = "This overview shows your local taxes and fees, such as VAT, city tax, and service charges. If any of the fees need to be adjusted, contact us for support.",
-                    fontSize = 12.sp,
-                    color = Color.Gray,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-
-            item {
-                Card(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        // Header Table Row
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFF8FAFC))
-                                .padding(12.dp)
-                        ) {
-                            Spacer(modifier = Modifier.weight(0.4f))
-                            Text("Now", modifier = Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                            Text("Most popular in Varanasi", modifier = Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                        }
-
-                        // Content Row: GST
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Text(
-                                "Goods & services tax", 
-                                modifier = Modifier.weight(0.4f), 
-                                fontSize = 11.sp, 
-                                fontWeight = FontWeight.Bold, 
-                                color = Color.DarkGray
-                            )
-                            
-                            // "Now" Column
-                            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                                Text("Goods & services tax of ₹ 0 progressive isn't included", fontSize = 11.sp)
-                                Text("Conditions apply", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp))
-                                
-                                Spacer(Modifier.height(12.dp))
-                                
-                                // Mini Table for Progressive rates
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                                        Text("Progressive rates", modifier = Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                                        Text("Percentage", modifier = Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF1F5F9))
-                                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Text("₹ 0 - ₹ 7500", modifier = Modifier.weight(1f), fontSize = 10.sp)
-                                        Text("5%", modifier = Modifier.weight(1f), fontSize = 10.sp)
-                                    }
-                                    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFF1F5F9))
-                                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Text("₹ 7501 and above", modifier = Modifier.weight(1f), fontSize = 10.sp)
-                                        Text("18%", modifier = Modifier.weight(1f), fontSize = 10.sp)
-                                    }
-                                }
-                            }
-
-                            // "Popular" Column
-                            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                                Text("Goods & services tax of ₹ 1 progressive isn't included", fontSize = 11.sp)
-                            }
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "VAT/Tax/Charges",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            text = "Manage GST slabs, GSTIN, and service charges for ${details.hotelName.ifBlank { "your property" }}.",
+                            fontSize = 12.sp,
+                            color = Color.Gray,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    OutlinedButton(onClick = { showEditDialog = true }) {
+                        Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Edit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             item {
-                Text(
-                    text = "* The most common value (VAT, city tax, service charge) out of a total of 2176 open properties in Varanasi.",
-                    fontSize = 10.sp,
-                    color = Color.Gray,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-
-            item {
-                Spacer(Modifier.height(40.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("GST Registration", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                        Text(
+                            text = if (details.gstNumber.isNotBlank()) "GSTIN: ${details.gstNumber}" else "GSTIN not configured yet",
+                            fontSize = 13.sp,
+                            color = if (details.gstNumber.isNotBlank()) Color(0xFF16A34A) else Color.Gray
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFE2E8F0))
+                        Text("Progressive GST Rates", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Room Tariff Range", modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                            Text("GST %", modifier = Modifier.weight(0.5f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("₹0 - ₹${details.gstThresholdAmount.toInt()}", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                            Text("${details.gstSlabLowPercent}%", modifier = Modifier.weight(0.5f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("₹${details.gstThresholdAmount.toInt() + 1} and above", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                            Text("${details.gstSlabHighPercent}%", modifier = Modifier.weight(0.5f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFE2E8F0))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Service Charge", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${details.serviceChargePercent}%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0066FF))
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showEditDialog) {
+        var gstNum by remember(details) { mutableStateOf(details.gstNumber) }
+        var lowPct by remember(details) { mutableStateOf(details.gstSlabLowPercent.toString()) }
+        var highPct by remember(details) { mutableStateOf(details.gstSlabHighPercent.toString()) }
+        var threshold by remember(details) { mutableStateOf(details.gstThresholdAmount.toInt().toString()) }
+        var serviceCharge by remember(details) { mutableStateOf(details.serviceChargePercent.toString()) }
+
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Edit Tax & GST Settings", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = gstNum,
+                        onValueChange = { gstNum = it.uppercase() },
+                        label = { Text("GSTIN Number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = threshold,
+                        onValueChange = { if (it.all { c -> c.isDigit() }) threshold = it },
+                        label = { Text("Tariff Threshold (₹)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = lowPct,
+                            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) lowPct = it },
+                            label = { Text("Low Slab %") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = highPct,
+                            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) highPct = it },
+                            label = { Text("High Slab %") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = serviceCharge,
+                        onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) serviceCharge = it },
+                        label = { Text("Service Charge %") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val updated = details.copy(
+                        gstNumber = gstNum.trim(),
+                        gstThresholdAmount = threshold.toDoubleOrNull() ?: details.gstThresholdAmount,
+                        gstSlabLowPercent = lowPct.toDoubleOrNull() ?: details.gstSlabLowPercent,
+                        gstSlabHighPercent = highPct.toDoubleOrNull() ?: details.gstSlabHighPercent,
+                        serviceChargePercent = serviceCharge.toDoubleOrNull() ?: details.serviceChargePercent
+                    )
+                    BusinessDetailsRepository.updateDetails(updated) { ok ->
+                        Toast.makeText(context, if (ok) "Tax settings saved" else "Save failed", Toast.LENGTH_SHORT).show()
+                    }
+                    showEditDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("Cancel") } }
+        )
     }
 }

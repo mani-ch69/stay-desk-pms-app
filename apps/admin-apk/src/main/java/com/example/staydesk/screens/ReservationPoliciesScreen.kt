@@ -1,29 +1,40 @@
 package com.example.staydesk.ui.waiter
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.staydesk.data.CancellationPolicyItem
+import com.example.staydesk.data.PropertyConfigRepository
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun ReservationPoliciesScreen() {
+    val context = LocalContext.current
+    val config by PropertyConfigRepository.config.collectAsState()
+    val policies = config.cancellationPolicies
+
+    var editingPolicy by remember { mutableStateOf<CancellationPolicyItem?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -38,7 +49,7 @@ fun ReservationPoliciesScreen() {
                     color = Color(0xFF1E293B)
                 )
                 Text(
-                    text = "All your cancellation and prepayment policies are here. You can view, manage, and edit everything in one place.",
+                    text = "Manage your cancellation and prepayment policies.",
                     fontSize = 12.sp,
                     color = Color.Gray,
                     modifier = Modifier.padding(top = 4.dp)
@@ -55,53 +66,33 @@ fun ReservationPoliciesScreen() {
                 )
             }
 
-            // Flexible - 7 days (General)
-            item {
+            items(policies, key = { it.id }) { policy ->
                 PolicyDetailCard(
-                    title = "Flexible - 7 days (General)",
-                    description = listOf(
-                        "The guest can cancel free of charge until 7 days before arrival. The guest will be charged the cost of the first night if they cancel within 7 days of arrival.",
-                        "No prepayment is needed."
-                    ),
-                    reportData = mapOf(
-                        "Report from" to "Apr 4, 2024 to Jul 3, 2024",
-                        "Total Room Nights" to "12",
-                        "Total Revenue" to "INR 7127.78"
-                    ),
-                    primaryAction = "Edit",
-                    primaryActionColor = Color(0xFF1976D2)
+                    policy = policy,
+                    onEdit = { editingPolicy = policy },
+                    onDelete = {
+                        val updated = policies.filterNot { it.id == policy.id }
+                        PropertyConfigRepository.saveCancellationPolicies(updated) { ok ->
+                            Toast.makeText(context, if (ok) "Policy deleted" else "Delete failed", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
 
-            // Non-refundable (Non Refundable)
-            item {
-                PolicyDetailCard(
-                    title = "Non-refundable (Non Refundable)",
-                    description = listOf(
-                        "The guest will be charged the total price of the reservation if they cancel anytime. If the guest doesn't show up, they'll be charged the total price of the reservation.",
-                        "The guest will be charged a prepayment of the total price of the reservation at any time."
-                    ),
-                    primaryAction = "Delete",
-                    primaryActionColor = Color(0xFFC62828)
-                )
-            }
-
-            // Create New Policy Button
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("You can create 4 more policies.", fontSize = 12.sp, color = Color.Gray)
-                        Spacer(Modifier.height(12.dp))
                         Button(
-                            onClick = { },
+                            onClick = { showCreateDialog = true },
                             shape = RoundedCornerShape(4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2)),
                             modifier = Modifier.fillMaxWidth().height(40.dp)
@@ -114,79 +105,139 @@ fun ReservationPoliciesScreen() {
                 }
             }
 
-            item {
-                Spacer(Modifier.height(40.dp))
-            }
+            item { Spacer(Modifier.height(40.dp)) }
         }
+    }
+
+    val dialogTarget = editingPolicy
+    if (showCreateDialog || dialogTarget != null) {
+        var title by remember(dialogTarget) { mutableStateOf(dialogTarget?.title ?: "") }
+        var daysStr by remember(dialogTarget) { mutableStateOf((dialogTarget?.freeCancelDays ?: 3).toString()) }
+        var prepayment by remember(dialogTarget) { mutableStateOf(dialogTarget?.prepaymentRequired ?: false) }
+        var nonRefundable by remember(dialogTarget) { mutableStateOf(dialogTarget?.isNonRefundable ?: false) }
+        var desc by remember(dialogTarget) { mutableStateOf(dialogTarget?.description ?: "") }
+
+        AlertDialog(
+            onDismissRequest = {
+                showCreateDialog = false
+                editingPolicy = null
+            },
+            title = { Text(if (dialogTarget == null) "New Cancellation Policy" else "Edit Policy", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Policy Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = daysStr,
+                        onValueChange = { if (it.all { c -> c.isDigit() }) daysStr = it },
+                        label = { Text("Free Cancel Before (days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = desc,
+                        onValueChange = { desc = it },
+                        label = { Text("Policy Terms") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Prepayment required", modifier = Modifier.weight(1f))
+                        Switch(checked = prepayment, onCheckedChange = { prepayment = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Non-refundable", modifier = Modifier.weight(1f))
+                        Switch(checked = nonRefundable, onCheckedChange = { nonRefundable = it })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (title.isNotBlank()) {
+                        val item = (dialogTarget ?: CancellationPolicyItem()).copy(
+                            title = title.trim(),
+                            freeCancelDays = daysStr.toIntOrNull() ?: 0,
+                            prepaymentRequired = prepayment,
+                            isNonRefundable = nonRefundable,
+                            description = desc.trim().ifBlank {
+                                if (nonRefundable) "Total reservation price is charged on cancellation."
+                                else "Free cancellation up to ${daysStr.toIntOrNull() ?: 0} days before arrival."
+                            }
+                        )
+                        val updated = if (dialogTarget == null) {
+                            policies + item
+                        } else {
+                            policies.map { if (it.id == item.id) item else it }
+                        }
+                        PropertyConfigRepository.saveCancellationPolicies(updated) { ok ->
+                            Toast.makeText(context, if (ok) "Policy saved" else "Save failed", Toast.LENGTH_SHORT).show()
+                        }
+                        showCreateDialog = false
+                        editingPolicy = null
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCreateDialog = false
+                    editingPolicy = null
+                }) { Text("Cancel") }
+            }
+        )
     }
 }
 
 @Composable
 fun PolicyDetailCard(
-    title: String,
-    description: List<String>,
-    reportData: Map<String, String>? = null,
-    primaryAction: String,
-    primaryActionColor: Color
+    policy: CancellationPolicyItem,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp),
-        shape = RoundedCornerShape(4.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        shape = RoundedCornerShape(14.dp),
+        border = StayDeskGlass.cardBorder()
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Main Content Area
-            Column(modifier = Modifier.weight(1f).padding(16.dp)) {
-                Text(text = title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                description.forEach { item ->
-                    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 8.dp)) {
-                        Text("•", modifier = Modifier.padding(end = 8.dp), color = Color.Gray)
-                        Text(text = item, fontSize = 11.sp, color = Color.DarkGray, lineHeight = 16.sp)
-                    }
-                }
-                
-                Spacer(Modifier.height(12.dp))
-                
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { },
-                        shape = RoundedCornerShape(4.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryActionColor),
-                        modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-                    ) {
-                        Text(primaryAction, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    
-                    OutlinedButton(
-                        onClick = { },
-                        shape = RoundedCornerShape(4.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1976D2)),
-                        modifier = Modifier.height(32.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        Text("Apply to other properties", fontSize = 11.sp, color = Color(0xFF1976D2))
-                    }
-                }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = policy.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 6.dp)) {
+                Text("•", modifier = Modifier.padding(end = 8.dp), color = Color.Gray)
+                Text(text = policy.description, fontSize = 12.sp, color = Color.DarkGray, lineHeight = 16.sp)
             }
-
-            // Report Area (if any)
-            if (reportData != null) {
-                Column(
-                    modifier = Modifier
-                        .width(120.dp)
-                        .fillMaxHeight()
-                        .background(Color(0xFFF8FAFC))
-                        .padding(12.dp)
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 12.dp)) {
+                Text("•", modifier = Modifier.padding(end = 8.dp), color = Color.Gray)
+                Text(
+                    text = if (policy.prepaymentRequired) "Prepayment required." else "No prepayment is needed.",
+                    fontSize = 12.sp,
+                    color = Color.DarkGray
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(4.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1976D2)),
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
                 ) {
-                    reportData.forEach { (key, value) ->
-                        Text(key, fontSize = 9.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
-                        Text(value, fontSize = 10.sp, color = Color.Black, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-                        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFE2E8F0), modifier = Modifier.padding(bottom = 8.dp))
-                    }
+                    Text("Edit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onDelete,
+                    shape = RoundedCornerShape(4.dp),
+                    border = BorderStroke(1.dp, Color(0xFFC62828)),
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                ) {
+                    Text("Delete", fontSize = 12.sp, color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -10,6 +10,7 @@
           <set>
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/apps/admin-apk" />
+            <option value="$PROJECT_DIR$/apps/user-apk" />
           </set>
         </option>
       </GradleProjectSettings>

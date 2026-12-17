@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.example.staydesk.ui.theme.StayDeskGlass
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -197,8 +198,9 @@ fun ReservationFormContent(
 
     var adults by remember(initialBooking) { mutableIntStateOf(initialBooking?.numberOfGuests?.coerceAtMost(maxAdultsLimit) ?: 2) }
     var children by remember(initialBooking) { mutableIntStateOf(0) }
-    var roomRent by remember(initialBooking) { mutableStateOf(initialBooking?.roomRent?.toInt()?.toString() ?: "") }
-    var advancePaid by remember(initialBooking) { mutableStateOf(initialBooking?.advancePaid?.toInt()?.toString() ?: "") }
+    var isManualRentOverride by remember(initialBooking) { mutableStateOf((initialBooking?.roomRent ?: 0.0) > 0.0) }
+    var roomRent by remember(initialBooking) { mutableStateOf(initialBooking?.roomRent?.takeIf { it > 0.0 }?.toInt()?.toString() ?: "") }
+    var advancePaid by remember(initialBooking) { mutableStateOf(initialBooking?.advancePaid?.takeIf { it > 0.0 }?.toInt()?.toString() ?: "") }
     var paymentMode by remember(initialBooking) { mutableStateOf(initialBooking?.paymentMode ?: "UPI") }
     
     var idType by remember(initialBooking) { mutableStateOf(initialBooking?.guestIdentities?.firstOrNull()?.idType ?: "Aadhar Card") }
@@ -207,11 +209,22 @@ fun ReservationFormContent(
     var specialRequests by remember(initialBooking) { mutableStateOf("") }
     var selectedAgent by remember(initialBooking) { mutableStateOf(initialBooking?.bookingAgent ?: "Manual Reservation") }
 
+    val propertyConfig by com.example.staydesk.data.PropertyConfigRepository.config.collectAsState()
+
     // --- CALCULATIONS & AUTOMATIC GST SLABS ---
+    // Each pricing cycle runs from 12:00 PM check-in to next day 12:00 PM check-out
     val nights by remember(checkInDate, checkOutDate) {
         derivedStateOf {
-            val diff = ((checkOutDate - checkInDate) / 86400000L).toInt()
-            if (diff <= 0) 1 else diff
+            val inStart = Calendar.getInstance().apply {
+                timeInMillis = checkInDate
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val outStart = Calendar.getInstance().apply {
+                timeInMillis = checkOutDate
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val dayDiff = kotlin.math.round((outStart - inStart) / 86400000.0).toInt()
+            if (dayDiff <= 0) 1 else dayDiff
         }
     }
     val pricePerNight = roomRent.toDoubleOrNull() ?: 0.0
@@ -234,23 +247,15 @@ fun ReservationFormContent(
     var showRangePicker by remember { mutableStateOf(false) }
     var showBookingDatePicker by remember { mutableStateOf(false) }
 
-    // ALL HOTEL ROOMS COMPUTATION
+    // ALL HOTEL ROOMS COMPUTATION (101 to 150)
     val allHotelRooms = remember(effectiveRooms) {
         val result = mutableListOf<String>()
         effectiveRooms.forEach { r ->
-            if (r.totalUnits > 1) {
-                val parsed = r.roomNumber.filter { it.isDigit() }.toIntOrNull()
-                val baseNum = if (parsed == null || parsed < 101) 101 else parsed
-                for (u in 1..r.totalUnits) {
-                    result.add((baseNum + u - 1).toString())
-                }
-            } else {
-                val parsed = r.roomNumber.filter { it.isDigit() }.toIntOrNull()
-                val num = if (parsed != null && parsed >= 101) r.roomNumber else "101"
-                result.add(num)
-            }
+            val cleanNo = r.roomNumber.removePrefix("Room ").trim()
+            if (cleanNo.isNotBlank()) result.add(cleanNo)
         }
-        if (result.isEmpty()) listOf("101", "102", "103", "104", "105", "201", "202") else result.distinct()
+        val default101To150 = (101..150).map { it.toString() }
+        (result + default101To150).distinct().sortedBy { it.toIntOrNull() ?: 999 }
     }
 
     val bookedRoomNumbers = remember(allBookings, checkInDate, checkOutDate, initialBooking) {
@@ -296,6 +301,33 @@ fun ReservationFormContent(
         if (assignedRoomNumbers.isNotEmpty()) assignedRoomNumbers.joinToString(", ") else "101"
     }
 
+    LaunchedEffect(
+        checkInDate,
+        checkOutDate,
+        adults,
+        children,
+        manualSelectedRoomNumber,
+        effectiveRooms,
+        propertyConfig.calendarDates
+    ) {
+        if (!isManualRentOverride) {
+            val matchedRoom = effectiveRooms.find {
+                it.roomNumber.removePrefix("Room ").trim().equals(manualSelectedRoomNumber, ignoreCase = true)
+            } ?: selectedRoom
+            val fallbackBase = matchedRoom?.basePrice?.takeIf { it > 0.0 } ?: 1500.0
+            val resolved = com.example.staydesk.data.PropertyConfigRepository.calculateStayNightlyRate(
+                checkInMillis = checkInDate,
+                checkOutMillis = checkOutDate,
+                guestsCount = (adults + children).coerceAtLeast(1),
+                defaultBasePrice = fallbackBase,
+                calendarDates = propertyConfig.calendarDates
+            )
+            if (resolved > 0.0) {
+                roomRent = resolved.toInt().toString()
+            }
+        }
+    }
+
     // Notify parent on any change
     LaunchedEffect(guestName, guestPhone, guestAddress, bookingDate, checkInDate, checkOutDate, selectedType, roomQuantity, assignedRoomString, adults, children, roomRent, advancePaid, paymentMode, idType, idNumber, specialRequests, selectedAgent, effectiveRooms) {
         onDataChanged(Booking(
@@ -330,9 +362,10 @@ fun ReservationFormContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { showBookingDatePicker = true },
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = StayDeskGlass.cardColors(),
             shape = RoundedCornerShape(12.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = StayDeskGlass.cardElevation(),
+            border = StayDeskGlass.cardBorder()
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
@@ -715,7 +748,18 @@ fun ReservationFormContent(
         // PAYMENT DETAILS
         BookingAccordionSection("Payment Details *", Icons.Default.Wallet, expandedSection == "payment", { expandedSection = if(expandedSection == "payment") "" else "payment" }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = roomRent, onValueChange = { roomRent = it }, label = { Text("Room Rent / Night *") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), prefix = { Text("₹ ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(
+                    value = roomRent,
+                    onValueChange = {
+                        isManualRentOverride = true
+                        roomRent = it
+                    },
+                    label = { Text("Room Rent (12:00 PM to Next Day 12:00 PM) *") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    prefix = { Text("₹ ") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
                 OutlinedTextField(value = advancePaid, onValueChange = { advancePaid = it }, label = { Text("Advance Pay (Optional)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), prefix = { Text("₹ ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 
                 // Financial Calculation Summary Card

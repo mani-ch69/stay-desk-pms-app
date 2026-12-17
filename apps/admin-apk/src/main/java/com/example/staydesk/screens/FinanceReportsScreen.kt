@@ -1,7 +1,6 @@
 package com.example.staydesk.screens
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -98,9 +97,7 @@ fun FinanceReportsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF8FAFC)),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -145,8 +142,9 @@ fun FinanceReportsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(2.dp)
+                colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp).fillMaxWidth(),
@@ -204,9 +202,15 @@ fun FinanceReportsScreen(
         // TRANSACTIONS LIST
         if (filteredBookings.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                    border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                    elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
                     Box(modifier = Modifier.padding(32.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("No financial transactions found for selected filter", color = Color.Gray, fontSize = 13.sp)
+                        Text("No financial transactions found for selected filter", color = Color(0xFF334155), fontSize = 13.sp)
                     }
                 }
             }
@@ -222,9 +226,10 @@ fun FinanceReportsScreen(
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(1.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                    border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                    elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +273,8 @@ fun FinanceMetricCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = cardColor)
+        colors = CardDefaults.cardColors(containerColor = cardColor.copy(alpha = 0.72f)),
+        border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder()
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

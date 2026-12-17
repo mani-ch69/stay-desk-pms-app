@@ -2,6 +2,9 @@ package com.example.staydesk.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 class SecurityManager(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("StayDeskPrefs", Context.MODE_PRIVATE)
@@ -14,13 +17,13 @@ class SecurityManager(context: Context) {
             "phone" to prefs.getString(KEY_USER_PHONE, ""),
             "name" to prefs.getString(KEY_USER_NAME, "Admin"),
             "photo" to prefs.getString(KEY_USER_PHOTO, null),
-            "hotelId" to prefs.getString(KEY_HOTEL_ID, "Ganga_Homes_001"),
+            "hotelId" to prefs.getString(KEY_HOTEL_ID, null),
             "role" to prefs.getString(KEY_USER_ROLE, "ADMIN"),
             "uid" to prefs.getString(KEY_USER_UID, null)
         )
     }
 
-    fun getHotelId(): String? = prefs.getString(KEY_HOTEL_ID, "Ganga_Homes_001")
+    fun getHotelId(): String? = prefs.getString(KEY_HOTEL_ID, null)?.takeIf { it.isNotBlank() }
 
     fun updateHotelId(hotelId: String) {
         prefs.edit().putString(KEY_HOTEL_ID, hotelId).apply()
@@ -53,26 +56,61 @@ class SecurityManager(context: Context) {
         if (pin.isNullOrEmpty()) {
             editor.putBoolean(KEY_LOCK_ENABLED, false)
                 .remove(KEY_LOCK_PIN)
+                .remove(KEY_LOCK_PIN_HASH)
+                .remove(KEY_LOCK_PIN_SALT)
                 .putBoolean(KEY_USE_BIOMETRIC, false)
         } else {
+            val salt = generateSalt()
+            val hash = hashPin(pin, salt)
             editor.putBoolean(KEY_LOCK_ENABLED, true)
-            editor.putString(KEY_LOCK_PIN, pin)
-            editor.putBoolean(KEY_USE_BIOMETRIC, useBiometric)
+                .remove(KEY_LOCK_PIN) // Never keep plaintext PIN
+                .putString(KEY_LOCK_PIN_SALT, salt)
+                .putString(KEY_LOCK_PIN_HASH, hash)
+                .putBoolean(KEY_USE_BIOMETRIC, useBiometric)
         }
         editor.apply()
     }
 
+    fun setBiometricEnabled(useBiometric: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_BIOMETRIC, useBiometric).apply()
+    }
+
     fun isLockEnabled(): Boolean = prefs.getBoolean(KEY_LOCK_ENABLED, false)
+
+    fun hasPin(): Boolean {
+        val hash = prefs.getString(KEY_LOCK_PIN_HASH, null)
+        val legacyPin = prefs.getString(KEY_LOCK_PIN, null)
+        return !hash.isNullOrEmpty() || !legacyPin.isNullOrEmpty()
+    }
+
+    fun verifyPin(inputPin: String): Boolean {
+        if (inputPin.isBlank()) return false
+        val savedHash = prefs.getString(KEY_LOCK_PIN_HASH, null)
+        val savedSalt = prefs.getString(KEY_LOCK_PIN_SALT, null)
+        if (!savedHash.isNullOrEmpty() && !savedSalt.isNullOrEmpty()) {
+            return MessageDigest.isEqual(
+                hashPin(inputPin, savedSalt).toByteArray(Charsets.UTF_8),
+                savedHash.toByteArray(Charsets.UTF_8)
+            )
+        }
+        // Seamless migration from legacy plaintext PIN on older installs
+        val legacyPin = prefs.getString(KEY_LOCK_PIN, null)
+        if (!legacyPin.isNullOrEmpty() && legacyPin == inputPin) {
+            setAppLock(inputPin, useBiometric())
+            return true
+        }
+        return false
+    }
 
     fun disableLock() {
         prefs.edit()
             .putBoolean(KEY_LOCK_ENABLED, false)
             .remove(KEY_LOCK_PIN)
+            .remove(KEY_LOCK_PIN_HASH)
+            .remove(KEY_LOCK_PIN_SALT)
             .putBoolean(KEY_USE_BIOMETRIC, false)
             .apply()
     }
-
-    fun getPin(): String = prefs.getString(KEY_LOCK_PIN, "") ?: ""
 
     fun useBiometric(): Boolean = prefs.getBoolean(KEY_USE_BIOMETRIC, false)
 
@@ -110,8 +148,23 @@ class SecurityManager(context: Context) {
         private const val KEY_USER_UID = "user_uid"
         private const val KEY_LOCK_ENABLED = "lock_enabled"
         private const val KEY_LOCK_PIN = "lock_pin"
+        private const val KEY_LOCK_PIN_HASH = "lock_pin_hash"
+        private const val KEY_LOCK_PIN_SALT = "lock_pin_salt"
         private const val KEY_USE_BIOMETRIC = "use_biometric"
         private const val KEY_AUTO_PRINT_PREVIEW = "auto_print_preview"
         private const val KEY_WHATSAPP_MESSAGING = "whatsapp_messaging"
+
+        internal fun generateSalt(): String {
+            val bytes = ByteArray(16)
+            SecureRandom().nextBytes(bytes)
+            return Base64.getEncoder().encodeToString(bytes)
+        }
+
+        internal fun hashPin(pin: String, salt: String): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(salt.toByteArray(Charsets.UTF_8))
+            val hashed = digest.digest(pin.toByteArray(Charsets.UTF_8))
+            return Base64.getEncoder().encodeToString(hashed)
+        }
     }
 }

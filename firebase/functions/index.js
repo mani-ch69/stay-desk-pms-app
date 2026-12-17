@@ -46,6 +46,11 @@ function getHotelId(value) {
     return hotelId;
 }
 
+function isMarketplaceRequest(value) {
+    const clean = typeof value === 'string' ? value.trim() : '';
+    return !clean || clean.toUpperCase() === 'ALL';
+}
+
 function getCurrentHotelDate() {
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Kolkata',
@@ -105,11 +110,13 @@ function validHttpsUrl(value) {
     }
 }
 
-function publicRoom(room, key) {
+function publicRoom(room, key, hotelMeta = null) {
     const roomCategoryId = String(room.roomCategoryId || key || room.roomNumber || '');
+    const roomNumber = String(room.roomNumber || key || roomCategoryId);
     const priceValue = Number(room.basePrice ?? room.price);
     const result = {
         roomCategoryId,
+        roomNumber,
         roomType: typeof room.roomType === 'string' && room.roomType.trim()
             ? room.roomType.trim()
             : 'Standard Room',
@@ -140,6 +147,20 @@ function publicRoom(room, key) {
         amenities: normalizeAmenities(room.amenities)
     };
 
+    if (hotelMeta) {
+        result.hotelId = hotelMeta.hotelId;
+        result.hotelName = hotelMeta.hotelName;
+        result.hotelAddress = hotelMeta.hotelAddress || '';
+        result.hotelCity = hotelMeta.hotelCity || '';
+        result.hotelIsOpen = hotelMeta.isPropertyOpen !== false;
+        if (Array.isArray(hotelMeta.propertyPhotos) && hotelMeta.propertyPhotos.length > 0) {
+            result.hotelPhotos = hotelMeta.propertyPhotos;
+        }
+        if (hotelMeta.taxSettings) {
+            result.taxSettings = hotelMeta.taxSettings;
+        }
+    }
+
     if (Number.isFinite(priceValue) && priceValue >= 0) result.basePrice = priceValue;
     const imageUrl = validHttpsUrl(room.imageUrl);
     if (imageUrl) result.imageUrl = imageUrl;
@@ -163,7 +184,8 @@ function getHotelData(hotelId) {
     return Promise.all([
         database.ref(`${hotelPath}/business_details`).once('value'),
         database.ref(`${hotelPath}/rooms`).once('value'),
-        database.ref(`${hotelPath}/property_photos/main_gallery`).once('value')
+        database.ref(`${hotelPath}/property_photos/main_gallery`).once('value'),
+        database.ref(`${hotelPath}/property_config/amenities`).once('value')
     ]);
 }
 
@@ -268,38 +290,234 @@ function validateGuestDetails(data) {
 exports.getGuestSiteData = onCall({ region: REGION }, async request => {
     requireAuthenticated(request);
     const hotelId = getHotelId(request.data?.hotelId);
-    const [detailsSnapshot, roomsSnapshot, photosSnapshot] = await getHotelData(hotelId);
+    const [detailsSnapshot, roomsSnapshot, photosSnapshot, amenitiesSnapshot] = await getHotelData(hotelId);
     const details = detailsSnapshot.val() || {};
+    const isPropertyOpen = details.isPropertyOpen !== false && details.propertyOpen !== false;
+function normalizeHotelSummary(hotelId, rawHotel) {
+    const details = (rawHotel && rawHotel.business_details && typeof rawHotel.business_details === 'object')
+        ? rawHotel.business_details
+        : {};
+    const isPropertyOpen = details.isPropertyOpen !== false && details.propertyOpen !== false;
+    const hotelName = typeof details.hotelName === 'string' && details.hotelName.trim()
+        ? details.hotelName.trim().slice(0, 120)
+        : hotelId;
+    const addressParts = [details.address, details.city, details.state]
+        .filter(part => typeof part === 'string' && part.trim())
+        .map(part => part.trim());
+    const photosRaw = rawHotel?.property_photos?.main_gallery;
+    const propertyPhotos = photosRaw && typeof photosRaw === 'object' && !Array.isArray(photosRaw)
+        ? Object.values(photosRaw)
+            .filter(photo => photo && typeof photo === 'object')
+            .map(photo => ({
+                url: validHttpsUrl(photo.downloadURL || photo.url),
+                name: typeof photo.name === 'string' ? photo.name.slice(0, 120) : hotelName
+            }))
+            .filter(photo => photo.url)
+        : [];
+    const taxSettings = getTaxSettings(details);
+    const roomAmenities = normalizeAmenities(details.roomAmenities);
+    const rawPropertyAmenities = rawHotel?.property_config?.amenities;
+    const propertyAmenities = rawPropertyAmenities && typeof rawPropertyAmenities === 'object' && !Array.isArray(rawPropertyAmenities)
+        ? rawPropertyAmenities
+        : {};
+    const roomsObj = rawHotel?.rooms;
+    const roomEntries = roomsObj && typeof roomsObj === 'object' && !Array.isArray(roomsObj)
+        ? Object.entries(roomsObj)
+            .filter(([, room]) => room && typeof room === 'object' && !Array.isArray(room))
+            .map(([key, room]) => ({
+                ...room,
+                roomCategoryId: room.roomCategoryId || key,
+                roomNumber: room.roomNumber || key
+            }))
+        : [];
+    return {
+        hotelId,
+        hotelName,
+        hotelAddress: addressParts.join(', '),
+        hotelCity: typeof details.city === 'string' ? details.city.trim() : '',
+        isPropertyOpen,
+        roomAmenities,
+        taxSettings,
+        propertyPhotos,
+        propertyAmenities,
+        roomEntries,
+        bookings: bookingsFromValue(rawHotel?.bookings)
+    };
+}
+
+exports.getGuestSiteData = onCall({ region: REGION }, async request => {
+    requireAuthenticated(request);
+    if (isMarketplaceRequest(request.data?.hotelId)) {
+        const hotelsSnapshot = await database.ref('hotels').once('value');
+        const hotelsRaw = hotelsSnapshot.val() || {};
+        const hotelList = [];
+        const allRooms = [];
+        const allPhotos = [];
+        for (const [hId, rawHotel] of Object.entries(hotelsRaw)) {
+            if (!rawHotel || typeof rawHotel !== 'object') continue;
+            const summary = normalizeHotelSummary(hId, rawHotel);
+            if (summary.roomEntries.length === 0) continue;
+            hotelList.push({
+                hotelId: summary.hotelId,
+                hotelName: summary.hotelName,
+                hotelAddress: summary.hotelAddress,
+                hotelCity: summary.hotelCity,
+                isPropertyOpen: summary.isPropertyOpen,
+                taxSettings: summary.taxSettings,
+                roomAmenities: summary.roomAmenities,
+                propertyPhotos: summary.propertyPhotos,
+                propertyAmenities: summary.propertyAmenities
+            });
+            allPhotos.push(...summary.propertyPhotos.slice(0, 2));
+            for (const room of summary.roomEntries) {
+                allRooms.push(publicRoom(room, room.roomNumber, summary));
+            }
+        }
+        return {
+            isMarketplace: true,
+            businessDetails: {
+                hotelName: 'Stay Desk Hotels',
+                isPropertyOpen: true,
+                roomAmenities: normalizeAmenities({}),
+                taxSettings: { priceIncludesTax: false, otherChargePercent: 0 }
+            },
+            hotels: hotelList,
+            rooms: allRooms,
+            propertyPhotos: allPhotos,
+            propertyAmenities: {}
+        };
+    }
+
+    const hotelId = getHotelId(request.data?.hotelId);
+    const [detailsSnapshot, roomsSnapshot, photosSnapshot, amenitiesSnapshot] = await getHotelData(hotelId);
+    const details = detailsSnapshot.val() || {};
+    const isPropertyOpen = details.isPropertyOpen !== false && details.propertyOpen !== false;
+    const rawPropertyAmenities = amenitiesSnapshot.val();
+    const propertyPhotos = getPublicPhotos(photosSnapshot);
+    const taxSettings = getTaxSettings(details);
+    const hotelName = typeof details.hotelName === 'string' && details.hotelName.trim()
+        ? details.hotelName.trim().slice(0, 120)
+        : 'Stay Desk';
+    const addressParts = [details.address, details.city, details.state]
+        .filter(part => typeof part === 'string' && part.trim())
+        .map(part => part.trim());
+    const meta = {
+        hotelId,
+        hotelName,
+        hotelAddress: addressParts.join(', '),
+        hotelCity: typeof details.city === 'string' ? details.city.trim() : '',
+        isPropertyOpen,
+        taxSettings,
+        propertyPhotos
+    };
 
     return {
+        isMarketplace: false,
         businessDetails: {
-            hotelName: typeof details.hotelName === 'string' ? details.hotelName.slice(0, 120) : 'Stay Desk',
+            hotelName,
+            isPropertyOpen,
             roomAmenities: normalizeAmenities(details.roomAmenities),
-            taxSettings: getTaxSettings(details)
+            taxSettings
         },
-        rooms: getRoomEntries(roomsSnapshot).map(room => publicRoom(room, room.roomNumber)),
-        propertyPhotos: getPublicPhotos(photosSnapshot)
+        rooms: getRoomEntries(roomsSnapshot).map(room => publicRoom(room, room.roomNumber, meta)),
+        propertyPhotos,
+        propertyAmenities: rawPropertyAmenities && typeof rawPropertyAmenities === 'object' && !Array.isArray(rawPropertyAmenities)
+            ? rawPropertyAmenities
+            : {}
     };
 });
 
 exports.checkGuestAvailability = onCall({ region: REGION }, async request => {
     requireAuthenticated(request);
-    const hotelId = getHotelId(request.data?.hotelId);
     const stay = getStay(request.data || {});
     const occupancy = getOccupancy(request.data || {});
-    const [detailsSnapshot, roomsSnapshot, bookingsSnapshot] = await Promise.all([
+
+    if (isMarketplaceRequest(request.data?.hotelId)) {
+        const hotelsSnapshot = await database.ref('hotels').once('value');
+        const hotelsRaw = hotelsSnapshot.val() || {};
+        const combinedRooms = [];
+        for (const [hId, rawHotel] of Object.entries(hotelsRaw)) {
+            if (!rawHotel || typeof rawHotel !== 'object') continue;
+            const summary = normalizeHotelSummary(hId, rawHotel);
+            if (!summary.isPropertyOpen || summary.roomEntries.length === 0) continue;
+            const hotelResults = summary.roomEntries.map(room => {
+                const availableUnits = getRoomAvailableUnits(
+                    room,
+                    summary.bookings,
+                    stay.checkInTime,
+                    stay.checkOutTime
+                );
+                const requestedUnits = Math.min(occupancy.rooms, availableUnits);
+                return {
+                    ...publicRoom(room, room.roomCategoryId, summary),
+                    availabilityChecked: true,
+                    availableUnits,
+                    requestedUnits,
+                    guestCount: occupancy.guestCount,
+                    canFitGuests: requestedUnits > 0 &&
+                        roomCanFitGuests(room, occupancy.adults, occupancy.children, requestedUnits)
+                };
+            }).filter(room => room.availableUnits > 0);
+            combinedRooms.push(...hotelResults);
+        }
+        const totalAvailable = combinedRooms.reduce((total, room) => total + room.availableUnits, 0);
+        const hasCapacity = combinedRooms.some(room => room.canFitGuests);
+        let message;
+        let state;
+        if (totalAvailable === 0) {
+            message = 'No rooms are available across listed properties for your selected dates.';
+            state = 'error';
+        } else if (!hasCapacity) {
+            message = 'Rooms are available, but none match your guest count in a single room selection.';
+            state = 'error';
+        } else {
+            message = `${totalAvailable} ${totalAvailable === 1 ? 'room' : 'rooms'} available across properties for your selected dates.`;
+            state = 'success';
+        }
+        return { rooms: combinedRooms, totalAvailable, message, state };
+    }
+
+    const hotelId = getHotelId(request.data?.hotelId);
+    const [detailsSnapshot, roomsSnapshot, bookingsSnapshot, photosSnapshot] = await Promise.all([
         database.ref(`hotels/${hotelId}/business_details`).once('value'),
         database.ref(`hotels/${hotelId}/rooms`).once('value'),
-        database.ref(`hotels/${hotelId}/bookings`).once('value')
+        database.ref(`hotels/${hotelId}/bookings`).once('value'),
+        database.ref(`hotels/${hotelId}/property_photos/main_gallery`).once('value')
     ]);
-    getTaxSettings(detailsSnapshot.val() || {});
+    const details = detailsSnapshot.val() || {};
+    const taxSettings = getTaxSettings(details);
+    if (details.isPropertyOpen === false || details.propertyOpen === false) {
+        return {
+            rooms: [],
+            totalAvailable: 0,
+            message: 'This property is temporarily closed and not accepting bookings.',
+            state: 'error'
+        };
+    }
+    const hotelName = typeof details.hotelName === 'string' && details.hotelName.trim()
+        ? details.hotelName.trim().slice(0, 120)
+        : 'Stay Desk';
+    const meta = {
+        hotelId,
+        hotelName,
+        isPropertyOpen: true,
+        taxSettings,
+        propertyPhotos: getPublicPhotos(photosSnapshot)
+    };
 
     const rooms = getAvailableRoomResults(
         getRoomEntries(roomsSnapshot),
         bookingsFromValue(bookingsSnapshot.val()),
         stay,
         occupancy
-    );
+    ).map(r => ({
+        ...r,
+        hotelId: meta.hotelId,
+        hotelName: meta.hotelName,
+        hotelIsOpen: true,
+        hotelPhotos: meta.propertyPhotos,
+        taxSettings
+    }));
     const totalAvailable = rooms.reduce((total, room) => total + room.availableUnits, 0);
     const hasCapacity = rooms.some(room => room.canFitGuests);
     let message;
@@ -319,6 +537,106 @@ exports.checkGuestAvailability = onCall({ region: REGION }, async request => {
     }
 
     return { rooms, totalAvailable, message, state };
+});
+
+function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
+    if (!orderId || !paymentId || !signature || !keySecret) return false;
+    const expected = crypto
+        .createHmac('sha256', keySecret)
+        .update(`${orderId}|${paymentId}`)
+        .digest('hex');
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(signature).trim(), 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+exports.createRazorpayOrder = onCall({ region: REGION }, async request => {
+    requireAuthenticated(request);
+    const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!keyId || !keySecret) {
+        throw new HttpsError(
+            'failed-precondition',
+            'Razorpay server credentials are not configured.'
+        );
+    }
+
+    const data = request.data || {};
+    const hotelId = getHotelId(data.hotelId);
+    const stay = getStay(data);
+    const occupancy = getOccupancy({
+        adults: data.adults,
+        children: data.children,
+        rooms: data.roomQuantity
+    });
+    const roomCategoryId = typeof data.roomCategoryId === 'string'
+        ? data.roomCategoryId.trim()
+        : '';
+    if (!roomCategoryId || roomCategoryId.length > 240) {
+        throw new HttpsError('invalid-argument', 'A valid room selection is required.');
+    }
+
+    const [detailsSnapshot, roomsSnapshot] = await Promise.all([
+        database.ref(`hotels/${hotelId}/business_details`).once('value'),
+        database.ref(`hotels/${hotelId}/rooms`).once('value')
+    ]);
+    const details = detailsSnapshot.val() || {};
+    if (details.isPropertyOpen === false || details.propertyOpen === false) {
+        throw new HttpsError('failed-precondition', 'This property is temporarily closed and not accepting bookings.');
+    }
+    const room = findRoom(getRoomEntries(roomsSnapshot), roomCategoryId);
+    if (!room || room.isAvailable === false) {
+        throw new HttpsError('failed-precondition', 'This room is no longer available.');
+    }
+
+    const roomRent = Number(room.basePrice ?? room.price);
+    if (!Number.isFinite(roomRent) || roomRent < 0) {
+        throw new HttpsError('failed-precondition', 'Room pricing is not configured.');
+    }
+    const amounts = calculateBookingAmounts(
+        roomRent,
+        stay.nights,
+        occupancy.rooms,
+        getTaxSettings(details)
+    );
+    const percentRaw = Number(data.chargePercent ?? 100);
+    const chargePercent = percentRaw === 20 ? 20 : 100;
+    const payableInr = Math.round(((amounts.totalAmount * chargePercent / 100) + Number.EPSILON) * 100) / 100;
+    const amountPaise = Math.max(100, Math.round(payableInr * 100));
+
+    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const resp = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+            'Authorization': `Basic ${authHeader}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            amount: amountPaise,
+            currency: 'INR',
+            receipt: `sd_${Date.now().toString().slice(-10)}`,
+            notes: {
+                hotelId,
+                roomCategoryId: room.roomCategoryId,
+                chargePercent: String(chargePercent)
+            }
+        })
+    });
+
+    const orderJson = await resp.json().catch(() => ({}));
+    if (!resp.ok || !orderJson.id) {
+        throw new HttpsError(
+            'internal',
+            orderJson?.error?.description || 'Failed to create Razorpay order.'
+        );
+    }
+
+    return {
+        orderId: orderJson.id,
+        amountPaise: orderJson.amount,
+        currency: orderJson.currency || 'INR',
+        keyId
+    };
 });
 
 exports.createGuestBooking = onCall({ region: REGION }, async request => {
@@ -346,6 +664,9 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         database.ref(`hotels/${hotelId}/rooms`).once('value')
     ]);
     const details = detailsSnapshot.val() || {};
+    if (details.isPropertyOpen === false || details.propertyOpen === false) {
+        throw new HttpsError('failed-precondition', 'This property is temporarily closed and not accepting bookings.');
+    }
     const room = findRoom(getRoomEntries(roomsSnapshot), roomCategoryId);
     if (!room || room.isAvailable === false) {
         throw new HttpsError('failed-precondition', 'This room is no longer available.');
@@ -375,6 +696,30 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
     const bookingsRef = database.ref(`hotels/${hotelId}/bookings`);
     const bookingId = bookingsRef.push().key;
     const bookingNumber = crypto.randomInt(1000000000, 10000000000).toString();
+    const requestedMode = typeof data.paymentMode === 'string' && data.paymentMode.trim()
+        ? data.paymentMode.trim().slice(0, 60)
+        : 'Online / At Desk';
+    const rawAdvance = Number(data.advancePaid);
+    const advancePaid = Number.isFinite(rawAdvance) && rawAdvance >= 0
+        ? Math.min(rawAdvance, amounts.totalAmount)
+        : 0;
+    const paymentReference = typeof data.paymentReference === 'string'
+        ? data.paymentReference.trim().slice(0, 120)
+        : '';
+    const razorpayOrderId = typeof data.razorpayOrderId === 'string'
+        ? data.razorpayOrderId.trim().slice(0, 120)
+        : '';
+    const razorpaySignature = typeof data.razorpaySignature === 'string'
+        ? data.razorpaySignature.trim().slice(0, 200)
+        : '';
+
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (razorpayOrderId && paymentReference && razorpaySignature && keySecret) {
+        if (!verifyRazorpaySignature(razorpayOrderId, paymentReference, razorpaySignature, keySecret)) {
+            throw new HttpsError('permission-denied', 'Razorpay payment signature verification failed.');
+        }
+    }
+
     const bookingData = {
         id: bookingId,
         bookingNumber,
@@ -392,8 +737,10 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         ...amounts,
         gstNumber: typeof details.gstNumber === 'string' ? details.gstNumber : '',
         totalAmount: amounts.totalAmount,
-        advancePaid: 0,
-        paymentMode: 'Online / At Desk',
+        advancePaid,
+        paymentMode: requestedMode,
+        paymentReference,
+        razorpayOrderId,
         numberOfGuests: occupancy.guestCount,
         numberOfAdults: occupancy.adults,
         numberOfChildren: occupancy.children,

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -31,9 +32,10 @@ import java.util.*
 fun StatCard(label: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(14.dp),
+        colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+        border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+        elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,13 +89,25 @@ fun BookingCard(
     val calculatedTotal = (perNightRate * nights * booking.roomQuantity) - booking.discount
     val totalAmount = if (booking.totalAmount > 0) booking.totalAmount else calculatedTotal
 
+    val isCancelled = booking.status == BookingStatus.CANCELLED
+    val (statusBgColor, statusTextColor) = bookingStatusColors(booking.status)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .then(
+                if (onEdit != null) {
+                    Modifier.clickable { onEdit() }
+                } else {
+                    Modifier
+                }
+            ),
+        shape = RoundedCornerShape(16.dp),
+        colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+        border = if (isCancelled) BorderStroke(1.dp, Color(0xFFFCA5A5)) else com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+        elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -129,13 +143,13 @@ fun BookingCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFE8F5E9)
+                        color = statusBgColor
                     ) {
                         Text(
                             text = booking.status.name,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2E7D32),
+                            color = statusTextColor,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -245,3 +259,12 @@ fun BookingCard(
 fun isSameDay(c1: Calendar, c2: Calendar) = 
     c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) && 
     c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
+
+fun bookingStatusColors(status: BookingStatus): Pair<Color, Color> {
+    return when (status) {
+        BookingStatus.CANCELLED -> Color(0xFFFEE2E2) to Color(0xFFDC2626)
+        BookingStatus.BLOCKED -> Color(0xFFFFF7ED) to Color(0xFFEA580C)
+        BookingStatus.COMPLETED -> Color(0xFFF1F5F9) to Color(0xFF475569)
+        BookingStatus.BOOKED, BookingStatus.CHECKED_IN -> Color(0xFFE8F5E9) to Color(0xFF2E7D32)
+    }
+}

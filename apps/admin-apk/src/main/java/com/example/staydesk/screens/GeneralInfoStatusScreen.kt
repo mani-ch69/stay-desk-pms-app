@@ -7,7 +7,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,23 +29,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.staydesk.data.BusinessDetailsRepository
+import com.example.staydesk.ui.theme.StayDeskGlass
 import com.google.android.gms.location.LocationServices
 
 @Composable
 fun GeneralInfoStatusScreen() {
     val businessDetails by BusinessDetailsRepository.details.collectAsState()
-    var isPropertyOpen by remember { mutableStateOf(true) }
+    val isPropertyOpen = businessDetails.isPropertyOpen
     var showEditDialog by remember { mutableStateOf(false) }
-    
+
+    val storedLocation = businessDetails.gpsLocation.ifBlank { businessDetails.city }
     var editName by remember(businessDetails) { mutableStateOf(businessDetails.hotelName) }
     var editAddress by remember(businessDetails) { mutableStateOf(businessDetails.address) }
     var editPhone by remember(businessDetails) { mutableStateOf(businessDetails.phone) }
-    var editLocation by remember(businessDetails) { mutableStateOf(businessDetails.city) }
-    
+    var editLocation by remember(businessDetails) { mutableStateOf(storedLocation) }
+
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-
-    lateinit var requestPermissionAction: () -> Unit
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -103,7 +102,6 @@ fun GeneralInfoStatusScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
             .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -119,9 +117,10 @@ fun GeneralInfoStatusScreen() {
         // General Info Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(2.dp)
+            shape = RoundedCornerShape(16.dp),
+            colors = StayDeskGlass.cardColors(),
+            elevation = StayDeskGlass.cardElevation(),
+            border = StayDeskGlass.cardBorder()
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -144,7 +143,7 @@ fun GeneralInfoStatusScreen() {
                             editName = businessDetails.hotelName
                             editAddress = businessDetails.address
                             editPhone = businessDetails.phone
-                            editLocation = businessDetails.city
+                            editLocation = businessDetails.gpsLocation.ifBlank { businessDetails.city }
                             showEditDialog = true
                         },
                         shape = RoundedCornerShape(6.dp),
@@ -211,7 +210,9 @@ fun GeneralInfoStatusScreen() {
                 HorizontalDivider(color = Color(0xFFE2E8F0))
 
                 // Property Location
-                val currentLocationStr = businessDetails.city.ifBlank { "25.3250887844738, 83.0053562215121" }
+                val currentLocationStr = businessDetails.gpsLocation.ifBlank {
+                    businessDetails.city.ifBlank { "Not specified" }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Property location:",
@@ -255,9 +256,10 @@ fun GeneralInfoStatusScreen() {
         // Property Status Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(2.dp)
+            shape = RoundedCornerShape(16.dp),
+            colors = StayDeskGlass.cardColors(),
+            elevation = StayDeskGlass.cardElevation(),
+            border = StayDeskGlass.cardBorder()
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -291,7 +293,20 @@ fun GeneralInfoStatusScreen() {
                 )
 
                 Button(
-                    onClick = { isPropertyOpen = !isPropertyOpen },
+                    onClick = {
+                        val updated = businessDetails.copy(isPropertyOpen = !isPropertyOpen)
+                        BusinessDetailsRepository.updateDetails(updated) { success ->
+                            Toast.makeText(
+                                context,
+                                if (success) {
+                                    if (updated.isPropertyOpen) "Property is now Open/Bookable" else "Property closed temporarily"
+                                } else {
+                                    "Failed to update property status"
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
                     shape = RoundedCornerShape(4.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isPropertyOpen) Color(0xFF0066CC) else Color(0xFF2E7D32)
@@ -372,11 +387,11 @@ fun GeneralInfoStatusScreen() {
                                 hotelName = editName,
                                 address = editAddress,
                                 phone = editPhone,
-                                city = editLocation
+                                gpsLocation = editLocation
                             )
                             BusinessDetailsRepository.updateDetails(updated) { success ->
                                 if (success) {
-                                    android.widget.Toast.makeText(context, "Property details updated successfully", android.widget.Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Property details updated successfully", Toast.LENGTH_SHORT).show()
                                 }
                             }
                             showEditDialog = false

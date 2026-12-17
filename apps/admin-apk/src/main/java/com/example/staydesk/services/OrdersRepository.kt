@@ -49,6 +49,21 @@ object OrdersRepository {
         listener = null
     }
 
+    fun addOrder(order: Order, onComplete: (Boolean) -> Unit = {}) {
+        val hId = HotelSession.hotelId.value?.ifBlank { "Ganga_Homes_001" } ?: "Ganga_Homes_001"
+        val finalOrder = if (order.id.isBlank()) {
+            order.copy(id = java.util.UUID.randomUUID().toString())
+        } else order
+
+        val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("orders")
+        targetDb.child(finalOrder.id).setValue(finalOrder)
+            .addOnCompleteListener { task -> onComplete(task.isSuccessful) }
+
+        val updated = (_orders.value.filterNot { it.id == finalOrder.id } + finalOrder)
+            .sortedByDescending { it.timestamp }
+        _orders.value = updated
+    }
+
     fun updateOrderStatus(orderId: String, newStatus: OrderStatus) {
         val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
         val targetDb = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(hId).child("orders")

@@ -21,6 +21,7 @@ import com.example.staydesk.data.model.Room
 import com.example.staydesk.ui.common.CommonDateRangePicker
 import com.example.staydesk.ui.common.DateDisplayBox
 import com.example.staydesk.ui.common.DateRangeUtils
+import com.example.staydesk.ui.theme.StayDeskGlass
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -39,17 +40,18 @@ fun OpenCloseRoomsScreen(
     var showRangePicker by remember { mutableStateOf(false) }
 
     val sdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
-    val roomTypes = remember(rooms) { rooms.map { it.roomType }.distinct() }
+    val roomTypes = remember(rooms) { com.example.staydesk.data.RoomRepository.extractRoomNumberLabels(rooms) }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Open/close rooms", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = StayDeskGlass.BarColor)
             )
         },
         bottomBar = {
-            Surface(modifier = Modifier.fillMaxWidth(), shadowElevation = 8.dp, color = Color.White) {
+            Surface(modifier = Modifier.fillMaxWidth(), shadowElevation = 0.dp, color = StayDeskGlass.BarColor) {
                 Button(
                     onClick = { onSave(fromDate, toDate, daysOfWeek, selectedRoomTypes, isOpenStatus) },
                     modifier = Modifier.padding(16.dp).fillMaxWidth().height(50.dp),
@@ -62,7 +64,7 @@ fun OpenCloseRoomsScreen(
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize().background(Color(0xFFF1F5F9)),
+            modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -158,9 +160,10 @@ fun OpenCloseRoomsScreen(
 fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp)
+        shape = RoundedCornerShape(14.dp),
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)

@@ -3,6 +3,7 @@ import {
     checkGuestAvailability,
     createEmailAccount,
     createGuestBooking,
+    database,
     getHotelId,
     getGuestSiteData,
     signInAnonymously,
@@ -21,6 +22,9 @@ import {
 let selectedRoomType = "";
 let selectedRoomPrice = 1500;
 let selectedRoomCategoryId = "";
+let selectedHotelId = "";
+let selectedHotelName = "";
+let hotelsById = {};
 let currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
 let taxSettingsReady = false;
 let taxSettingsError = '';
@@ -121,10 +125,94 @@ window.onload = async () => {
     bindUserFunctions();
 };
 
+function buildHotelsFromRtdbSnapshot(hotelsRaw) {
+    const map = {};
+    const allRooms = [];
+    const allPhotos = [];
+    for (const [hId, rawHotel] of Object.entries(hotelsRaw || {})) {
+        if (!rawHotel || typeof rawHotel !== 'object') continue;
+        const details = rawHotel.business_details || {};
+        const isPropertyOpen = details.isPropertyOpen !== false && details.propertyOpen !== false;
+        const hotelName = typeof details.hotelName === 'string' && details.hotelName.trim()
+            ? details.hotelName.trim()
+            : hId;
+        const hotelAddress = [details.address, details.city, details.state]
+            .filter(p => typeof p === 'string' && p.trim())
+            .map(p => p.trim())
+            .join(', ');
+        const taxSettings = normalizeTaxSettings(details);
+        const photosRaw = rawHotel.property_photos?.main_gallery || {};
+        const hotelPhotos = Object.values(photosRaw)
+            .filter(p => p && typeof p === 'object' && typeof p.downloadURL === 'string' && p.downloadURL.startsWith('https://'))
+            .map(p => ({ url: p.downloadURL, name: p.name || hotelName }));
+        allPhotos.push(...hotelPhotos.slice(0, 2));
+        const roomsRaw = rawHotel.rooms || {};
+        const rooms = Object.entries(roomsRaw)
+            .filter(([, r]) => r && typeof r === 'object')
+            .map(([key, r]) => ({
+                ...r,
+                roomCategoryId: r.roomCategoryId || key,
+                roomNumber: r.roomNumber || key,
+                hotelId: hId,
+                hotelName,
+                hotelAddress,
+                hotelIsOpen: isPropertyOpen,
+                hotelPhotos,
+                taxSettings
+            }));
+        if (rooms.length === 0) continue;
+        map[hId] = {
+            hotelId: hId,
+            hotelName,
+            hotelAddress,
+            isPropertyOpen,
+            taxSettings,
+            hotelPhotos,
+            rooms,
+            bookings: Object.values(rawHotel.bookings || {})
+        };
+        allRooms.push(...rooms);
+    }
+    return { hotelsById: map, rooms: allRooms, propertyPhotos: allPhotos };
+}
+
 async function loadGuestHotelData() {
     const hotelId = getHotelId();
+    const isMarketplace = !hotelId || hotelId.toUpperCase() === 'ALL';
     try {
-        const data = await getGuestSiteData({ hotelId });
+        let data = null;
+        try {
+            data = await getGuestSiteData({ hotelId });
+        } catch (cfError) {
+            if (!isMarketplace) throw cfError;
+        }
+
+        if (isMarketplace && (!data || data.isMarketplace !== true)) {
+            const snap = await database.ref('hotels').once('value');
+            const parsed = buildHotelsFromRtdbSnapshot(snap.val() || {});
+            hotelsById = parsed.hotelsById;
+            availableRooms = parsed.rooms;
+            propertyPhotos = parsed.propertyPhotos;
+            currentRoomAmenities = normalizeRoomAmenities({});
+            currentTaxSettings = { ...DEFAULT_TAX_SETTINGS };
+            taxSettingsReady = true;
+            taxSettingsError = '';
+            roomsLoaded = true;
+            roomsLoadError = '';
+
+            const hotelName = 'Stay Desk Hotels';
+            const hotelNameElement = document.getElementById('hotel-name');
+            if (hotelNameElement) hotelNameElement.textContent = hotelName;
+            const heroHotelName = document.getElementById('hero-hotel-name');
+            if (heroHotelName) heroHotelName.textContent = hotelName;
+            renderPropertyAmenities(currentRoomAmenities, document.getElementById('property-amenities-grid'));
+            const confirmButton = document.getElementById('btn-confirm-booking');
+            if (confirmButton) confirmButton.disabled = false;
+            refreshRoomResults();
+            updateBookingEstimate();
+            return;
+        }
+
         const details = data.businessDetails || {};
         currentRoomAmenities = normalizeRoomAmenities(details.roomAmenities);
         renderPropertyAmenities(currentRoomAmenities, document.getElementById('property-amenities-grid'));
@@ -133,6 +221,12 @@ async function loadGuestHotelData() {
         taxSettingsError = '';
         availableRooms = Array.isArray(data.rooms) ? data.rooms : [];
         propertyPhotos = Array.isArray(data.propertyPhotos) ? data.propertyPhotos : [];
+        hotelsById = {};
+        if (Array.isArray(data.hotels)) {
+            data.hotels.forEach(h => {
+                if (h?.hotelId) hotelsById[h.hotelId] = { ...h, taxSettings: normalizeTaxSettings(h) };
+            });
+        }
         roomsLoaded = true;
         roomsLoadError = '';
 
@@ -474,9 +568,42 @@ function bindUserFunctions() {
         availabilityLoading = true;
         refreshRoomResults();
         window.scrollToRooms?.();
+        const targetHotelId = getHotelId();
+        const isMarketplace = !targetHotelId || targetHotelId.toUpperCase() === 'ALL';
+        const computeLocalMarketplaceAvailability = () => {
+            const openRooms = availableRooms.filter(room => {
+                if (room.hotelIsOpen === false || room.isAvailable === false) return false;
+                const hotelBookings = hotelsById[room.hotelId]?.bookings || [];
+                const activeCount = hotelBookings.filter(b => {
+                    const st = String(b?.status || '').toUpperCase();
+                    if (st === 'CANCELLED' || st === 'CANCELED') return false;
+                    const sameRoom = String(b?.roomCategoryId || b?.roomNumber || b?.roomType || '').toLowerCase()
+                        === String(room.roomCategoryId || room.roomNumber || room.roomType || '').toLowerCase();
+                    return sameRoom && Number(b?.checkInDate) < checkOutTime && Number(b?.checkOutDate) > checkInTime;
+                }).reduce((sum, b) => sum + (Number(b?.roomQuantity) || 1), 0);
+                const avail = Math.max(0, (Number(room.totalUnits) || 1) - activeCount);
+                return avail > 0;
+            }).map(room => ({
+                ...room,
+                availabilityChecked: true,
+                availableUnits: Number(room.totalUnits) || 1,
+                requestedUnits: Math.min(occupancy.rooms, Number(room.totalUnits) || 1),
+                guestCount: occupancy.adults + occupancy.children,
+                canFitGuests: (Number(room.maxGuests) || 2) * occupancy.rooms >= (occupancy.adults + occupancy.children)
+            }));
+            return {
+                rooms: openRooms,
+                totalAvailable: openRooms.reduce((s, r) => s + r.availableUnits, 0),
+                message: openRooms.length
+                    ? `${openRooms.length} room category listings available for your dates.`
+                    : 'No rooms are available for your selected dates.',
+                state: openRooms.length ? 'success' : 'error'
+            };
+        };
+
         try {
             const result = await checkGuestAvailability({
-                hotelId: getHotelId(),
+                hotelId: targetHotelId,
                 checkInDate,
                 checkOutDate,
                 adults: occupancy.adults,
@@ -484,11 +611,19 @@ function bindUserFunctions() {
                 rooms: occupancy.rooms
             });
             if (requestId !== availabilityRequestId) return;
-            availabilityResults = result;
+            if (isMarketplace && (!result?.rooms || result.rooms.length === 0) && availableRooms.length > 0) {
+                availabilityResults = computeLocalMarketplaceAvailability();
+            } else {
+                availabilityResults = result;
+            }
         } catch (error) {
             if (requestId !== availabilityRequestId) return;
-            console.error('Guest availability request failed:', error);
-            setAvailabilityMessage(`Unable to check availability: ${error.message}`, 'error');
+            if (isMarketplace && availableRooms.length > 0) {
+                availabilityResults = computeLocalMarketplaceAvailability();
+            } else {
+                console.error('Guest availability request failed:', error);
+                setAvailabilityMessage(`Unable to check availability: ${error.message}`, 'error');
+            }
         } finally {
             if (requestId === availabilityRequestId) {
                 availabilityLoading = false;
@@ -661,7 +796,7 @@ function bindUserFunctions() {
     auth.onAuthStateChanged(updateAccountUI);
     updateAccountUI(auth.currentUser);
 
-    window.openBookingModal = (roomType, price, roomCategoryId, roomQuantity, availableUnits, guestCount) => {
+    window.openBookingModal = (roomType, price, roomCategoryId, roomQuantity, availableUnits, guestCount, hotelId, hotelName) => {
         if (price === undefined || price === null || price === '' ||
             !Number.isFinite(Number(price)) || Number(price) < 0) {
             alert('Room pricing is not configured yet. Please contact the property.');
@@ -676,13 +811,19 @@ function bindUserFunctions() {
         selectedRoomType = roomType || "Deluxe Room";
         selectedRoomPrice = Number(price);
         selectedRoomCategoryId = roomCategoryId || roomType;
+        selectedHotelId = hotelId || getHotelId();
+        selectedHotelName = hotelName || hotelsById[selectedHotelId]?.hotelName || '';
+        if (hotelsById[selectedHotelId]?.taxSettings) {
+            currentTaxSettings = normalizeTaxSettings(hotelsById[selectedHotelId]);
+        }
         selectedRoomQuantity = quantity;
         selectedGuestCount = Math.max(1, Number(guestCount) || guestOccupancy.adults + guestOccupancy.children);
 
         const typeEl = document.getElementById('modal-room-type');
         if (typeEl) {
             const roomLabel = selectedRoomQuantity === 1 ? 'room' : 'rooms';
-            typeEl.textContent = `${selectedRoomType} × ${selectedRoomQuantity} ${roomLabel} (₹${selectedRoomPrice}/night each)`;
+            const hotelPrefix = selectedHotelName ? `${selectedHotelName} · ` : '';
+            typeEl.textContent = `${hotelPrefix}${selectedRoomType} × ${selectedRoomQuantity} ${roomLabel} (₹${selectedRoomPrice}/night each)`;
         }
 
         const heroCheckIn = document.getElementById('hero-check-in')?.value || '';
@@ -747,7 +888,7 @@ function bindUserFunctions() {
                 return;
             }
 
-            const hotelId = getHotelId();
+            const hotelId = selectedHotelId || getHotelId();
             confirmBtn.disabled = true;
             try {
                 const bookingResult = await createGuestBooking({

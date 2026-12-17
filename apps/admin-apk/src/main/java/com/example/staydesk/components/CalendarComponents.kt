@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.data.model.Booking
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun CalendarDayCell(
@@ -104,8 +105,9 @@ fun CalendarBookingItem(
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Row(
             modifier = Modifier

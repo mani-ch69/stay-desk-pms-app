@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun YourProfileScreen() {
@@ -41,7 +42,6 @@ fun YourProfileScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -223,8 +223,9 @@ fun YourProfileScreen() {
 fun ProfileCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp),
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder(),
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

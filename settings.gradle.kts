@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "stay desk"
 include(":admin_app")
 project(":admin_app").projectDir = file("apps/admin-apk")
+include(":user_app")
+project(":user_app").projectDir = file("apps/user-apk")

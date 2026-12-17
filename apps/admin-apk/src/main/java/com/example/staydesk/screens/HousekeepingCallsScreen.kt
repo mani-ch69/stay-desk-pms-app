@@ -47,7 +47,7 @@ fun HousekeepingCallsScreen() {
     }
 
     Scaffold(
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -58,7 +58,7 @@ fun HousekeepingCallsScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(com.example.staydesk.ui.theme.StayDeskGlass.HeaderColor)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -199,10 +199,10 @@ fun CallRequestCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        shape = RoundedCornerShape(16.dp),
+        colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+        elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation(),
+        border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

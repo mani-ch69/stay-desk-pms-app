@@ -44,10 +44,10 @@ fun PaymentsScreen(bookings: List<Booking>, rooms: List<Room>) {
     val totalPaid = filteredBookings.sumOf { it.advancePaid }
     val totalOutstanding = filteredBookings.sumOf { it.totalAmount - it.advancePaid - it.discount }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF8FAFC))) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScrollableTabRow(
             selectedTabIndex = when(selectedRange) { "Today" -> 0; "Last 7 Days" -> 1; "Last 30 Days" -> 2; else -> 3 },
-            containerColor = Color.White,
+            containerColor = com.example.staydesk.ui.theme.StayDeskGlass.BarColor,
             contentColor = MaterialTheme.colorScheme.primary,
             edgePadding = 16.dp,
             divider = {}

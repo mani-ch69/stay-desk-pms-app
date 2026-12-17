@@ -1,5 +1,6 @@
 package com.example.staydesk.ui.waiter
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.staydesk.data.DateCalendarConfig
+import com.example.staydesk.data.PropertyConfigRepository
 import com.example.staydesk.data.model.Booking
 import com.example.staydesk.data.model.BookingStatus
 import com.example.staydesk.data.model.Room
@@ -71,9 +77,7 @@ fun CalendarManagementScreen(
     val sdfMonth = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
+        modifier = Modifier.fillMaxSize()
     ) {
         // MONTH NAVIGATOR TOOLBAR (Spacious Layout)
         Row(
@@ -178,9 +182,41 @@ fun CalendarMonthView(
         }
     }
 
+    val context = LocalContext.current
+    val propertyConfig by PropertyConfigRepository.config.collectAsState()
+
     val sdfSelected = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+    val sdfDateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val sdfTime = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
     val sdfDateShort = remember { SimpleDateFormat("dd MMM", Locale.getDefault()) }
+
+    val selectedDateKey = remember(selectedDate) { sdfDateKey.format(Date(selectedDate)) }
+    val defaultBaseRate = remember(rooms) {
+        rooms.firstOrNull { it.basePrice > 0.0 }?.basePrice ?: 1500.0
+    }
+    val savedDateConfig = remember(propertyConfig.calendarDates, selectedDateKey, defaultBaseRate) {
+        propertyConfig.calendarDates[selectedDateKey] ?: DateCalendarConfig(
+            isOpen = true,
+            basePrice = defaultBaseRate,
+            twoPeopleIncreasePct = 20.0,
+            threePeopleIncreasePct = 15.0,
+            fourPeopleIncreasePct = 10.0
+        )
+    }
+
+    var isDateOpen by remember(selectedDateKey, savedDateConfig.isOpen) { mutableStateOf(savedDateConfig.isOpen) }
+    var basePriceInput by remember(selectedDateKey, savedDateConfig.basePrice) {
+        mutableStateOf(savedDateConfig.basePrice.toInt().toString())
+    }
+    var pct2Input by remember(selectedDateKey, savedDateConfig.twoPeopleIncreasePct) {
+        mutableStateOf(savedDateConfig.twoPeopleIncreasePct.toInt().toString())
+    }
+    var pct3Input by remember(selectedDateKey, savedDateConfig.threePeopleIncreasePct) {
+        mutableStateOf(savedDateConfig.threePeopleIncreasePct.toInt().toString())
+    }
+    var pct4Input by remember(selectedDateKey, savedDateConfig.fourPeopleIncreasePct) {
+        mutableStateOf(savedDateConfig.fourPeopleIncreasePct.toInt().toString())
+    }
 
     // All bookings active on the selected date
     val bookingsForSelectedDate by remember(bookings, selectedDate) {
@@ -270,6 +306,10 @@ fun CalendarMonthView(
                                     if (hasCheckIn) statusDots.add(Color(0xFF4CAF50))
                                     if (hasOccupied) statusDots.add(Color(0xFF0052FF))
                                     if (hasCheckOut) statusDots.add(Color(0xFFF57C00))
+                                    val dayKey = sdfDateKey.format(date)
+                                    if (propertyConfig.calendarDates[dayKey]?.isOpen == false) {
+                                        statusDots.add(Color(0xFFDC2626))
+                                    }
 
                                     CalendarDayCell(
                                         day = cal.get(Calendar.DAY_OF_MONTH),
@@ -292,82 +332,51 @@ fun CalendarMonthView(
             }
         }
 
-        // 2. Section Header: Booked Rooms for Selected Date
-        item {
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Booked Rooms on ${sdfSelected.format(Date(selectedDate))}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = Color(0xFF1E293B)
-                    )
-                    Text(
-                        text = if (bookingsForSelectedDate.isEmpty()) "All rooms available" else "${bookingsForSelectedDate.size} Room(s) Booked",
-                        fontSize = 12.sp,
-                        color = if (bookingsForSelectedDate.isEmpty()) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (bookingsForSelectedDate.isEmpty()) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = if (bookingsForSelectedDate.isEmpty()) "Available" else "${bookingsForSelectedDate.size} Booked",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (bookingsForSelectedDate.isEmpty()) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-
-        // 3. Booked Rooms Cards or Empty State
-        if (bookingsForSelectedDate.isEmpty()) {
+        // 2. Bookings on Selected Date (shown right below Calendar only when present)
+        if (bookingsForSelectedDate.isNotEmpty()) {
             item {
-                Card(
+                Spacer(Modifier.height(14.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column {
+                        Text(
+                            text = "Bookings on ${sdfSelected.format(Date(selectedDate))}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF1E293B)
+                        )
+                        Text(
+                            text = "${bookingsForSelectedDate.size} Booking(s) on this date",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFDCFCE7),
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text("No Rooms Booked", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1E293B))
-                            Text("All rooms are vacant & available on this date.", fontSize = 12.sp, color = Color.Gray)
-                        }
+                        Text(
+                            text = "${bookingsForSelectedDate.size} Booked",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
+                Spacer(Modifier.height(4.dp))
             }
-        } else {
+
             items(bookingsForSelectedDate, key = { it.id }) { booking ->
-                val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: booking.roomType.ifBlank { "Deluxe Room" }
+                val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType
+                    ?: booking.roomType.ifBlank { "Room ${booking.roomNumber}".trim() }
 
                 val isCheckIn = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkInDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
                 val isCheckOut = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkOutDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
@@ -395,10 +404,10 @@ fun CalendarMonthView(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 5.dp)
                         .clickable { selectedBookingForDetail = booking },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    shape = RoundedCornerShape(16.dp),
+                    colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                    elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation(),
+                    border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder()
                 ) {
                     Row(modifier = Modifier.height(IntrinsicSize.Min).fillMaxWidth()) {
                         // Left Accent Color Stripe
@@ -538,6 +547,308 @@ fun CalendarMonthView(
                 }
             }
         }
+
+        // 3. Date Availability (Open / Close)
+        item {
+            Spacer(Modifier.height(12.dp))
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Availability (${sdfSelected.format(Date(selectedDate))})",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = if (isDateOpen) "Date is open for bookings" else "Date is closed for bookings",
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isDateOpen) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
+                        ) {
+                            Text(
+                                text = if (isDateOpen) "OPEN" else "CLOSED",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (isDateOpen) Color(0xFF16A34A) else Color(0xFFDC2626)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val saveOpenState: (Boolean) -> Unit = { open ->
+                            isDateOpen = open
+                            val updatedConfig = savedDateConfig.copy(
+                                isOpen = open,
+                                basePrice = basePriceInput.toDoubleOrNull() ?: defaultBaseRate,
+                                twoPeopleIncreasePct = pct2Input.toDoubleOrNull() ?: 20.0,
+                                threePeopleIncreasePct = pct3Input.toDoubleOrNull() ?: 15.0,
+                                fourPeopleIncreasePct = pct4Input.toDoubleOrNull() ?: 10.0
+                            )
+                            PropertyConfigRepository.saveDateCalendarConfig(selectedDateKey, updatedConfig) {
+                                Toast.makeText(
+                                    context,
+                                    "${sdfSelected.format(Date(selectedDate))} marked ${if (open) "OPEN" else "CLOSED"}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+
+                        Button(
+                            onClick = { saveOpenState(true) },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isDateOpen) Color(0xFF16A34A) else Color(0xFFE2E8F0),
+                                contentColor = if (isDateOpen) Color.White else Color(0xFF475569)
+                            )
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Date", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+
+                        Button(
+                            onClick = { saveOpenState(false) },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (!isDateOpen) Color(0xFFDC2626) else Color(0xFFE2E8F0),
+                                contentColor = if (!isDateOpen) Color.White else Color(0xFF475569)
+                            )
+                        ) {
+                            Icon(Icons.Default.Block, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Close Date", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Booked / Total
+        item {
+            Spacer(Modifier.height(12.dp))
+            val defaultTotalRooms = remember(rooms) { rooms.sumOf { it.totalUnits.coerceAtLeast(1) } }
+            val totalRooms = savedDateConfig.roomsToSell ?: defaultTotalRooms
+            val bookedCount = remember(bookingsForSelectedDate) {
+                bookingsForSelectedDate.sumOf { b ->
+                    val roomUnits = b.roomNumber.split(",").count { it.trim().isNotBlank() }
+                    maxOf(b.roomQuantity.coerceAtLeast(1), roomUnits)
+                }
+            }
+            val remainingRooms = if (!isDateOpen) 0 else (totalRooms - bookedCount).coerceAtLeast(0)
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Booked / Total",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF0F172A)
+                        )
+                        Text(
+                            text = if (isDateOpen) "$remainingRooms room(s) available" else "Closed for this date",
+                            fontSize = 12.sp,
+                            color = if (isDateOpen && remainingRooms > 0) Color(0xFF16A34A) else Color(0xFFDC2626),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                    ) {
+                        Text(
+                            text = "$bookedCount / $totalRooms",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp,
+                            color = Color(0xFF1D4ED8)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. Standard Rate (1, 2, 3, 4 People pricing)
+        item {
+            Spacer(Modifier.height(12.dp))
+            val rateBreakdown = remember(basePriceInput, pct2Input, pct3Input, pct4Input) {
+                PropertyConfigRepository.calculateStandardPersonRates(
+                    basePrice = basePriceInput.toDoubleOrNull() ?: 0.0,
+                    twoPeopleIncreasePct = pct2Input.toDoubleOrNull() ?: 20.0,
+                    threePeopleIncreasePct = pct3Input.toDoubleOrNull() ?: 15.0,
+                    fourPeopleIncreasePct = pct4Input.toDoubleOrNull() ?: 10.0
+                )
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Standard Rate",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = "12:00 PM check-in to next day 12:00 PM (${sdfSelected.format(Date(selectedDate))})",
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.4f))
+
+                    // 1 People — Base Price
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("1 People", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                            Text("Base price", fontSize = 12.sp, color = Color(0xFF64748B))
+                        }
+                        OutlinedTextField(
+                            value = basePriceInput,
+                            onValueChange = { input -> basePriceInput = input.filter { it.isDigit() }.take(6) },
+                            prefix = { Text("₹ ", fontWeight = FontWeight.Bold) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.width(130.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+
+                    // 2 People — Increase 20%
+                    CalendarRateTierRow(
+                        title = "2 People",
+                        pctValue = pct2Input,
+                        onPctChange = { pct2Input = it },
+                        calculatedPrice = rateBreakdown.twoPeoplePrice
+                    )
+
+                    // 3 People — Increase 15%
+                    CalendarRateTierRow(
+                        title = "3 People",
+                        pctValue = pct3Input,
+                        onPctChange = { pct3Input = it },
+                        calculatedPrice = rateBreakdown.threePeoplePrice
+                    )
+
+                    // 4 People — Increase 10%
+                    CalendarRateTierRow(
+                        title = "4 People",
+                        pctValue = pct4Input,
+                        onPctChange = { pct4Input = it },
+                        calculatedPrice = rateBreakdown.fourPeoplePrice
+                    )
+
+                    if (savedDateConfig.restrictions.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFFF7ED),
+                            border = BorderStroke(1.dp, Color(0xFFFED7AA))
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Active Restrictions", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFC2410C))
+                                savedDateConfig.restrictions.forEach { r ->
+                                    Text(
+                                        text = "• ${r.ratePlan}: ${r.restrictionType} (${r.restrictionValue})",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF9A3412)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            val updatedConfig = savedDateConfig.copy(
+                                isOpen = isDateOpen,
+                                basePrice = basePriceInput.toDoubleOrNull() ?: defaultBaseRate,
+                                twoPeopleIncreasePct = pct2Input.toDoubleOrNull() ?: 20.0,
+                                threePeopleIncreasePct = pct3Input.toDoubleOrNull() ?: 15.0,
+                                fourPeopleIncreasePct = pct4Input.toDoubleOrNull() ?: 10.0
+                            )
+                            PropertyConfigRepository.saveDateCalendarConfig(selectedDateKey, updatedConfig) { ok ->
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "Standard rate saved for ${sdfSelected.format(Date(selectedDate))}" else "Failed to save rate",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF))
+                    ) {
+                        Text("Save Standard Rate", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                    }
+                }
+            }
+        }
     }
 
     // Booking Details Dialog
@@ -546,6 +857,48 @@ fun CalendarMonthView(
             booking = selectedBookingForDetail!!,
             onDismiss = { selectedBookingForDetail = null }
         )
+    }
+}
+
+@Composable
+private fun CalendarRateTierRow(
+    title: String,
+    pctValue: String,
+    onPctChange: (String) -> Unit,
+    calculatedPrice: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+            Text("Increase +${pctValue.ifBlank { "0" }}%", fontSize = 12.sp, color = Color(0xFF64748B))
+        }
+        OutlinedTextField(
+            value = pctValue,
+            onValueChange = { input -> onPctChange(input.filter { it.isDigit() }.take(3)) },
+            prefix = { Text("+", fontWeight = FontWeight.Bold) },
+            suffix = { Text("%", fontWeight = FontWeight.Bold) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.width(88.dp),
+            shape = RoundedCornerShape(8.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xFFF0FDF4),
+            border = BorderStroke(1.dp, Color(0xFFBBF7D0))
+        ) {
+            Text(
+                text = "₹$calculatedPrice",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                fontWeight = FontWeight.Black,
+                fontSize = 13.sp,
+                color = Color(0xFF15803D)
+            )
+        }
     }
 }
 

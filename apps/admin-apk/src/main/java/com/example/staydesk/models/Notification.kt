@@ -1,5 +1,7 @@
 package com.example.staydesk.data.model
 
+import com.google.firebase.database.IgnoreExtraProperties
+
 enum class NotificationType {
     CALL_STAFF,
     NEW_ORDER,
@@ -8,9 +10,15 @@ enum class NotificationType {
     ORDER_PICKED_UP,
     ORDER_DELIVERED,
     ORDER_CANCELLED,
-    NEW_MESSAGE
+    NEW_MESSAGE,
+    BOOKING,
+    CHECK_IN,
+    CHECK_OUT,
+    PAYMENT,
+    GENERAL
 }
 
+@IgnoreExtraProperties
 data class Notification(
     val id: String = "",
     val title: String = "",

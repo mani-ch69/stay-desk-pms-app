@@ -22,11 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.data.RoomRepository
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun AvailabilityPlannerScreen() {
     val rooms by RoomRepository.rooms.collectAsState()
-    val roomTypes = remember(rooms) { rooms.map { it.roomType }.distinct() }
+    val roomTypes = remember(rooms) { RoomRepository.extractRoomNumberLabels(rooms) }
     
     var selectedAdvanceWindow by remember { mutableStateOf("365 days") }
     var updateExistingPrices by remember { mutableStateOf(true) }
@@ -35,7 +36,6 @@ fun AvailabilityPlannerScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -66,9 +66,10 @@ fun AvailabilityPlannerScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("How far in advance can guests book?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -85,9 +86,10 @@ fun AvailabilityPlannerScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text("How much would you like to charge?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -150,9 +152,10 @@ fun AvailabilityPlannerScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Default.Lightbulb, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(20.dp))

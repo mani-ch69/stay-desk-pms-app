@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.data.model.Room
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,32 +52,39 @@ fun PricingPerGuestScreen(
     }
 
     val roomTypes = remember(effectiveRooms) {
-        effectiveRooms.map { it.roomType.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+        effectiveRooms.mapNotNull { room ->
+            val cleanNum = room.roomNumber.removePrefix("Room ").trim()
+            when {
+                com.example.staydesk.data.RoomRepository.isValidRoomNumber(cleanNum) -> "Room $cleanNum"
+                room.roomType.isNotBlank() -> room.roomType.trim()
+                room.roomNumber.isNotBlank() -> room.roomNumber.trim()
+                else -> null
+            }
+        }.distinct()
     }
     var selectedRoomType by remember(roomTypes) {
-        mutableStateOf(roomTypes.firstOrNull() ?: "Deluxe Room")
+        mutableStateOf(roomTypes.firstOrNull() ?: "Room 101")
     }
 
     LaunchedEffect(roomTypes) {
         if (selectedRoomType.isBlank() || !roomTypes.contains(selectedRoomType)) {
-            selectedRoomType = roomTypes.firstOrNull() ?: "Deluxe Room"
+            selectedRoomType = roomTypes.firstOrNull() ?: "Room 101"
         }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
-        // Room Types Selection (Responsive Horizontal Chips)
+        // Room Selection (Responsive Horizontal Chips)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shadowElevation = 1.dp
+            color = StayDeskGlass.BarColor,
+            shadowElevation = 0.dp
         ) {
             Column(modifier = Modifier.padding(vertical = 10.dp)) {
                 Text(
-                    text = "SELECT ROOM TYPE",
+                    text = "SELECT ROOM NUMBER",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
@@ -123,16 +131,21 @@ fun PricingPerGuestScreen(
                 .weight(1f)
         ) {
             if (selectedRoomType.isNotBlank()) {
-                val currentRoom = effectiveRooms.firstOrNull { it.roomType.trim().equals(selectedRoomType.trim(), ignoreCase = true) }
+                val cleanSelectedNum = selectedRoomType.removePrefix("Room ").trim()
+                val currentRoom = effectiveRooms.firstOrNull {
+                    it.roomNumber.removePrefix("Room ").trim().equals(cleanSelectedNum, ignoreCase = true) ||
+                        it.roomType.trim().equals(selectedRoomType.trim(), ignoreCase = true)
+                }
                 val maxGuests = currentRoom?.maxGuests?.coerceAtLeast(1) ?: 2
                 PricingDetailArea(
                     room = currentRoom,
                     roomType = selectedRoomType,
                     maxGuests = maxGuests,
                     onSave = { updatedPrice, updatedOcc, updatedMode, updatedPct ->
-                        val matchingRooms = effectiveRooms.filter { 
-                            it.roomType.trim().equals(selectedRoomType.trim(), ignoreCase = true) ||
-                            it.roomNumber.trim().equals(selectedRoomType.trim(), ignoreCase = true)
+                        val matchingRooms = effectiveRooms.filter {
+                            it.roomNumber.removePrefix("Room ").trim().equals(cleanSelectedNum, ignoreCase = true) ||
+                                it.roomType.trim().equals(selectedRoomType.trim(), ignoreCase = true) ||
+                                it.roomNumber.trim().equals(selectedRoomType.trim(), ignoreCase = true)
                         }
                         val targetRooms = if (matchingRooms.isNotEmpty()) matchingRooms else effectiveRooms
 
@@ -147,10 +160,11 @@ fun PricingPerGuestScreen(
                                 com.example.staydesk.data.RoomRepository.updateRoom(updated)
                             }
                         } else {
+                            val newNum = cleanSelectedNum.ifBlank { "101" }
                             com.example.staydesk.data.RoomRepository.addRoom(
                                 Room(
-                                    roomNumber = "101",
-                                    roomType = selectedRoomType,
+                                    roomNumber = newNum,
+                                    roomType = "Room $newNum",
                                     basePrice = updatedPrice,
                                     baseOccupancy = updatedOcc,
                                     pricingMode = updatedMode,
@@ -196,15 +210,27 @@ fun PricingDetailArea(
     val savedMode = prefs.getString("pricingMode_$roomType", null)
     val savedPct = prefs.getFloat("pricePct_$roomType", -1f)
 
-    val initialPrice = if (savedPrice > 0f) savedPrice.toInt().toString() else (room?.basePrice?.toInt()?.toString() ?: "500")
-    val initialOcc = if (savedOcc > 0) savedOcc.toString() else (room?.baseOccupancy?.toString() ?: "1")
-    val initialMode = savedMode ?: room?.pricingMode ?: "Recommended"
-    val initialPct = if (savedPct > 0f) savedPct.toInt().toString() else (room?.priceAdjustmentPct?.toInt()?.toString() ?: "10")
+    val initialPrice = when {
+        room != null && room.basePrice >= 0.0 -> room.basePrice.toInt().toString()
+        savedPrice >= 0f -> savedPrice.toInt().toString()
+        else -> "1500"
+    }
+    val initialOcc = when {
+        room != null && room.baseOccupancy > 0 -> room.baseOccupancy.toString()
+        savedOcc > 0 -> savedOcc.toString()
+        else -> "1"
+    }
+    val initialMode = room?.pricingMode?.takeIf { it.isNotBlank() } ?: savedMode ?: "Recommended"
+    val initialPct = when {
+        room != null && room.priceAdjustmentPct >= 0.0 -> room.priceAdjustmentPct.toInt().toString()
+        savedPct >= 0f -> savedPct.toInt().toString()
+        else -> "10"
+    }
 
-    var baseOccupancy by remember(roomType) { mutableStateOf(initialOcc) }
-    var basePrice by remember(roomType) { mutableStateOf(initialPrice) }
-    var pricingMode by remember(roomType) { mutableStateOf(initialMode) }
-    var selectedRecPercentage by remember(roomType) { mutableStateOf(initialPct) }
+    var baseOccupancy by remember(roomType, room?.baseOccupancy) { mutableStateOf(initialOcc) }
+    var basePrice by remember(roomType, room?.basePrice) { mutableStateOf(initialPrice) }
+    var pricingMode by remember(roomType, room?.pricingMode) { mutableStateOf(initialMode) }
+    var selectedRecPercentage by remember(roomType, room?.priceAdjustmentPct) { mutableStateOf(initialPct) }
 
     Column(
         modifier = Modifier
@@ -238,9 +264,10 @@ fun PricingDetailArea(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = StayDeskGlass.cardColors(),
             shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            elevation = StayDeskGlass.cardElevation(),
+            border = StayDeskGlass.cardBorder()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -281,7 +308,6 @@ fun PricingDetailArea(
                 // Base Occupancy Dropdown & Base Price Set Box (Side-by-side)
                 var occExp by remember { mutableStateOf(false) }
                 val occupancies = remember(maxGuests) { (1..maxGuests.coerceAtLeast(1)).map { it.toString() } }
-                var basePrice by remember(roomType) { mutableStateOf("2000") }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

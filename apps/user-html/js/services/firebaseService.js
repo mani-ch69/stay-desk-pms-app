@@ -10,6 +10,7 @@ try {
 }
 
 export const auth = firebase.auth();
+export const database = firebase.database();
 export const functions = firebase.app().functions('asia-southeast1');
 export const getStorage = () => firebase.storage();
 

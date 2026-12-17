@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.staydesk.ui.theme.StayDeskGlass
 import com.example.staydesk.utils.SecurityManager
 
 @Composable
@@ -37,8 +38,9 @@ fun GeneralSettingsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                colors = StayDeskGlass.cardColors(),
+                elevation = StayDeskGlass.cardElevation(),
+                border = StayDeskGlass.cardBorder()
             ) {
                 Column {
                     SettingsMenuItem(

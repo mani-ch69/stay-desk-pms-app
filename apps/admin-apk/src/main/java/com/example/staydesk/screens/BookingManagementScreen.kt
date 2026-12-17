@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,32 +80,85 @@ fun BookingManagementScreen(
     val businessDetails by com.example.staydesk.data.BusinessDetailsRepository.details.collectAsState()
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    var isFilterVisible by remember { mutableStateOf(true) }
-
-    val nestedScrollConnection = remember {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            override fun onPreScroll(
-                available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
-            ): androidx.compose.ui.geometry.Offset {
-                val delta = available.y
-                if (delta < -12f) {
-                    if (isFilterVisible) isFilterVisible = false
-                } else if (delta > 12f) {
-                    if (!isFilterVisible) isFilterVisible = true
-                }
-                return androidx.compose.ui.geometry.Offset.Zero
-            }
-        }
-    }
+    var isFilterVisible by remember { mutableStateOf(false) }
+    val hasActiveChipOrDateFilters = selectedStatusFilter != "All" || dateFromMs != 0L
+    val hasActiveFilters = searchQuery.isNotBlank() || hasActiveChipOrDateFilters
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8FAFC))
-            .nestedScroll(nestedScrollConnection)
     ) {
-        // Redesigned Modern Auto-Hiding Filter Card
+        // Search Box + Right-aligned Filter toggle below TopAppBar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search Guest, Phone or BK#", fontSize = 13.sp, color = Color(0xFF64748B), maxLines = 1) },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear", tint = Color.Gray)
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                maxLines = 1,
+                textStyle = LocalTextStyle.current.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color(0xFF0F172A)
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = com.example.staydesk.ui.theme.StayDeskGlass.BorderColor,
+                    focusedContainerColor = Color.White.copy(alpha = 0.85f),
+                    unfocusedContainerColor = com.example.staydesk.ui.theme.StayDeskGlass.CardColor
+                )
+            )
+
+            Surface(
+                onClick = { isFilterVisible = !isFilterVisible },
+                modifier = Modifier.size(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = if (isFilterVisible || hasActiveChipOrDateFilters) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    com.example.staydesk.ui.theme.StayDeskGlass.CardColor
+                },
+                border = if (isFilterVisible || hasActiveChipOrDateFilters) {
+                    null
+                } else {
+                    com.example.staydesk.ui.theme.StayDeskGlass.cardBorder()
+                },
+                shadowElevation = 0.dp
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = "Filter Bookings",
+                        tint = if (isFilterVisible || hasActiveChipOrDateFilters) Color.White else Color(0xFF0F172A),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+        // Collapsible Filter Card (Status Chips & Date Range)
         AnimatedVisibility(
             visible = isFilterVisible,
             enter = androidx.compose.animation.expandVertically(
@@ -123,46 +175,14 @@ fun BookingManagementScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                shadowElevation = 2.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                color = com.example.staydesk.ui.theme.StayDeskGlass.CardColor,
+                shadowElevation = 0.dp,
+                border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // 1. Instant Search Input Box
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search Guest, Phone or BK#", fontSize = 13.sp, color = Color(0xFF94A3B8)) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingIcon = if (searchQuery.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = Color.Gray)
-                                }
-                            }
-                        } else null,
-                        singleLine = true,
-                        maxLines = 1,
-                        textStyle = LocalTextStyle.current.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = Color(0xFF0F172A)
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1),
-                            focusedContainerColor = Color(0xFFF8FAFC),
-                            unfocusedContainerColor = Color(0xFFF8FAFC)
-                        )
-                    )
-
-                    // 2. Quick Status Filter Chips
+                    // Quick Status Filter Chips
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -232,13 +252,32 @@ fun BookingManagementScreen(
                             }
                         }
 
-                        // Right Actions: Count
-                        Text(
-                            text = "${filteredBookings.size} Found",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF64748B)
-                        )
+                        // Right Actions: Clear + Count
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (hasActiveFilters) {
+                                Text(
+                                    text = "Clear",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable {
+                                        searchQuery = ""
+                                        selectedStatusFilter = "All"
+                                        dateFromMs = 0L
+                                        dateToMs = maxFutureDate
+                                    }
+                                )
+                            }
+                            Text(
+                                text = "${filteredBookings.size} Found",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF64748B)
+                            )
+                        }
                     }
                 }
             }
@@ -295,7 +334,13 @@ fun BookingManagementScreen(
                                 }
                                 showEditDialog = false
                             },
-                            onDeleteClick = { showEditDialog = false; showDeleteConfirm = true }
+                            onCancelBooking = {
+                                val bookingKey = booking.id
+                                if (bookingKey.isNotBlank()) {
+                                    com.example.staydesk.data.BookingRepository.updateBookingStatus(bookingKey, BookingStatus.CANCELLED)
+                                }
+                                showEditDialog = false
+                            }
                         )
                     }
                 }

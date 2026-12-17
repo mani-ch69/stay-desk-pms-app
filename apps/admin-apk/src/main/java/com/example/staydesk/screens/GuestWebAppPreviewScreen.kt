@@ -1,11 +1,13 @@
 package com.example.staydesk.ui.guest
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,45 +16,51 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.data.BusinessDetailsRepository
-
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import com.example.staydesk.data.HotelSession
+import com.example.staydesk.ui.theme.StayDeskGlass
+import com.example.staydesk.utils.QRCodeGenerator
 
 @Composable
 fun GuestWebAppPreviewScreen() {
+    val context = LocalContext.current
     val businessDetails by BusinessDetailsRepository.details.collectAsState()
     val hotelId by HotelSession.hotelId.collectAsState()
     val clipboardManager = LocalClipboardManager.current
-    
-    // Updated URL to match actual Render deployment URL
-    val baseWebUrl = "https://stay-desk-admin.onrender.com"
-    val guestAppUrl = "$baseWebUrl/pages/user.html?hotel=${hotelId ?: "Ganga_Homes_001"}"
+
+    val activeHotelId = hotelId?.ifBlank { "Ganga_Homes_001" } ?: "Ganga_Homes_001"
+    val baseWebUrl = "https://stay-desk-pms-app.onrender.com"
+    val guestAppUrl = "$baseWebUrl/?hotel=${Uri.encode(activeHotelId)}#section-rooms"
+
+    val qrBitmap = remember(guestAppUrl) {
+        QRCodeGenerator.generate(guestAppUrl, 512, 512)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
     ) {
-        // HEADER
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shadowElevation = 2.dp
+            color = StayDeskGlass.HeaderColor,
+            shadowElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Guest App Preview", 
-                    fontWeight = FontWeight.ExtraBold, 
+                    text = "${businessDetails.hotelName.ifBlank { "Guest" }} Web Portal",
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 20.sp,
                     color = Color.Black
                 )
@@ -69,40 +77,49 @@ fun GuestWebAppPreviewScreen() {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Share your Digital Menu", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Share your Digital Menu & Booking Link", fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Guests can scan this QR or use the link to order from their room.",
+                            "Guests can scan this QR or use the link to book rooms or order from their room.",
                             textAlign = TextAlign.Center,
                             fontSize = 13.sp,
                             color = Color.Gray
                         )
-                        
+
                         Spacer(Modifier.height(24.dp))
-                        
-                        // Placeholder for QR Code
+
                         Surface(
-                            modifier = Modifier.size(200.dp),
-                            color = Color(0xFFF1F5F9),
-                            shape = RoundedCornerShape(16.dp)
+                            modifier = Modifier.size(210.dp),
+                            color = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.QrCode, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
-                                    Text("QR CODE", color = Color.LightGray, fontWeight = FontWeight.Bold)
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(12.dp)) {
+                                if (qrBitmap != null) {
+                                    Image(
+                                        bitmap = qrBitmap.asImageBitmap(),
+                                        contentDescription = "Guest Web App QR Code",
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(Icons.Default.QrCode, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
+                                        Text("QR CODE", color = Color.LightGray, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
-                        
+
                         Spacer(Modifier.height(24.dp))
-                        
-                        // URL Link Box
+
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             color = Color(0xFFF8FAF4),
@@ -120,7 +137,10 @@ fun GuestWebAppPreviewScreen() {
                                     fontSize = 12.sp,
                                     color = Color.DarkGray
                                 )
-                                TextButton(onClick = { clipboardManager.setText(AnnotatedString(guestAppUrl)) }) {
+                                TextButton(onClick = {
+                                    clipboardManager.setText(AnnotatedString(guestAppUrl))
+                                    Toast.makeText(context, "Guest portal link copied", Toast.LENGTH_SHORT).show()
+                                }) {
                                     Text("COPY", fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -131,7 +151,13 @@ fun GuestWebAppPreviewScreen() {
 
             item {
                 Button(
-                    onClick = { /* Open in browser */ },
+                    onClick = {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(guestAppUrl)))
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1e40af))
@@ -150,8 +176,9 @@ fun GuestActionCard(label: String, icon: ImageVector, tint: Color, modifier: Mod
     Card(
         modifier = modifier.height(100.dp).clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp)
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -170,8 +197,9 @@ fun StatusPreviewCard(title: String, status: String, icon: ImageVector) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp)
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -181,7 +209,7 @@ fun StatusPreviewCard(title: String, status: String, icon: ImageVector) {
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(status, color = if(status == "Pending") Color.Red else Color(0xFF2E7D32), fontSize = 13.sp)
+                Text(status, color = if (status == "Pending") Color.Red else Color(0xFF2E7D32), fontSize = 13.sp)
             }
         }
     }
@@ -190,9 +218,9 @@ fun StatusPreviewCard(title: String, status: String, icon: ImageVector) {
 @Composable
 fun SectionHeader(title: String) {
     Text(
-        text = title, 
-        fontSize = 16.sp, 
-        fontWeight = FontWeight.ExtraBold, 
+        text = title,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
     )
 }

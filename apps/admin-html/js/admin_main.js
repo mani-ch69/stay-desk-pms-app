@@ -1858,7 +1858,7 @@ function stopRealtimeSync() {
 }
 
 const DEFAULT_RATE_PLANS = [
-    { id: 'standard', name: 'Standard Rate', discountPct: 0, minNights: 1, refundable: true, isActive: true },
+    { id: 'standard', name: 'Standard Rate', discountPct: 0, minNights: 1, refundable: true, isActive: true, isDefault: true },
     { id: 'non_refundable', name: 'Non-refundable Rate', discountPct: 10, minNights: 1, refundable: false, isActive: true },
     { id: 'early_booker', name: 'Early Booker Rate Plan (15+ days)', discountPct: 10, minNights: 1, refundable: true, isActive: true },
     { id: 'weekly_stay', name: 'Weekly Stay Rate (7+ nights)', discountPct: 15, minNights: 7, refundable: true, isActive: false }
@@ -1880,7 +1880,22 @@ function configToArray(raw, fallback) {
 }
 
 function getActiveRatePlansList() {
-    return configToArray(propertyConfigData?.ratePlans, DEFAULT_RATE_PLANS);
+    let list = configToArray(propertyConfigData?.ratePlans, DEFAULT_RATE_PLANS);
+    const stdIdx = list.findIndex(p => p && (p.id === 'standard' || p.isDefault === true || (p.name && p.name.toLowerCase().includes('standard'))));
+    if (stdIdx === -1) {
+        list.unshift({ id: 'standard', name: 'Standard Rate', discountPct: 0, minNights: 1, refundable: true, isActive: true, isDefault: true });
+    } else if (stdIdx > 0) {
+        const [std] = list.splice(stdIdx, 1);
+        std.isDefault = true;
+        std.isActive = true;
+        std.discountPct = 0;
+        list.unshift(std);
+    } else {
+        list[0].isDefault = true;
+        list[0].isActive = true;
+        list[0].discountPct = 0;
+    }
+    return list;
 }
 
 function getActiveValueAddsList() {
@@ -1894,25 +1909,46 @@ function renderRatePlansEditor() {
     container.replaceChildren();
 
     plans.forEach((plan, idx) => {
+        const isStandard = (idx === 0 || plan.id === 'standard' || plan.isDefault === true);
         const card = document.createElement('div');
         card.className = 'rates-plan-item';
+        if (isStandard) {
+            card.style.border = '1.5px solid rgba(14, 165, 233, 0.4)';
+            card.style.background = 'rgba(240, 249, 255, 0.85)';
+        }
 
         const head = document.createElement('div');
         head.className = 'rates-plan-item-head';
+
+        const titleBox = document.createElement('div');
+        titleBox.style.cssText = 'display:flex;align-items:center;gap:8px;';
         const title = document.createElement('strong');
         title.textContent = plan.name || `Plan ${idx + 1}`;
+        titleBox.appendChild(title);
+
+        if (isStandard) {
+            const badge = document.createElement('span');
+            badge.style.cssText = 'background:#0284c7;color:#ffffff;padding:2px 8px;border-radius:12px;font-size:0.7rem;font-weight:700;';
+            badge.textContent = 'Default Plan';
+            titleBox.appendChild(badge);
+        }
+
         const toggleLabel = document.createElement('label');
         toggleLabel.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;cursor:pointer;';
         const chk = document.createElement('input');
         chk.type = 'checkbox';
-        chk.checked = plan.isActive !== false;
+        chk.checked = isStandard ? true : plan.isActive !== false;
+        if (isStandard) chk.disabled = true;
         chk.dataset.rpActiveIdx = String(idx);
         toggleLabel.append(chk, document.createTextNode('Active'));
-        head.append(title, toggleLabel);
+
+        head.append(titleBox, toggleLabel);
 
         const meta = document.createElement('div');
         meta.className = 'rates-plan-item-meta';
-        meta.textContent = `${plan.refundable === false ? 'Non-refundable' : 'Flexible cancellation'} • Min ${Number(plan.minNights) || 1} night(s)`;
+        meta.textContent = isStandard
+            ? 'Flexible cancellation • Base Rate (0% Discount)'
+            : `${plan.refundable === false ? 'Non-refundable' : 'Flexible cancellation'} • Min ${Number(plan.minNights) || 1} night(s)`;
 
         const discRow = document.createElement('div');
         discRow.className = 'form-group';
@@ -1924,11 +1960,26 @@ function renderRatePlansEditor() {
         inp.min = '0';
         inp.max = '80';
         inp.className = 'form-input-text';
-        inp.value = String(Number(plan.discountPct) || 0);
+        inp.value = String(isStandard ? 0 : (Number(plan.discountPct) || 0));
+        if (isStandard) inp.disabled = true;
         inp.dataset.rpDiscountIdx = String(idx);
         discRow.append(lbl, inp);
 
         card.append(head, meta, discRow);
+
+        if (!isStandard) {
+            const footer = document.createElement('div');
+            footer.style.cssText = 'display:flex;justify-content:flex-end;margin-top:6px;';
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-outline btn-sm';
+            removeBtn.style.cssText = 'color:#dc2626;border-color:#fca5a5;font-size:0.75rem;padding:2px 10px;';
+            removeBtn.textContent = 'Remove';
+            removeBtn.onclick = () => window.removeRatePlanItem(idx);
+            footer.appendChild(removeBtn);
+            card.appendChild(footer);
+        }
+
         container.appendChild(card);
     });
 }
@@ -2461,6 +2512,21 @@ function bindGlobalFunctions() {
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('open', 'show-dropdown'));
     });
 
+    window.switchFinanceSubTab = (subTabId = 'overview') => {
+        document.querySelectorAll('.finance-sub-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`sub-finance-${subTabId}`)?.classList.remove('hidden');
+        document.querySelectorAll('.finance-sub-tabs .sub-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.financeSubtab === subTabId);
+        });
+        if (subTabId === 'guest-ledger') {
+            const search = document.getElementById('guest-ledger-search');
+            const status = document.getElementById('guest-ledger-status');
+            renderGuestLedger(allBookings, search?.value || '', status?.value || 'ALL');
+        } else {
+            renderFinanceTab();
+        }
+    };
+
     window.switchTab = (tabId) => {
         if (tabId === 'property-detail') {
             const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
@@ -2469,6 +2535,23 @@ function bindGlobalFunctions() {
         }
         if (tabId === 'pms-grid') {
             window.switchRatesTool(activeRatesTool || 'calendar');
+            return;
+        }
+        if (tabId === 'guest-ledger') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-finance')?.classList.remove('hidden');
+            window.switchFinanceSubTab('guest-ledger');
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
+            return;
+        }
+        if (tabId === 'finance') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-finance')?.classList.remove('hidden');
+            const activeSub = document.querySelector('.finance-sub-tabs .sub-tab.active')?.dataset?.financeSubtab || 'overview';
+            window.switchFinanceSubTab(activeSub);
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
             return;
         }
 
@@ -2704,6 +2787,11 @@ function bindGlobalFunctions() {
         const checkInVal = document.getElementById('mb-check-in')?.value;
         const checkOutVal = document.getElementById('mb-check-out')?.value;
 
+        const idType = document.getElementById('mb-id-type')?.value || 'Aadhaar Card';
+        const idNumber = document.getElementById('mb-id-number')?.value.trim() || '';
+        const bookingSource = document.getElementById('mb-booking-source')?.value || 'Direct / Walk-in';
+        const commission = document.getElementById('mb-commission')?.value.trim() || '0%';
+
         if (!guestName) {
             alert("Please enter guest name.");
             return;
@@ -2748,6 +2836,10 @@ function bindGlobalFunctions() {
                 roomQuantity,
                 guestName,
                 guestPhone: guestContact || '',
+                idType,
+                idNumber,
+                bookingSource,
+                commission,
                 checkInDate: checkInTimestamp,
                 checkOutDate: checkOutTimestamp,
                 roomRent: rent,
@@ -2769,7 +2861,7 @@ function bindGlobalFunctions() {
                 numberOfAdults: adults,
                 numberOfChildren: children,
                 status: 'BOOKED',
-                bookingAgent: 'Manual Admin Portal',
+                bookingAgent: bookingSource || 'Manual Admin Portal',
                 isFullPay: advance >= amounts.totalAmount,
                 timestamp: Date.now()
             };
@@ -3474,15 +3566,73 @@ function bindGlobalFunctions() {
 
     window.saveRatePlansConfig = () => {
         const plans = getActiveRatePlansList().map((plan, idx) => {
+            const isStandard = (idx === 0 || plan.id === 'standard' || plan.isDefault === true);
             const activeEl = document.querySelector(`input[data-rp-active-idx="${idx}"]`);
             const discEl = document.querySelector(`input[data-rp-discount-idx="${idx}"]`);
             return {
                 ...plan,
-                isActive: activeEl ? activeEl.checked : plan.isActive !== false,
-                discountPct: discEl ? Math.max(0, Math.min(80, Number(discEl.value) || 0)) : (Number(plan.discountPct) || 0)
+                isActive: isStandard ? true : (activeEl ? activeEl.checked : plan.isActive !== false),
+                discountPct: isStandard ? 0 : (discEl ? Math.max(0, Math.min(80, Number(discEl.value) || 0)) : (Number(plan.discountPct) || 0))
             };
         });
         return savePropertyConfigNode('ratePlans', plans, 'rp-save-status', 'Rate plans saved.');
+    };
+
+    window.addRatePlanItem = async () => {
+        const nameInput = document.getElementById('rp-new-name');
+        const discInput = document.getElementById('rp-new-discount');
+        const minNightsInput = document.getElementById('rp-new-min-nights');
+        const refSelect = document.getElementById('rp-new-refundable');
+        const statusEl = document.getElementById('rp-save-status');
+
+        const name = nameInput?.value.trim() || '';
+        if (!name) {
+            if (statusEl) statusEl.textContent = 'Please enter a rate plan name first.';
+            return;
+        }
+
+        const discountPct = Math.max(0, Math.min(80, Number(discInput?.value) || 0));
+        const minNights = Math.max(1, Number(minNightsInput?.value) || 1);
+        const refundable = refSelect?.value !== 'false';
+
+        const currentPlans = getActiveRatePlansList().map((plan, idx) => {
+            const isStandard = (idx === 0 || plan.id === 'standard' || plan.isDefault === true);
+            const activeEl = document.querySelector(`input[data-rp-active-idx="${idx}"]`);
+            const discEl = document.querySelector(`input[data-rp-discount-idx="${idx}"]`);
+            return {
+                ...plan,
+                isActive: isStandard ? true : (activeEl ? activeEl.checked : plan.isActive !== false),
+                discountPct: isStandard ? 0 : (discEl ? Math.max(0, Math.min(80, Number(discEl.value) || 0)) : (Number(plan.discountPct) || 0))
+            };
+        });
+
+        currentPlans.push({
+            id: `rp_${Date.now()}`,
+            name,
+            discountPct,
+            minNights,
+            refundable,
+            isActive: true
+        });
+
+        await savePropertyConfigNode('ratePlans', currentPlans, 'rp-save-status', 'Rate plan added and saved.');
+        if (nameInput) nameInput.value = '';
+        if (discInput) discInput.value = '';
+        if (minNightsInput) minNightsInput.value = '1';
+        if (refSelect) refSelect.value = 'true';
+        renderRatePlansEditor();
+    };
+
+    window.removeRatePlanItem = async (idx) => {
+        if (idx === 0) {
+            const statusEl = document.getElementById('rp-save-status');
+            if (statusEl) statusEl.textContent = 'Standard Rate Plan cannot be removed.';
+            return;
+        }
+        const currentPlans = getActiveRatePlansList();
+        const updatedPlans = currentPlans.filter((_, i) => i !== idx);
+        await savePropertyConfigNode('ratePlans', updatedPlans, 'rp-save-status', 'Rate plan removed.');
+        renderRatePlansEditor();
     };
 
     window.addValueAddItem = async () => {

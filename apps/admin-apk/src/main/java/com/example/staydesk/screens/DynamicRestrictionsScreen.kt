@@ -18,13 +18,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @Composable
 fun DynamicRestrictionsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -51,10 +51,10 @@ fun DynamicRestrictionsScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(1.dp),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Manage your rules", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -72,9 +72,10 @@ fun DynamicRestrictionsScreen() {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = StayDeskGlass.cardBorder()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Unsold nights", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -156,9 +157,10 @@ fun DynamicRestrictionsScreen() {
 fun RuleConfigCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(4.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        shape = RoundedCornerShape(14.dp),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, fontWeight = FontWeight.Black, fontSize = 14.sp)

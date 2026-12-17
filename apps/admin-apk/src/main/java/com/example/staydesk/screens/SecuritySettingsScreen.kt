@@ -26,6 +26,7 @@ import com.example.staydesk.data.BookingRepository
 import com.example.staydesk.data.BusinessDetailsRepository
 import com.example.staydesk.data.HotelSession
 import com.example.staydesk.data.RoomRepository
+import com.example.staydesk.ui.theme.StayDeskGlass
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -48,6 +49,9 @@ fun SecuritySettingsScreen(
     onAppLockClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val securityManager = remember { com.example.staydesk.utils.SecurityManager(context) }
+    val isLockEnabled = remember { securityManager.isLockEnabled() }
+    val isBiometricEnabled = remember { securityManager.useBiometric() }
     var showNoInternetDialog by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
 
@@ -56,6 +60,35 @@ fun SecuritySettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (onAppLockClick != null) {
+            item {
+                Text(
+                    text = "App Security",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp)
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = StayDeskGlass.cardColors(),
+                    elevation = StayDeskGlass.cardElevation(),
+                    border = StayDeskGlass.cardBorder()
+                ) {
+                    SettingsMenuItem(
+                        title = "App Lock & Biometric",
+                        subtitle = when {
+                            isLockEnabled && isBiometricEnabled -> "Active (6-digit MPIN + Fingerprint)"
+                            isLockEnabled -> "Active (6-digit MPIN)"
+                            else -> "Protect app with MPIN or Fingerprint"
+                        },
+                        icon = Icons.Default.Lock,
+                        onClick = onAppLockClick
+                    )
+                }
+            }
+        }
         item {
             Text(
                 text = "Backup & Reset Data",
@@ -67,8 +100,9 @@ fun SecuritySettingsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                colors = StayDeskGlass.cardColors(),
+                elevation = StayDeskGlass.cardElevation(),
+                border = StayDeskGlass.cardBorder()
             ) {
                 Column {
                     SettingsMenuItem(

@@ -1,14 +1,18 @@
 package com.example.staydesk.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
@@ -24,6 +28,24 @@ private val LightColorScheme = lightColorScheme(
     background = BackgroundLight,
     surface = SurfaceWhite
 )
+
+object StayDeskGlass {
+    val CardColor = Color.White.copy(alpha = 0.62f)
+    val HeaderColor = Color.White.copy(alpha = 0.78f)
+    val BarColor = Color.White.copy(alpha = 0.88f)
+    val BorderColor = Color.White.copy(alpha = 0.85f)
+    val BackdropOverlay = Color(0xFFF1F5F9).copy(alpha = 0.32f)
+    val CardShape = RoundedCornerShape(16.dp)
+    val LargeCardShape = RoundedCornerShape(20.dp)
+
+    @Composable
+    fun cardColors() = CardDefaults.cardColors(containerColor = CardColor)
+
+    @Composable
+    fun cardElevation() = CardDefaults.cardElevation(defaultElevation = 0.dp)
+
+    fun cardBorder() = BorderStroke(1.dp, BorderColor)
+}
 
 @Composable
 fun StayDeskTheme(

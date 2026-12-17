@@ -59,15 +59,16 @@ class AdminMenuViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
-        HotelSession.hotelId.onEach { id ->
-            if (id != null) {
-                RoomRepository.startListening(id)
-                BookingRepository.startListening(id)
-                NotificationRepository.startListening(id)
-                BusinessDetailsRepository.startListening(id)
-                com.example.staydesk.data.FoodServicesRepository.startListening(id)
+        if (HotelSession.hotelId.value.isNullOrBlank()) {
+            val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+            if (user != null) {
+                val resolved = AuthRepository.resolveOrGenerateHotelId(null, user.uid, user.email.orEmpty())
+                HotelSession.setHotelId(resolved)
+                AuthRepository.restoreAdminHotelId(user.uid, user.email.orEmpty(), resolved) { serverHotel ->
+                    HotelSession.setHotelId(serverHotel)
+                }
             }
-        }.launchIn(viewModelScope)
+        }
     }
 
     fun markNotificationAsRead(id: String) { NotificationRepository.markAsRead(id) }

@@ -38,19 +38,29 @@ import com.example.staydesk.utils.BiometricHelper
 fun UnlockScreen(
     userName: String,
     userEmail: String,
-    savedPin: String,
+    savedPin: String = "",
     useBiometric: Boolean,
     onUnlockSuccess: () -> Unit,
     onLogout: () -> Unit,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    verifyPin: ((String) -> Boolean)? = null
 ) {
+    val context = LocalContext.current
+    val securityManager = remember { com.example.staydesk.utils.SecurityManager(context) }
     var currentSavedPin by remember(savedPin) { mutableStateOf(savedPin) }
     var pinInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
     var showForgotDialog by remember { mutableStateOf(false) }
     var backPressedTime by remember { mutableLongStateOf(0L) }
-    val context = LocalContext.current
     val activity = context as? FragmentActivity
+
+    fun isPinValid(input: String): Boolean {
+        return when {
+            verifyPin != null -> verifyPin(input)
+            currentSavedPin.isNotEmpty() -> input == currentSavedPin
+            else -> securityManager.verifyPin(input)
+        }
+    }
 
     // Handle Back Button (Double press to exit)
     BackHandler {
@@ -72,9 +82,8 @@ fun UnlockScreen(
         if (useBiometric && activity != null) {
             BiometricHelper.showBiometricPrompt(
                 activity = activity,
-                onSuccess = { 
-                    pinInput = savedPin
-                    onUnlockSuccess() 
+                onSuccess = {
+                    onUnlockSuccess()
                 },
                 onError = { /* User can still use PIN */ }
             )
@@ -190,7 +199,7 @@ fun UnlockScreen(
                                 pinInput += num
                                 isError = false
                                 if (pinInput.length == 6) {
-                                    if (pinInput == currentSavedPin) onUnlockSuccess()
+                                    if (isPinValid(pinInput)) onUnlockSuccess()
                                     else {
                                         isError = true
                                         pinInput = ""
@@ -206,7 +215,6 @@ fun UnlockScreen(
                                 BiometricHelper.showBiometricPrompt(
                                     activity = it,
                                     onSuccess = {
-                                        pinInput = currentSavedPin
                                         onUnlockSuccess()
                                     },
                                     onError = { }
@@ -393,10 +401,14 @@ fun ForgotPinDialog(
 
                     override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
                         isSendingOtp = false
-                        verificationId = "TEST_VERIFICATION_ID"
-                        step = 2
-                        otpTimeLeft = 10
-                        Toast.makeText(context, "OTP Sent to registered mobile", Toast.LENGTH_SHORT).show()
+                        if (com.example.staydesk.BuildConfig.DEBUG) {
+                            verificationId = "TEST_VERIFICATION_ID"
+                            step = 2
+                            otpTimeLeft = 10
+                            Toast.makeText(context, "Debug mode: Test OTP active", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Failed to send OTP: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
                     }
 
                     override fun onCodeSent(id: String, token: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken) {
@@ -412,10 +424,14 @@ fun ForgotPinDialog(
             com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(options)
         } else {
             isSendingOtp = false
-            verificationId = "TEST_VERIFICATION_ID"
-            step = 2
-            otpTimeLeft = 10
-            Toast.makeText(context, "OTP Sent to registered mobile", Toast.LENGTH_SHORT).show()
+            if (com.example.staydesk.BuildConfig.DEBUG) {
+                verificationId = "TEST_VERIFICATION_ID"
+                step = 2
+                otpTimeLeft = 10
+                Toast.makeText(context, "Debug mode: Test OTP active", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Registered phone unavailable. Please Sign In Again.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -503,7 +519,9 @@ fun ForgotPinDialog(
                         1 -> {
                             val inputClean = hotelNameInput.trim()
                             val targetClean = registeredHotelName.trim()
-                            if (inputClean.isNotEmpty() && (targetClean.isEmpty() || inputClean.equals(targetClean, ignoreCase = true) || inputClean.contains(targetClean, ignoreCase = true) || targetClean.contains(inputClean, ignoreCase = true))) {
+                            if (targetClean.isEmpty()) {
+                                hotelNameError = "Hotel profile not synced yet. Please Sign In Again."
+                            } else if (inputClean.isNotEmpty() && inputClean.equals(targetClean, ignoreCase = true)) {
                                 sendOtpToPhone(registeredPhone)
                             } else {
                                 hotelNameError = "Hotel Name does not match our records."
@@ -511,9 +529,9 @@ fun ForgotPinDialog(
                         }
                         2 -> {
                             if (otpInput.length == 6) {
-                                if (verificationId == "TEST_VERIFICATION_ID" || otpInput == "123456" || otpInput == "1234") {
+                                if (com.example.staydesk.BuildConfig.DEBUG && verificationId == "TEST_VERIFICATION_ID" && otpInput == "123456") {
                                     step = 3
-                                } else {
+                                } else if (verificationId.isNotEmpty() && verificationId != "TEST_VERIFICATION_ID") {
                                     val cred = com.google.firebase.auth.PhoneAuthProvider.getCredential(verificationId, otpInput)
                                     isVerifyingOtp = true
                                     com.google.firebase.auth.FirebaseAuth.getInstance().signInWithCredential(cred)
@@ -525,6 +543,8 @@ fun ForgotPinDialog(
                                                 Toast.makeText(context, "Invalid OTP code", Toast.LENGTH_SHORT).show()
                                             }
                                         }
+                                } else {
+                                    Toast.makeText(context, "Invalid OTP code", Toast.LENGTH_SHORT).show()
                                 }
                             } else {
                                 Toast.makeText(context, "Please enter 6-digit OTP", Toast.LENGTH_SHORT).show()
@@ -534,7 +554,7 @@ fun ForgotPinDialog(
                             if (newPinInput.length == 6) {
                                 securityManager.setAppLock(newPinInput, securityManager.useBiometric())
                                 if (uid.isNotEmpty()) {
-                                    com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, newPinInput, securityManager.useBiometric())
+                                    com.example.staydesk.data.AuthRepository.updateSecuritySettings(uid, true, securityManager.useBiometric())
                                 }
                                 Toast.makeText(context, "New MPIN set successfully!", Toast.LENGTH_SHORT).show()
                                 onPinResetSuccess(newPinInput)

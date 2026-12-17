@@ -1,7 +1,9 @@
 package com.example.staydesk.data.model
 
+import com.google.firebase.database.IgnoreExtraProperties
 import java.util.UUID
 
+@IgnoreExtraProperties
 data class Booking(
     val id: String = UUID.randomUUID().toString(),
     val bookingNumber: String = "",

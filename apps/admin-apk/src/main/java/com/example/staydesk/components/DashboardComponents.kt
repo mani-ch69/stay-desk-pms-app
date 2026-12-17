@@ -156,8 +156,9 @@ fun DashboardOverviewCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        shadowElevation = 1.dp
+        color = com.example.staydesk.ui.theme.StayDeskGlass.CardColor,
+        border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -239,14 +240,18 @@ fun RecentBookingItem(
     val calculatedTotal = (perNightRate * nights * booking.roomQuantity) - booking.discount
     val totalAmount = if (booking.totalAmount > 0) booking.totalAmount else calculatedTotal
 
+    val isCancelled = booking.status == BookingStatus.CANCELLED
+    val (statusBgColor, statusTextColor) = com.example.staydesk.ui.common.bookingStatusColors(booking.status)
+
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+        border = if (isCancelled) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFCA5A5)) else com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+        elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -281,13 +286,13 @@ fun RecentBookingItem(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFFE8F5E9)
+                    color = statusBgColor
                 ) {
                     Text(
                         text = booking.status.name,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2E7D32),
+                        color = statusTextColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

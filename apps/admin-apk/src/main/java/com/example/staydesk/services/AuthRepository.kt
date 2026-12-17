@@ -1,10 +1,67 @@
 package com.example.staydesk.data
 
 object AuthRepository {
+    private const val DB_URL = "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app"
     private val auth by lazy { com.google.firebase.auth.FirebaseAuth.getInstance() }
     private val db by lazy { 
-        com.google.firebase.database.FirebaseDatabase.getInstance("https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app/")
+        com.google.firebase.database.FirebaseDatabase.getInstance(DB_URL)
             .getReference("admins") 
+    }
+
+    fun resolveOrGenerateHotelId(
+        existingHotelId: String?,
+        uid: String,
+        email: String = ""
+    ): String {
+        val cleanExisting = existingHotelId?.trim().orEmpty()
+        if (cleanExisting.isNotEmpty()) return cleanExisting
+        val cleanUid = uid.trim().replace(Regex("[^A-Za-z0-9_-]"), "")
+        if (cleanUid.isNotEmpty()) return "hotel_${cleanUid.take(16)}"
+        val cleanEmail = email.trim().lowercase().replace(Regex("[^a-z0-9]"), "_").trim('_')
+        if (cleanEmail.isNotEmpty()) return "hotel_${cleanEmail.take(24)}"
+        return "hotel_default"
+    }
+
+    private fun syncHotelAdminLink(
+        hotelId: String,
+        uid: String,
+        name: String,
+        email: String,
+        phone: String
+    ) {
+        if (hotelId.isBlank()) return
+        val hotelRef = com.google.firebase.database.FirebaseDatabase.getInstance(DB_URL)
+            .getReference("hotels").child(hotelId)
+        val metaUpdates = mutableMapOf<String, Any>(
+            "hotelId" to hotelId,
+            "updatedAt" to System.currentTimeMillis()
+        )
+        if (uid.isNotBlank()) metaUpdates["adminUid"] = uid
+        if (name.isNotBlank()) metaUpdates["adminName"] = name
+        if (email.isNotBlank()) metaUpdates["adminEmail"] = email
+        if (phone.isNotBlank()) metaUpdates["adminPhone"] = phone
+        hotelRef.updateChildren(metaUpdates)
+
+        hotelRef.child("business_details").get().addOnSuccessListener { snap ->
+            if (!snap.exists()) {
+                val defaultHotelName = if (name.isNotBlank() && !name.equals("Admin", ignoreCase = true)) {
+                    "$name Property"
+                } else {
+                    "Stay Desk Property"
+                }
+                hotelRef.child("business_details").setValue(
+                    mapOf(
+                        "hotelId" to hotelId,
+                        "hotelName" to defaultHotelName,
+                        "email" to email,
+                        "phone" to phone,
+                        "isPropertyOpen" to true,
+                        "checkInTime" to "12:00 PM",
+                        "checkOutTime" to "11:00 AM"
+                    )
+                )
+            }
+        }
     }
 
     fun signUpAdmin(
@@ -13,26 +70,40 @@ object AuthRepository {
         phone: String,
         pass: String,
         onSuccess: () -> Unit,
-        onFailure: (String) -> Unit
+        onFailure: (String) -> Unit,
+        onResolvedHotelId: (String) -> Unit = {}
     ) {
         auth.createUserWithEmailAndPassword(email, pass)
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     val uid = task.result?.user?.uid ?: ""
+                    val hotelId = resolveOrGenerateHotelId(null, uid, email)
+                    val cleanPhone = normalizePhone10(phone).ifEmpty { phone.trim() }
                     val adminData = mapOf(
                         "id" to uid,
                         "name" to name,
                         "email" to email,
-                        "phone" to phone,
+                        "phone" to cleanPhone,
+                        "hotelId" to hotelId,
                         "role" to "ADMIN"
                     )
                     db.child(uid).setValue(adminData)
-                        .addOnSuccessListener { onSuccess() }
+                        .addOnSuccessListener {
+                            syncHotelAdminLink(hotelId, uid, name, email, cleanPhone)
+                            com.example.staydesk.data.HotelSession.setHotelId(hotelId)
+                            onResolvedHotelId(hotelId)
+                            onSuccess()
+                        }
                         .addOnFailureListener { onFailure(it.message ?: "Database Error") }
                 } else {
                     onFailure(task.exception?.message ?: "Authentication Failed")
                 }
             }
+    }
+
+    fun normalizePhone10(raw: String?): String {
+        val digits = (raw ?: "").filter { it.isDigit() }
+        return if (digits.length >= 10) digits.takeLast(10) else ""
     }
 
     fun saveGoogleUser(
@@ -42,41 +113,84 @@ object AuthRepository {
         phone: String,
         photoUrl: String?,
         onSuccess: () -> Unit,
-        onFailure: (String) -> Unit
+        onFailure: (String) -> Unit,
+        hotelId: String? = null,
+        onResolvedHotelId: (String) -> Unit = {}
     ) {
         if (uid.isEmpty()) {
+            val fallbackId = resolveOrGenerateHotelId(hotelId, uid, email)
+            onResolvedHotelId(fallbackId)
             onSuccess()
             return
         }
-        val adminData = mapOf(
-            "id" to uid,
-            "name" to name,
-            "email" to email,
-            "phone" to phone,
-            "photo" to (photoUrl ?: ""),
-            "role" to "ADMIN"
-        )
-        db.child(uid).updateChildren(adminData)
-            .addOnSuccessListener { onSuccess() }
-            .addOnFailureListener { onFailure(it.message ?: "Database Error") }
+        val cleanPhone = normalizePhone10(phone)
+        fun persistWithHotelId(finalHotelId: String) {
+            val adminData = mutableMapOf<String, Any>(
+                "id" to uid,
+                "name" to name,
+                "email" to email,
+                "photo" to (photoUrl ?: ""),
+                "hotelId" to finalHotelId,
+                "role" to "ADMIN"
+            )
+            if (cleanPhone.isNotEmpty()) {
+                adminData["phone"] = cleanPhone
+            }
+            db.child(uid).updateChildren(adminData)
+                .addOnSuccessListener {
+                    syncHotelAdminLink(finalHotelId, uid, name, email, cleanPhone)
+                    onResolvedHotelId(finalHotelId)
+                    onSuccess()
+                }
+                .addOnFailureListener { onFailure(it.message ?: "Database Error") }
+        }
+
+        val explicitHotel = hotelId?.trim().orEmpty()
+        if (explicitHotel.isNotEmpty()) {
+            persistWithHotelId(explicitHotel)
+        } else {
+            db.child(uid).child("hotelId").get().addOnSuccessListener { snap ->
+                val serverHotelId = snap.getValue(String::class.java)
+                persistWithHotelId(resolveOrGenerateHotelId(serverHotelId, uid, email))
+            }.addOnFailureListener {
+                persistWithHotelId(resolveOrGenerateHotelId(null, uid, email))
+            }
+        }
     }
 
     fun updateSecuritySettings(
         uid: String,
-        pin: String,
+        lockEnabled: Boolean,
         useBiometric: Boolean,
         onSuccess: () -> Unit = {},
         onFailure: (String) -> Unit = {}
     ) {
         if (uid.isEmpty()) return
         val secData = mapOf(
-            "pin" to pin,
             "useBiometric" to useBiometric,
-            "lockEnabled" to true
+            "lockEnabled" to lockEnabled
         )
         db.child(uid).child("security").updateChildren(secData)
             .addOnSuccessListener { onSuccess() }
             .addOnFailureListener { onFailure(it.message ?: "Database Error") }
+    }
+
+    fun deleteAdminAccount(
+        uid: String,
+        onComplete: () -> Unit = {}
+    ) {
+        if (uid.isNotEmpty()) {
+            db.child(uid).removeValue().addOnCompleteListener {
+                try {
+                    auth.currentUser?.delete()?.addOnCompleteListener { onComplete() }
+                        ?: onComplete()
+                } catch (_: Exception) {
+                    onComplete()
+                }
+            }
+        } else {
+            onComplete()
+        }
     }
 
     fun updatePermissionsGranted(
@@ -107,7 +221,7 @@ object AuthRepository {
                 }
             }
             
-            com.google.firebase.database.FirebaseDatabase.getInstance().getReference("staff_lookup")
+            com.google.firebase.database.FirebaseDatabase.getInstance(DB_URL).getReference("staff_lookup")
                 .orderByChild("phone").equalTo(phone).get().addOnSuccessListener { staffSnapshot ->
                     if (staffSnapshot.exists()) {
                         val staffData = staffSnapshot.children.first().value as? Map<String, Any>
@@ -149,9 +263,10 @@ object AuthRepository {
                     }
                 }
         } else {
+            val lookupPhone = normalizePhone10(userId).ifEmpty { userId.trim() }
             android.util.Log.d("StayDeskAuth", "Input identified as User ID / Phone. Searching database...")
             // Check 'admins' node first
-            db.orderByChild("phone").equalTo(userId).get().addOnSuccessListener { snapshot ->
+            db.orderByChild("phone").equalTo(lookupPhone).get().addOnSuccessListener { snapshot ->
                 if (snapshot.exists()) {
                     android.util.Log.d("StayDeskAuth", "Found user in 'admins' node")
                     val adminData = snapshot.children.first().value as? Map<String, Any>
@@ -160,7 +275,7 @@ object AuthRepository {
                         auth.signInWithEmailAndPassword(email, pass)
                             .addOnCompleteListener { task ->
                                 if (task.isSuccessful) {
-                                    onSuccess(adminData)
+                                    fetchAdminData(auth.currentUser?.uid ?: "", email, onSuccess, onFailure)
                                 } else {
                                     val error = task.exception?.message ?: "Login Failed"
                                     android.util.Log.e("StayDeskAuth", "Firebase Auth failed after lookup: $error")
@@ -216,13 +331,13 @@ object AuthRepository {
             db.child(uid).get().addOnSuccessListener { snapshot ->
                 if (snapshot.exists()) {
                     val data = snapshot.value as? Map<String, Any>
-                    val phone = data?.get("phone")?.toString() ?: ""
+                    val phone = normalizePhone10(data?.get("phone")?.toString())
                     if (data != null && phone.isNotEmpty()) {
-                        onResult(data)
+                        onResult(data + ("phone" to phone))
                         return@addOnSuccessListener
                     }
                 }
-                // Check by email if UID lookup didn't yield phone
+                // Check by email if UID lookup didn't yield a valid attached phone
                 checkByEmail(email, onResult)
             }.addOnFailureListener {
                 checkByEmail(email, onResult)
@@ -243,13 +358,108 @@ object AuthRepository {
         }
         db.orderByChild("email").equalTo(email).get().addOnSuccessListener { snapshot ->
             if (snapshot.exists()) {
-                val data = snapshot.children.first().value as? Map<String, Any>
-                onResult(data)
+                val records = snapshot.children.mapNotNull { it.value as? Map<String, Any> }
+                val withPhone = records.firstOrNull { normalizePhone10(it["phone"]?.toString()).isNotEmpty() }
+                val best = withPhone ?: records.firstOrNull()
+                if (best != null) {
+                    val cleanPhone = normalizePhone10(best["phone"]?.toString())
+                    onResult(if (cleanPhone.isNotEmpty()) best + ("phone" to cleanPhone) else best)
+                } else {
+                    onResult(null)
+                }
             } else {
                 onResult(null)
             }
         }.addOnFailureListener {
             onResult(null)
+        }
+    }
+
+    fun findPhoneOwnerConflict(
+        records: List<Map<String, Any>>,
+        phone: String,
+        currentUid: String,
+        currentEmail: String
+    ): String? {
+        val cleanPhone = normalizePhone10(phone)
+        if (cleanPhone.isEmpty()) return null
+        val cleanCurrentEmail = currentEmail.trim()
+
+        for (rec in records) {
+            val recPhone = normalizePhone10(rec["phone"]?.toString())
+            if (recPhone != cleanPhone) continue
+
+            val recUid = rec["id"]?.toString()?.trim().orEmpty()
+            val recEmail = rec["email"]?.toString()?.trim().orEmpty()
+
+            val sameUid = currentUid.isNotEmpty() && recUid == currentUid
+            val sameEmail = cleanCurrentEmail.isNotEmpty() && recEmail.equals(cleanCurrentEmail, ignoreCase = true)
+
+            if (!sameUid && !sameEmail) {
+                return recEmail.ifBlank { "another account" }
+            }
+        }
+        return null
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun checkPhoneAvailableForGoogleAccount(
+        phone: String,
+        currentUid: String,
+        currentEmail: String,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        val cleanPhone = normalizePhone10(phone)
+        if (cleanPhone.isEmpty()) {
+            onResult(false, null)
+            return
+        }
+        db.get().addOnSuccessListener { snapshot ->
+            val records = snapshot.children.mapNotNull { child ->
+                val map = child.value as? Map<String, Any> ?: return@mapNotNull null
+                if (map["id"] == null && !child.key.isNullOrBlank()) {
+                    map + ("id" to child.key!!)
+                } else {
+                    map
+                }
+            }
+            val conflictEmail = findPhoneOwnerConflict(records, cleanPhone, currentUid, currentEmail)
+            onResult(conflictEmail == null, conflictEmail)
+        }.addOnFailureListener {
+            // Fallback indexed query if listing root admins is restricted
+            db.orderByChild("phone").equalTo(cleanPhone).get().addOnSuccessListener { qSnap ->
+                val records = qSnap.children.mapNotNull { it.value as? Map<String, Any> }
+                val conflictEmail = findPhoneOwnerConflict(records, cleanPhone, currentUid, currentEmail)
+                onResult(conflictEmail == null, conflictEmail)
+            }.addOnFailureListener {
+                onResult(true, null)
+            }
+        }
+    }
+
+    fun restoreAdminHotelId(
+        uid: String,
+        email: String,
+        fallbackHotelId: String?,
+        onResolved: (String) -> Unit
+    ) {
+        if (uid.isBlank()) {
+            val resolved = resolveOrGenerateHotelId(fallbackHotelId, uid, email)
+            onResolved(resolved)
+            return
+        }
+        db.child(uid).child("hotelId").get().addOnSuccessListener { snap ->
+            val resolved = resolveOrGenerateHotelId(
+                snap.getValue(String::class.java) ?: fallbackHotelId,
+                uid,
+                email
+            )
+            if (!snap.exists() || snap.getValue(String::class.java).isNullOrBlank()) {
+                db.child(uid).child("hotelId").setValue(resolved)
+            }
+            onResolved(resolved)
+        }.addOnFailureListener {
+            onResolved(resolveOrGenerateHotelId(fallbackHotelId, uid, email))
         }
     }
 
@@ -263,17 +473,31 @@ object AuthRepository {
         db.child(uid).get().addOnSuccessListener { snapshot ->
             val data = snapshot.value as? Map<String, Any>
             if (data != null) {
-                com.example.staydesk.data.HotelSession.setHotelId("Ganga_Homes_001")
-                onSuccess(data)
+                val resolvedHotelId = resolveOrGenerateHotelId(data["hotelId"]?.toString(), uid, email)
+                if (data["hotelId"]?.toString().isNullOrBlank()) {
+                    db.child(uid).child("hotelId").setValue(resolvedHotelId)
+                }
+                syncHotelAdminLink(
+                    resolvedHotelId,
+                    uid,
+                    data["name"]?.toString() ?: "Admin",
+                    data["email"]?.toString() ?: email,
+                    data["phone"]?.toString() ?: ""
+                )
+                com.example.staydesk.data.HotelSession.setHotelId(resolvedHotelId)
+                onSuccess(data + ("hotelId" to resolvedHotelId))
             } else {
+                val resolvedHotelId = resolveOrGenerateHotelId(null, uid, email)
                 val fallbackData = mapOf(
                     "id" to uid,
                     "name" to "Admin",
                     "email" to email,
+                    "hotelId" to resolvedHotelId,
                     "role" to "ADMIN"
                 )
                 db.child(uid).setValue(fallbackData)
-                com.example.staydesk.data.HotelSession.setHotelId("Ganga_Homes_001")
+                syncHotelAdminLink(resolvedHotelId, uid, "Admin", email, "")
+                com.example.staydesk.data.HotelSession.setHotelId(resolvedHotelId)
                 onSuccess(fallbackData)
             }
         }.addOnFailureListener {

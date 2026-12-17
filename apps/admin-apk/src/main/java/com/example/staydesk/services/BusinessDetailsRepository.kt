@@ -11,8 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 object BusinessDetailsRepository {
     private const val DB_URL = "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app"
-    private val rootDb by lazy { com.google.firebase.database.FirebaseDatabase.getInstance(DB_URL).getReference("business_details") }
-    private var db = rootDb
+    private var db: com.google.firebase.database.DatabaseReference? = null
     private val _details = MutableStateFlow(BusinessDetails())
     val details: StateFlow<BusinessDetails> = _details.asStateFlow()
     private var listener: ValueEventListener? = null
@@ -38,6 +37,12 @@ object BusinessDetailsRepository {
         val checkInTime = prefs.getString("checkInTime", "12:00 PM") ?: "12:00 PM"
         val checkOutTime = prefs.getString("checkOutTime", "11:00 AM") ?: "11:00 AM"
         val isSetupComplete = prefs.getBoolean("isSetupComplete", false)
+        val isPropertyOpen = prefs.getBoolean("isPropertyOpen", true)
+        val gpsLocation = prefs.getString("gpsLocation", "") ?: ""
+        val gstSlabLowPercent = prefs.getFloat("gstSlabLowPercent", 5.0f).toDouble()
+        val gstSlabHighPercent = prefs.getFloat("gstSlabHighPercent", 18.0f).toDouble()
+        val gstThresholdAmount = prefs.getFloat("gstThresholdAmount", 7500.0f).toDouble()
+        val serviceChargePercent = prefs.getFloat("serviceChargePercent", 0.0f).toDouble()
 
         if (hotelName.isNotEmpty() || address.isNotEmpty() || phone.isNotEmpty() || email.isNotEmpty()) {
             _details.value = BusinessDetails(
@@ -47,6 +52,7 @@ object BusinessDetailsRepository {
                 address = address,
                 nearbyPlace = nearbyPlace,
                 city = city,
+                gpsLocation = gpsLocation,
                 state = state,
                 pinCode = pinCode,
                 phone = phone,
@@ -55,6 +61,11 @@ object BusinessDetailsRepository {
                 whatsappNumber = whatsappNumber,
                 website = website,
                 gstNumber = gstNumber,
+                gstSlabLowPercent = gstSlabLowPercent,
+                gstSlabHighPercent = gstSlabHighPercent,
+                gstThresholdAmount = gstThresholdAmount,
+                serviceChargePercent = serviceChargePercent,
+                isPropertyOpen = isPropertyOpen,
                 checkInTime = checkInTime,
                 checkOutTime = checkOutTime,
                 isSetupComplete = isSetupComplete
@@ -72,6 +83,7 @@ object BusinessDetailsRepository {
                 .putString("address", d.address)
                 .putString("nearbyPlace", d.nearbyPlace)
                 .putString("city", d.city)
+                .putString("gpsLocation", d.gpsLocation)
                 .putString("state", d.state)
                 .putString("pinCode", d.pinCode)
                 .putString("phone", d.phone)
@@ -80,6 +92,11 @@ object BusinessDetailsRepository {
                 .putString("whatsappNumber", d.whatsappNumber)
                 .putString("website", d.website)
                 .putString("gstNumber", d.gstNumber)
+                .putFloat("gstSlabLowPercent", d.gstSlabLowPercent.toFloat())
+                .putFloat("gstSlabHighPercent", d.gstSlabHighPercent.toFloat())
+                .putFloat("gstThresholdAmount", d.gstThresholdAmount.toFloat())
+                .putFloat("serviceChargePercent", d.serviceChargePercent.toFloat())
+                .putBoolean("isPropertyOpen", d.isPropertyOpen)
                 .putString("checkInTime", d.checkInTime)
                 .putString("checkOutTime", d.checkOutTime)
                 .putBoolean("isSetupComplete", d.isSetupComplete)
@@ -91,22 +108,31 @@ object BusinessDetailsRepository {
         stopListening()
         val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
         
-        db = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("business_details")
-        db.keepSynced(true)
+        val ref = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("business_details")
+        db = ref
+        ref.keepSynced(true)
         listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                snapshot.getValue(BusinessDetails::class.java)?.let {
-                    _details.value = it
-                    saveToLocal(it)
+                try {
+                    snapshot.getValue(BusinessDetails::class.java)?.let { parsed ->
+                        val openFlag = snapshot.child("isPropertyOpen").getValue(Boolean::class.java)
+                            ?: snapshot.child("propertyOpen").getValue(Boolean::class.java)
+                            ?: parsed.isPropertyOpen
+                        val finalDetails = parsed.copy(isPropertyOpen = openFlag)
+                        _details.value = finalDetails
+                        saveToLocal(finalDetails)
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("BusinessDetailsRepo", "Failed to parse business_details", e)
                 }
             }
             override fun onCancelled(error: DatabaseError) {}
         }
-        db.addValueEventListener(listener!!)
+        ref.addValueEventListener(listener!!)
     }
 
     private fun stopListening() {
-        listener?.let { db.removeEventListener(it) }
+        listener?.let { db?.removeEventListener(it) }
         listener = null
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -34,8 +36,14 @@ import com.example.staydesk.data.RoomRepository
 import com.example.staydesk.data.HotelSession
 import com.example.staydesk.data.model.BedItem
 import com.example.staydesk.data.model.Room
+import com.example.staydesk.utils.BiometricHelper
 import com.example.staydesk.utils.QRCodeGenerator
+import com.example.staydesk.utils.SecurityManager
+import com.example.staydesk.utils.findActivity
+import com.example.staydesk.ui.auth.UnlockScreen
 import com.google.firebase.storage.FirebaseStorage
+import androidx.fragment.app.FragmentActivity
+import kotlinx.coroutines.delay
 import java.util.UUID
 import java.io.File
 import java.io.FileOutputStream
@@ -46,12 +54,14 @@ import androidx.activity.compose.BackHandler
 fun RoomManagementScreen(onBackClick: () -> Unit) {
     BackHandler { onBackClick() }
     val context = LocalContext.current
+    val securityManager = remember { SecurityManager(context) }
     val rooms by RoomRepository.rooms.collectAsState()
     
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedRoomForDetails by remember { mutableStateOf<Room?>(null) }
     var selectedRoomForQR by remember { mutableStateOf<Room?>(null) }
     var roomToDelete by remember { mutableStateOf<String?>(null) }
+    var roomPendingPinAuth by remember { mutableStateOf<String?>(null) }
     
     // Photo Upload State
     var showPhotoOptions by remember { mutableStateOf(false) }
@@ -92,7 +102,7 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = Color.Transparent
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
@@ -127,7 +137,7 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Manage room types, bed options, bathrooms, capacity & location",
+                            text = "Manage room numbers, bed options, bathrooms, capacity & location",
                             fontSize = 11.sp,
                             color = Color(0xFF64748B)
                         )
@@ -138,8 +148,10 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 30.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                            shape = RoundedCornerShape(16.dp),
+                            colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                            border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                            elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
                         ) {
                             Column(
                                 modifier = Modifier.padding(32.dp).fillMaxWidth(),
@@ -148,12 +160,12 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                             ) {
                                 Icon(Icons.Default.Hotel, null, modifier = Modifier.size(48.dp), tint = Color.LightGray)
                                 Text("No rooms configured yet", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Gray)
-                                Text("Click '+ Add Room' above to set up room types, beds, capacity, and location.", fontSize = 12.sp, color = Color.Gray)
+                                Text("Click '+ Add Room' above to set up room numbers, beds, capacity, and location.", fontSize = 12.sp, color = Color.Gray)
                             }
                         }
                     }
                 } else {
-                    items(rooms) { room ->
+                    items(rooms, key = { it.roomNumber.ifBlank { it.qrToken } }) { room ->
                         PropertyRoomCard(
                             room = room,
                             onEdit = { selectedRoomForDetails = room },
@@ -168,7 +180,17 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
             }
         }
 
-        if (showAddDialog) AddEditRoomDialog(rooms, null, { showAddDialog = false }, { RoomRepository.addRoom(it) })
+        if (showAddDialog) {
+            AddEditRoomDialog(
+                rooms = rooms,
+                initialRoom = null,
+                onDismiss = { showAddDialog = false },
+                onConfirm = { newRoom ->
+                    RoomRepository.addRoom(newRoom)
+                    Toast.makeText(context, "Room ${newRoom.roomNumber} added!", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
         if (selectedRoomForDetails != null) {
             val oldRoomNumber = selectedRoomForDetails!!.roomNumber
             AddEditRoomDialog(
@@ -188,7 +210,7 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                 }
             )
         }
-        if (selectedRoomForQR != null) QRDialog(selectedRoomForQR!!, { selectedRoomForQR = null }, { bitmap -> shareQRCode(context, bitmap, selectedRoomForQR!!.roomType) })
+        if (selectedRoomForQR != null) QRDialog(selectedRoomForQR!!, { selectedRoomForQR = null }, { bitmap -> shareQRCode(context, bitmap, selectedRoomForQR!!.roomNumber) })
         
         if (showPhotoOptions) {
             AlertDialog(
@@ -226,23 +248,124 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
         }
 
         if (roomToDelete != null) {
+            val targetRoom = roomToDelete!!
+            var countdown by remember(targetRoom) { mutableIntStateOf(10) }
+
+            LaunchedEffect(targetRoom) {
+                while (countdown > 0) {
+                    delay(1000L)
+                    countdown--
+                }
+            }
+
             AlertDialog(
                 onDismissRequest = { roomToDelete = null },
-                title = { Text("Delete Room") },
-                text = { Text("Are you sure you want to delete room $roomToDelete?") },
+                title = {
+                    Text(
+                        text = "Delete Room $targetRoom?",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Are you sure you want to permanently delete Room $targetRoom?")
+                        Text(
+                            text = if (countdown > 0) {
+                                "Please wait $countdown second(s) to enable the Delete button..."
+                            } else {
+                                "Delete enabled. App Lock PIN or Fingerprint verification will be required next."
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (countdown > 0) Color(0xFFD97706) else Color(0xFFDC2626)
+                        )
+                    }
+                },
                 confirmButton = {
-                    Button(onClick = {
-                        RoomRepository.deleteRoom(roomToDelete!!)
-                        roomToDelete = null
-                        Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Color.Red)) {
-                        Text("DELETE")
+                    Button(
+                        enabled = countdown == 0,
+                        onClick = {
+                            roomToDelete = null
+                            val hasAppPin = securityManager.hasPin()
+                            val fragmentActivity = context.findActivity() as? FragmentActivity
+                            val canUseBiometric = BiometricHelper.isBiometricAvailable(context) && fragmentActivity != null
+
+                            when {
+                                hasAppPin -> {
+                                    roomPendingPinAuth = targetRoom
+                                }
+                                canUseBiometric -> {
+                                    BiometricHelper.showBiometricPrompt(
+                                        activity = fragmentActivity!!,
+                                        title = "Verify to Delete Room",
+                                        subtitle = "Authenticate with Fingerprint or Device Lock to delete Room $targetRoom",
+                                        onSuccess = {
+                                            RoomRepository.deleteRoom(targetRoom)
+                                            Toast.makeText(context, "Room $targetRoom deleted", Toast.LENGTH_SHORT).show()
+                                        },
+                                        onError = { err ->
+                                            Toast.makeText(context, "Verification cancelled: $err", Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+                                else -> {
+                                    Toast.makeText(
+                                        context,
+                                        "Enable App Lock PIN or Device Fingerprint in Security Settings to delete rooms.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFDC2626),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFE2E8F0),
+                            disabledContentColor = Color(0xFF94A3B8)
+                        )
+                    ) {
+                        Text(
+                            text = if (countdown > 0) "DELETE (${countdown}s)" else "DELETE",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { roomToDelete = null }) { Text("CANCEL") }
                 }
             )
+        }
+
+        if (roomPendingPinAuth != null) {
+            val targetRoom = roomPendingPinAuth!!
+            val userData = remember { securityManager.getUserData() }
+            val email = userData["email"] ?: ""
+            val maskedEmail = if (email.contains("@") && email.substringBefore("@").length > 2) {
+                "${email.first()}***@${email.substringAfter("@")}"
+            } else {
+                email
+            }
+
+            Dialog(
+                onDismissRequest = { roomPendingPinAuth = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
+                    UnlockScreen(
+                        userName = userData["name"] ?: "Admin",
+                        userEmail = maskedEmail,
+                        useBiometric = securityManager.useBiometric() || BiometricHelper.isBiometricAvailable(context),
+                        verifyPin = { input -> securityManager.verifyPin(input) },
+                        onUnlockSuccess = {
+                            RoomRepository.deleteRoom(targetRoom)
+                            roomPendingPinAuth = null
+                            Toast.makeText(context, "Room $targetRoom deleted", Toast.LENGTH_SHORT).show()
+                        },
+                        onLogout = { roomPendingPinAuth = null },
+                        onBack = { roomPendingPinAuth = null }
+                    )
+                }
+            }
         }
     }
 }
@@ -256,10 +379,10 @@ fun PropertyRoomCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp),
-        border = BorderStroke(1.dp, if (room.isAvailable) Color(0xFFE2E8F0) else Color(0xFFFECACA))
+        shape = RoundedCornerShape(16.dp),
+        colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+        elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation(),
+        border = BorderStroke(1.dp, if (room.isAvailable) com.example.staydesk.ui.theme.StayDeskGlass.BorderColor else Color(0xFFFECACA))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Header Row: Room Type & ON/OFF Switch
@@ -275,15 +398,16 @@ fun PropertyRoomCard(
                         tint = if (room.isAvailable) Color(0xFF0066FF) else Color.Gray,
                         modifier = Modifier.size(24.dp)
                     )
+                    val cleanNumber = room.roomNumber.removePrefix("Room ").trim()
                     Column {
                         Text(
-                            text = room.roomType.ifBlank { "Room Category" },
+                            text = if (cleanNumber.isNotBlank()) "Room $cleanNumber" else room.roomType.ifBlank { "Room" },
                             fontWeight = FontWeight.Black,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            text = "${room.totalUnits} Room Unit(s) • ${room.smokingPolicy}",
+                            text = "${room.floorLevel} • ${room.smokingPolicy}",
                             fontSize = 11.sp,
                             color = Color(0xFF64748B)
                         )
@@ -325,6 +449,10 @@ fun PropertyRoomCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Bathtub, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
                     Text("Bathroom: ${room.numBathrooms} (${if (room.isBathroomPrivate) "Private" else "Shared"}) • ${room.floorLevel}", fontSize = 12.sp, color = Color.DarkGray)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Payments, null, tint = Color(0xFF0066FF), modifier = Modifier.size(15.dp))
+                    Text("Base Price: ₹${room.basePrice.toInt()} / night", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
                 }
             }
 
@@ -370,18 +498,6 @@ fun AddEditRoomDialog(
     onConfirm: (Room) -> Unit,
     onDeleteClick: (() -> Unit)? = null
 ) {
-    val roomTypeOptions = listOf(
-        "Deluxe Room",
-        "Double Room",
-        "Single Room",
-        "Twin Room",
-        "Executive Suite",
-        "Family Suite",
-        "Standard Room",
-        "Presidential Suite",
-        "Studio"
-    )
-
     val smokingOptions = listOf(
         "Non-smoking",
         "Smoking allowed",
@@ -413,9 +529,25 @@ fun AddEditRoomDialog(
         "Sofa bed"
     )
 
+    val roomNumberOptions = remember { (101..199).map { it.toString() } }
+    val existingRoomNumbers = remember(rooms) {
+        rooms.map { it.roomNumber.removePrefix("Room ").trim() }.filter { it.isNotBlank() }.toSet()
+    }
+    val nextAvailableRoomNumber = remember(existingRoomNumbers, roomNumberOptions) {
+        roomNumberOptions.firstOrNull { it !in existingRoomNumbers } ?: (101 + rooms.size).toString()
+    }
+    val context = LocalContext.current
+
+    val initialCleanNumber = initialRoom?.roomNumber?.removePrefix("Room ")?.trim().orEmpty()
+    val initialValidNumber = if (RoomRepository.isValidRoomNumber(initialCleanNumber)) initialCleanNumber else nextAvailableRoomNumber
+
     // STATE VARIABLES
-    var roomType by remember(initialRoom) { mutableStateOf(initialRoom?.roomType?.ifBlank { "Deluxe Room" } ?: "Deluxe Room") }
-    var totalUnits by remember(initialRoom) { mutableIntStateOf(initialRoom?.totalUnits ?: 1) }
+    var roomNumber by remember(initialRoom, nextAvailableRoomNumber) {
+        mutableStateOf(initialValidNumber)
+    }
+    var basePriceText by remember(initialRoom) {
+        mutableStateOf((initialRoom?.basePrice ?: 1500.0).toInt().toString())
+    }
     var smokingPolicy by remember(initialRoom) { mutableStateOf(initialRoom?.smokingPolicy ?: "Non-smoking") }
     var floorLevel by remember(initialRoom) { mutableStateOf(initialRoom?.floorLevel ?: "Ground floor") }
     var selectedFloors by remember(initialRoom) { mutableStateOf(initialRoom?.selectedFloors?.ifEmpty { listOf("Ground floor (0)") } ?: listOf("Ground floor (0)")) }
@@ -434,7 +566,7 @@ fun AddEditRoomDialog(
     var isBathroomPrivate by remember(initialRoom) { mutableStateOf(initialRoom?.isBathroomPrivate ?: true) }
 
     // Dropdown Expansion States
-    var roomTypeExpanded by remember { mutableStateOf(false) }
+    var roomNumberExpanded by remember { mutableStateOf(false) }
     var smokingExpanded by remember { mutableStateOf(false) }
     var floorLevelExpanded by remember { mutableStateOf(false) }
     var bedTypeExpanded by remember { mutableStateOf(false) }
@@ -478,12 +610,39 @@ fun AddEditRoomDialog(
 
                         Button(
                             onClick = {
-                                val base = initialRoom ?: Room()
-                                val categoryKey = if (base.roomNumber.isNotBlank()) base.roomNumber else roomType
+                                val cleanNumber = roomNumber.removePrefix("Room ").trim()
+                                if (!RoomRepository.isValidRoomNumber(cleanNumber)) {
+                                    Toast.makeText(
+                                        context,
+                                        "Please enter a valid room number (e.g. 101)",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@Button
+                                }
+                                val initialCleanNum = initialRoom?.roomNumber?.removePrefix("Room ")?.trim()
+                                if (cleanNumber in existingRoomNumbers && !cleanNumber.equals(initialCleanNum, ignoreCase = true)) {
+                                    Toast.makeText(
+                                        context,
+                                        "Room $cleanNumber already exists! Choose another room number.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@Button
+                                }
+                                val parsedBasePrice = basePriceText.toDoubleOrNull()
+                                if (parsedBasePrice == null || parsedBasePrice < 0.0) {
+                                    Toast.makeText(
+                                        context,
+                                        "Please enter a valid room price per night.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@Button
+                                }
+                                val base = initialRoom ?: Room(qrToken = UUID.randomUUID().toString())
                                 onConfirm(base.copy(
-                                    roomNumber = categoryKey,
-                                    roomType = roomType,
-                                    totalUnits = totalUnits,
+                                    roomNumber = cleanNumber,
+                                    roomType = if (base.roomType.isNotBlank() && !base.roomType.startsWith("Room ")) base.roomType else "Room $cleanNumber",
+                                    totalUnits = base.totalUnits.coerceAtLeast(1),
+                                    basePrice = parsedBasePrice,
                                     smokingPolicy = smokingPolicy,
                                     floorLevel = floorLevel,
                                     selectedFloors = selectedFloors,
@@ -520,82 +679,97 @@ fun AddEditRoomDialog(
                     // SECTION 1: Please Select (General Room Info)
                     // ==========================================
                     SectionContainer(title = "Please select") {
-                        // Room Type Dropdown
-                        Text("Room type", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                        ExposedDropdownMenuBox(
-                            expanded = roomTypeExpanded,
-                            onExpandedChange = { roomTypeExpanded = !roomTypeExpanded }
-                        ) {
-                            OutlinedTextField(
-                                value = roomType,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roomTypeExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            ExposedDropdownMenu(
-                                expanded = roomTypeExpanded,
-                                onDismissRequest = { roomTypeExpanded = false }
+                        // Room Number Dropdown (101 to 199, auto-suggesting next free room)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("Room number", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                            ExposedDropdownMenuBox(
+                                expanded = roomNumberExpanded,
+                                onExpandedChange = { roomNumberExpanded = !roomNumberExpanded }
                             ) {
-                                roomTypeOptions.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option) },
-                                        onClick = {
-                                            roomType = option
-                                            roomTypeExpanded = false
-                                        }
-                                    )
+                                OutlinedTextField(
+                                    value = roomNumber,
+                                    onValueChange = { input ->
+                                        roomNumber = input.removePrefix("Room ").trim()
+                                    },
+                                    prefix = { Text("Room ", fontSize = 13.sp, color = Color.Gray) },
+                                    placeholder = { Text("e.g. 101") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roomNumberExpanded) },
+                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                    shape = RoundedCornerShape(6.dp),
+                                    singleLine = true
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = roomNumberExpanded,
+                                    onDismissRequest = { roomNumberExpanded = false }
+                                ) {
+                                    roomNumberOptions.forEach { option ->
+                                        val isTaken = option in existingRoomNumbers && option != initialRoom?.roomNumber?.removePrefix("Room ")?.trim()
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = if (isTaken) "Room $option (Added)" else "Room $option",
+                                                    color = if (isTaken) Color.Gray else Color.Unspecified
+                                                )
+                                            },
+                                            onClick = {
+                                                roomNumber = option
+                                                roomNumberExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         Spacer(Modifier.height(10.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Number of rooms (of this type)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Number of rooms (of this type)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        // Room Price / Night
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("Room price per night (₹)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                            OutlinedTextField(
+                                value = basePriceText,
+                                onValueChange = { input ->
+                                    basePriceText = input.filter { it.isDigit() }.take(6)
+                                },
+                                prefix = { Text("₹ ", fontWeight = FontWeight.Bold, color = Color(0xFF0066FF)) },
+                                placeholder = { Text("e.g. 1500") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(6.dp),
+                                singleLine = true
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        // Smoking Policy Dropdown
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("Smoking policy", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                            ExposedDropdownMenuBox(
+                                expanded = smokingExpanded,
+                                onExpandedChange = { smokingExpanded = !smokingExpanded }
+                            ) {
                                 OutlinedTextField(
-                                    value = totalUnits.toString(),
-                                    onValueChange = { totalUnits = it.toIntOrNull()?.coerceAtLeast(1) ?: 1 },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    value = smokingPolicy,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = smokingExpanded) },
+                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
                                     shape = RoundedCornerShape(6.dp)
                                 )
-                                Text("Out of total rooms at property", fontSize = 9.sp, color = Color.Gray)
-                            }
-
-                            // Smoking Policy Dropdown
-                            Column(modifier = Modifier.weight(1.2f)) {
-                                Text("Smoking policy", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                                ExposedDropdownMenuBox(
+                                ExposedDropdownMenu(
                                     expanded = smokingExpanded,
-                                    onExpandedChange = { smokingExpanded = !smokingExpanded }
+                                    onDismissRequest = { smokingExpanded = false }
                                 ) {
-                                    OutlinedTextField(
-                                        value = smokingPolicy,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = smokingExpanded) },
-                                        modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    ExposedDropdownMenu(
-                                        expanded = smokingExpanded,
-                                        onDismissRequest = { smokingExpanded = false }
-                                    ) {
-                                        smokingOptions.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option, fontSize = 12.sp) },
-                                                onClick = {
-                                                    smokingPolicy = option
-                                                    smokingExpanded = false
-                                                }
-                                            )
-                                        }
+                                    smokingOptions.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option, fontSize = 12.sp) },
+                                            onClick = {
+                                                smokingPolicy = option
+                                                smokingExpanded = false
+                                            }
+                                        )
                                     }
                                 }
                             }

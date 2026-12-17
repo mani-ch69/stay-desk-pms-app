@@ -104,21 +104,10 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
                     <span>Bookings</span>
                 </div>
-                <div class="nav-item" data-nav="guest-ledger" onclick="switchTab('guest-ledger')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                    <span>Guest Ledger</span>
-                </div>
+
                 <div class="nav-item" data-nav="property-detail" onclick="switchTab('property-detail')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
                     <span>Property Detail</span>
-                </div>
-                <div class="nav-item" data-nav="inbox" onclick="switchTab('inbox')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                    <span>Inbox <span id="inbox-nav-badge" class="badge-nav hidden">0</span></span>
-                </div>
-                <div class="nav-item" data-nav="reviews" onclick="switchTab('reviews')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                    <span>Guest Reviews</span>
                 </div>
                 <div class="nav-item" data-nav="finance" onclick="switchTab('finance')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
@@ -418,64 +407,7 @@
             </div>
         </section>
 
-        <!-- SECTION: GUEST LEDGER -->
-        <section id="tab-guest-ledger" class="tab-pane hidden">
-            <div class="ledger-summary-grid">
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-blue">G</span>
-                    <div><label>Active reservations</label><strong id="ledger-active-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-green">I</span>
-                    <div><label>Currently checked in</label><strong id="ledger-checked-in-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-amber">₹</span>
-                    <div><label>Outstanding balance</label><strong id="ledger-balance-total">₹0</strong></div>
-                </div>
-            </div>
 
-            <div class="card-ui ledger-card">
-                <div class="ledger-toolbar">
-                    <div>
-                        <h2>Guest records</h2>
-                        <p>Bookings are updated in real time.</p>
-                    </div>
-                    <div class="ledger-filters">
-                        <label class="sr-only" for="guest-ledger-search">Search guest records</label>
-                        <input id="guest-ledger-search" type="search" placeholder="Search guest, room or booking" oninput="filterGuestLedger()">
-                        <label class="sr-only" for="guest-ledger-status">Filter by booking status</label>
-                        <select id="guest-ledger-status" onchange="filterGuestLedger()">
-                            <option value="ALL">All statuses</option>
-                            <option value="BOOKED">Confirmed</option>
-                            <option value="CHECKED_IN">Checked in</option>
-                            <option value="CHECKED_OUT">Checked out</option>
-                            <option value="CANCELLED">Cancelled</option>
-                            <option value="NO_SHOW">No show</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="ledger-table-wrap">
-                    <table class="table-reservations ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Guest</th>
-                                <th>Room</th>
-                                <th>Stay</th>
-                                <th>Status</th>
-                                <th>Booking total</th>
-                                <th>Paid</th>
-                                <th>Balance due</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="guest-ledger-table-body">
-                            <tr><td colspan="8" class="ledger-empty-state">Loading guest records…</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
 
         <!-- SECTION: PROMOTION -->
         <section id="tab-promotion" class="tab-pane hidden">
@@ -550,19 +482,11 @@
             <div class="page-header apk-glass-card">
                 <span class="ledger-eyebrow">RATES &amp; AVAILABILITY</span>
                 <h1>Rates &amp; Availability</h1>
-                <p>Manage your calendar, room availability, restriction rules, rate plans, and targeted discounts.</p>
+                <p>Manage your calendar, rate plans, and pricing per guest.</p>
                 <div class="sub-tabs rates-sub-tabs">
                     <button type="button" class="sub-tab active" data-rates-tool="calendar" onclick="switchRatesTool('calendar')">Calendar</button>
-                    <button type="button" class="sub-tab" data-rates-tool="open-close-rooms" onclick="switchRatesTool('open-close-rooms')">Open/close rooms</button>
-                    <button type="button" class="sub-tab" data-rates-tool="copy-rates" onclick="switchRatesTool('copy-rates')">Copy rates to future dates</button>
-                    <button type="button" class="sub-tab" data-rates-tool="dynamic-restrictions" onclick="switchRatesTool('dynamic-restrictions')">Dynamic Restriction Rules</button>
                     <button type="button" class="sub-tab" data-rates-tool="rate-plans" onclick="switchRatesTool('rate-plans')">Rate plans</button>
-                    <button type="button" class="sub-tab" data-rates-tool="value-adds" onclick="switchRatesTool('value-adds')">Value adds</button>
-                    <button type="button" class="sub-tab" data-rates-tool="availability-planner" onclick="switchRatesTool('availability-planner')">Availability planner</button>
                     <button type="button" class="sub-tab" data-rates-tool="pricing-per-guest" onclick="switchRatesTool('pricing-per-guest')">Pricing per guest</button>
-                    <button type="button" class="sub-tab" data-rates-tool="country-rates" onclick="switchRatesTool('country-rates')">Country rates</button>
-                    <button type="button" class="sub-tab" data-rates-tool="mobile-rates" onclick="switchRatesTool('mobile-rates')">Mobile rates</button>
-                    <button type="button" class="sub-tab" data-rates-tool="child-rates" onclick="switchRatesTool('child-rates')">Child rates</button>
                 </div>
             </div>
 
@@ -660,145 +584,29 @@
             </div>
             </div>
 
-            <!-- 1. Open/close rooms -->
-            <div id="rates-sub-open-close-rooms" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Open / close rooms</h2>
-                            <p>Bulk open or close inventory across a date range and weekdays (synced with calendarDates).</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="ocr-start-date">From date</label>
-                            <input id="ocr-start-date" type="date" class="form-input-text">
-                        </div>
-                        <div class="form-group">
-                            <label for="ocr-end-date">To date</label>
-                            <input id="ocr-end-date" type="date" class="form-input-text">
-                        </div>
-                        <div class="form-group">
-                            <label for="ocr-room-select">Room category</label>
-                            <select id="ocr-room-select" class="form-select">
-                                <option value="ALL">All rooms</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="ocr-status-select">Status</label>
-                            <select id="ocr-status-select" class="form-select">
-                                <option value="open">Open for bookings</option>
-                                <option value="closed">Close rooms (Stop sell)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="rates-weekday-wrap">
-                        <span class="cal-editor-label">Apply on weekdays</span>
-                        <div class="rates-weekday-chips" id="ocr-weekdays">
-                            <label><input type="checkbox" value="1" checked> Mon</label>
-                            <label><input type="checkbox" value="2" checked> Tue</label>
-                            <label><input type="checkbox" value="3" checked> Wed</label>
-                            <label><input type="checkbox" value="4" checked> Thu</label>
-                            <label><input type="checkbox" value="5" checked> Fri</label>
-                            <label><input type="checkbox" value="6" checked> Sat</label>
-                            <label><input type="checkbox" value="0" checked> Sun</label>
-                        </div>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="ocr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="applyBulkOpenCloseRooms()">Apply Changes</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. Copy rates to future dates -->
-            <div id="rates-sub-copy-rates" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Copy rates to future dates</h2>
-                            <p>Copy base nightly rates, open status, and availability from a source date range to future dates.</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="cr-source-start">Source start date</label>
-                            <input id="cr-source-start" type="date" class="form-input-text">
-                        </div>
-                        <div class="form-group">
-                            <label for="cr-source-end">Source end date</label>
-                            <input id="cr-source-end" type="date" class="form-input-text">
-                        </div>
-                        <div class="form-group">
-                            <label for="cr-target-start">Target start date</label>
-                            <input id="cr-target-start" type="date" class="form-input-text">
-                        </div>
-                        <div class="form-group">
-                            <label for="cr-target-end">Target end date</label>
-                            <input id="cr-target-end" type="date" class="form-input-text">
-                        </div>
-                    </div>
-                    <div class="rates-form-grid" style="margin-top:12px;">
-                        <div class="form-group">
-                            <label for="cr-override-price">Rate adjustment (optional ₹ base override)</label>
-                            <input id="cr-override-price" type="number" min="0" step="1" class="form-input-text" placeholder="Leave blank to copy source date prices">
-                        </div>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="cr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="copyRatesToFutureDates()">Copy Yearly Rates</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. Dynamic Restriction Rules -->
-            <div id="rates-sub-dynamic-restrictions" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Dynamic Restriction Rules</h2>
-                            <p>Configure automatic minimum stay, advance notice, and cutoff window rules.</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="drr-min-stay">Minimum length of stay (nights)</label>
-                            <input id="drr-min-stay" type="number" min="1" max="30" class="form-input-text" value="1">
-                        </div>
-                        <div class="form-group">
-                            <label for="drr-max-stay">Maximum length of stay (nights)</label>
-                            <input id="drr-max-stay" type="number" min="1" max="90" class="form-input-text" value="30">
-                        </div>
-                        <div class="form-group">
-                            <label for="drr-cutoff-hours">Same-day booking cutoff (hours before check-in)</label>
-                            <input id="drr-cutoff-hours" type="number" min="0" max="24" class="form-input-text" value="2">
-                        </div>
-                        <div class="form-group">
-                            <label for="drr-lead-days">Minimum advance booking (days)</label>
-                            <input id="drr-lead-days" type="number" min="0" max="365" class="form-input-text" value="0">
-                        </div>
-                    </div>
-                    <div class="rates-toggle-row">
-                        <label><input id="drr-closed-arrival" type="checkbox"> Close to arrival (CTA) on sold-out weekends</label>
-                        <label><input id="drr-auto-close" type="checkbox" checked> Auto-close room category when inventory reaches 0</label>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="drr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveDynamicRestrictions()">Save Rules</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4. Rate plans -->
+            <!-- Rate plans -->
             <div id="rates-sub-rate-plans" class="rates-sub-pane hidden">
                 <div class="apk-glass-panel rates-tool-card">
                     <div class="rates-tool-head">
                         <div>
                             <h2>Rate plans</h2>
-                            <p>Manage Standard, Non-refundable, Early Booker, and Weekly rate plans.</p>
+                            <p>Standard rate plan is active by default. You can create and manage additional rate plans below.</p>
                         </div>
                     </div>
                     <div id="rate-plans-list" class="rates-plan-grid"></div>
+
+                    <!-- Add New Rate Plan Inline -->
+                    <div class="rates-add-inline" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.22);">
+                        <input id="rp-new-name" type="text" class="form-input-text" placeholder="Plan name (e.g. Non-refundable Rate)" aria-label="New rate plan name" style="flex: 1; min-width: 180px;">
+                        <input id="rp-new-discount" type="number" min="0" max="80" class="form-input-text" placeholder="Discount %" aria-label="Discount percentage" style="width: 100px;">
+                        <input id="rp-new-min-nights" type="number" min="1" class="form-input-text" placeholder="Min nights" value="1" aria-label="Minimum nights" style="width: 100px;">
+                        <select id="rp-new-refundable" class="form-input-text" aria-label="Cancellation Policy" style="width: 140px;">
+                            <option value="true">Flexible</option>
+                            <option value="false">Non-refundable</option>
+                        </select>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="addRatePlanItem()">+ Add Rate Plan</button>
+                    </div>
+
                     <div class="rates-tool-actions">
                         <span id="rp-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
                         <button type="button" class="btn btn-primary btn-sm" onclick="saveRatePlansConfig()">Save Rate Plans</button>
@@ -806,47 +614,7 @@
                 </div>
             </div>
 
-            <!-- 5. Value adds -->
-            <div id="rates-sub-value-adds" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Value adds</h2>
-                            <p>Offer complimentary or add-on perks (breakfast, airport pickup, early check-in).</p>
-                        </div>
-                    </div>
-                    <div id="value-adds-list" class="rates-plan-grid"></div>
-                    <div class="rates-add-inline">
-                        <input id="va-new-title" type="text" class="form-input-text" placeholder="Perk title (e.g. Complimentary Breakfast)" aria-label="New value add title">
-                        <input id="va-new-price" type="number" min="0" class="form-input-text" placeholder="Price ₹ (0 for Free)" aria-label="New value add price" style="max-width:160px;">
-                        <button type="button" class="btn btn-outline btn-sm" onclick="addValueAddItem()">+ Add</button>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="va-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveValueAddsConfig()">Save Value Adds</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 6. Availability planner -->
-            <div id="rates-sub-availability-planner" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Availability planner</h2>
-                            <p>Next 14 days inventory breakdown per room category (Total, Booked, Available to sell).</p>
-                        </div>
-                    </div>
-                    <div class="ledger-table-wrap">
-                        <table class="table-reservations ledger-table">
-                            <thead id="avail-planner-head"></thead>
-                            <tbody id="avail-planner-body"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 7. Pricing per guest -->
+            <!-- Pricing per guest -->
             <div id="rates-sub-pricing-per-guest" class="rates-sub-pane hidden">
                 <div class="apk-glass-panel rates-tool-card">
                     <div class="rates-tool-head">
@@ -876,99 +644,6 @@
                     <div class="rates-tool-actions">
                         <span id="ppg-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
                         <button type="button" class="btn btn-primary btn-sm" onclick="savePricingPerGuest()">Save Guest Pricing</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 8. Country rates -->
-            <div id="rates-sub-country-rates" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Country rates</h2>
-                            <p>Target specific domestic or international traveler markets with promotional discounts.</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="ctr-market">Target market / country</label>
-                            <select id="ctr-market" class="form-select">
-                                <option value="IN">India (Domestic)</option>
-                                <option value="US">United States</option>
-                                <option value="GB">United Kingdom</option>
-                                <option value="AE">United Arab Emirates</option>
-                                <option value="INTL">All International Markets</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="ctr-discount">Discount (%)</label>
-                            <input id="ctr-discount" type="number" min="0" max="60" step="1" class="form-input-text" value="10">
-                        </div>
-                    </div>
-                    <div class="rates-toggle-row">
-                        <label><input id="ctr-enabled" type="checkbox"> Enable targeted country rate</label>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="ctr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveCountryRates()">Save Country Rate</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 9. Mobile rates -->
-            <div id="rates-sub-mobile-rates" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Mobile rates</h2>
-                            <p>Boost direct app and mobile web bookings with an exclusive mobile-only discount.</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="mob-discount">Mobile discount (%)</label>
-                            <input id="mob-discount" type="number" min="5" max="50" step="1" class="form-input-text" value="10">
-                        </div>
-                        <div class="form-group">
-                            <label for="mob-min-nights">Minimum nights</label>
-                            <input id="mob-min-nights" type="number" min="1" max="14" step="1" class="form-input-text" value="1">
-                        </div>
-                    </div>
-                    <div class="rates-toggle-row">
-                        <label><input id="mob-enabled" type="checkbox" checked> Activate Mobile Rate (shown with Mobile badge)</label>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="mob-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveMobileRates()">Save Mobile Rate</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 10. Child rates -->
-            <div id="rates-sub-child-rates" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Child rates</h2>
-                            <p>Define free stay age limits and discounted child pricing rules.</p>
-                        </div>
-                    </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="ch-free-age">Children stay free up to age (years)</label>
-                            <input id="ch-free-age" type="number" min="0" max="17" step="1" class="form-input-text" value="6">
-                        </div>
-                        <div class="form-group">
-                            <label for="ch-paid-percent">Chargeable child rate (% of adult rate)</label>
-                            <input id="ch-paid-percent" type="number" min="0" max="100" step="5" class="form-input-text" value="50">
-                        </div>
-                    </div>
-                    <div class="rates-toggle-row">
-                        <label><input id="ch-allow-children" type="checkbox" checked> Children of all ages are welcome</label>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="ch-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveChildRates()">Save Child Rates</button>
                     </div>
                 </div>
             </div>
@@ -1053,12 +728,11 @@
             <div class="page-header apk-glass-card">
                 <span class="ledger-eyebrow">PROPERTY MANAGEMENT</span>
                 <h1 id="property-detail-header">Property Detail</h1>
-                <p>Manage your property profile, status, tax settings, photos, room amenities, and rooms.</p>
+                <p>Manage your property profile, status, tax settings, room amenities, and rooms.</p>
                 <div class="sub-tabs property-sub-tabs">
                     <button type="button" class="sub-tab active" data-subtab="general-info" onclick="switchSubTab('general-info')">General Info</button>
                     <button type="button" class="sub-tab" data-subtab="room-details" onclick="switchSubTab('room-details')">Room Details</button>
                     <button type="button" class="sub-tab" data-subtab="vat-tax" onclick="switchSubTab('vat-tax')">VAT / Tax</button>
-                    <button type="button" class="sub-tab" data-subtab="photos" onclick="switchSubTab('photos')">Photos</button>
                     <button type="button" class="sub-tab" data-subtab="amenities" onclick="switchSubTab('amenities')">Room Amenities</button>
                     <button type="button" class="sub-tab" data-subtab="your-profile" onclick="switchSubTab('your-profile')">Your Profile</button>
                     <button type="button" class="sub-tab" data-subtab="messaging" onclick="switchSubTab('messaging')">Messaging</button>
@@ -1153,24 +827,7 @@
                 </div>
             </div>
 
-            <!-- SUB: PHOTOS -->
-            <div id="sub-photos" class="sub-pane hidden">
-                <div class="card-ui">
-                    <div class="card-head">
-                        <span>Main Gallery</span>
-                        <div class="gallery-upload-actions">
-                            <input id="property-photo-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="uploadPropertyPhotos(event)">
-                            <button id="property-photo-picker" class="btn btn-primary btn-sm" type="button" onclick="openPropertyPhotoPicker()">+ Add Photos</button>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <p id="property-photo-status" class="property-photo-status" role="status" aria-live="polite"></p>
-                        <small class="property-photo-help">JPG, PNG or WebP; up to 10 MB per photo, 10 photos at a time.</small>
-                        <div class="gallery-grid" id="main-gallery-grid"></div>
-                    </div>
-                </div>
-                <div id="room-photos-container"></div>
-            </div>
+
 
             <!-- SUB: AMENITIES -->
             <div id="sub-amenities" class="sub-pane hidden">
@@ -1246,123 +903,151 @@
             </div>
         </section>
 
-        <!-- SECTION: INBOX -->
-        <section id="tab-inbox" class="tab-pane hidden">
-            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <span class="ledger-eyebrow">GUEST COMMUNICATION</span>
-                    <h1>Inbox</h1>
-                    <p>Reservation messages, booking alerts, and guest inquiries.</p>
-                </div>
-                <button class="btn btn-outline btn-sm" type="button" onclick="markAllNotificationsAsRead()">Mark all as read</button>
-            </div>
-            <div id="inbox-list-container" class="apk-notifications-list">
-                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No messages or alerts yet.</div>
-            </div>
-        </section>
 
-        <!-- SECTION: GUEST REVIEWS -->
-        <section id="tab-reviews" class="tab-pane hidden">
-            <div class="page-header apk-glass-card">
-                <span class="ledger-eyebrow">FEEDBACK &amp; EXPERIENCE</span>
-                <h1>Guest Reviews</h1>
-                <p>Monitor verified guest ratings and feedback for your property.</p>
-            </div>
-            <div class="ledger-summary-grid">
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-amber">★</span>
-                    <div><label>Average Rating</label><strong id="reviews-avg-rating">—</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-blue">R</span>
-                    <div><label>Total Reviews</label><strong id="reviews-total-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-green">5★</span>
-                    <div><label>5-Star Reviews</label><strong id="reviews-five-star-count">0</strong></div>
-                </div>
-            </div>
-            <div id="reviews-list-container" class="apk-notifications-list">
-                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No guest reviews submitted yet.</div>
-            </div>
-        </section>
 
         <!-- SECTION: FINANCE -->
         <section id="tab-finance" class="tab-pane hidden">
-            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <span class="ledger-eyebrow">PAYMENTS &amp; REPORTS</span>
-                    <h1>Finance</h1>
-                    <p>Revenue summary, advance collections, pending balances, and GST overview.</p>
-                </div>
-                <div class="finance-range-chips" role="group" aria-label="Finance date range">
-                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Today" onclick="setFinanceRange('Today')">Today</button>
-                    <button type="button" class="btn btn-primary btn-sm finance-range-btn is-active" data-range="This Month" onclick="setFinanceRange('This Month')">This Month</button>
-                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Last 30 Days" onclick="setFinanceRange('Last 30 Days')">Last 30 Days</button>
-                    <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="All Time" onclick="setFinanceRange('All Time')">All Time</button>
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PAYMENTS &amp; REPORTS</span>
+                <h1>Finance &amp; Guest Ledger</h1>
+                <p>Revenue summary, advance collections, pending balances, guest ledger, and GST overview.</p>
+                <div class="sub-tabs finance-sub-tabs" style="margin-top:14px;">
+                    <button type="button" class="sub-tab active" data-finance-subtab="overview" onclick="switchFinanceSubTab('overview')">Overview &amp; Transactions</button>
+                    <button type="button" class="sub-tab" data-finance-subtab="guest-ledger" onclick="switchFinanceSubTab('guest-ledger')">Guest Ledger</button>
                 </div>
             </div>
 
-            <div class="stats-grid" style="margin-bottom: 20px;">
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-blue">📈</div>
-                    <div class="stat-content">
-                        <label>Total Revenue</label>
-                        <h3 id="finance-total-revenue">₹ 0</h3>
-                        <span class="trend-neutral">Gross bookings</span>
+            <!-- SUB: FINANCE OVERVIEW & TRANSACTIONS -->
+            <div id="sub-finance-overview" class="finance-sub-pane">
+                <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+                    <div class="finance-range-chips" role="group" aria-label="Finance date range">
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Today" onclick="setFinanceRange('Today')">Today</button>
+                        <button type="button" class="btn btn-primary btn-sm finance-range-btn is-active" data-range="This Month" onclick="setFinanceRange('This Month')">This Month</button>
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Last 30 Days" onclick="setFinanceRange('Last 30 Days')">Last 30 Days</button>
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="All Time" onclick="setFinanceRange('All Time')">All Time</button>
                     </div>
                 </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-green">✓</div>
-                    <div class="stat-content">
-                        <label>Collected</label>
-                        <h3 id="finance-total-collected">₹ 0</h3>
-                        <span class="trend-up">Payments received</span>
+
+                <div class="stats-grid" style="margin-bottom: 20px;">
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-blue">📈</div>
+                        <div class="stat-content">
+                            <label>Total Revenue</label>
+                            <h3 id="finance-total-revenue">₹ 0</h3>
+                            <span class="trend-neutral">Gross bookings</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-green">✓</div>
+                        <div class="stat-content">
+                            <label>Collected</label>
+                            <h3 id="finance-total-collected">₹ 0</h3>
+                            <span class="trend-up">Payments received</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-red">⏳</div>
+                        <div class="stat-content">
+                            <label>Outstanding</label>
+                            <h3 id="finance-total-pending">₹ 0</h3>
+                            <span class="trend-down">Balance due</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-indigo">🧾</div>
+                        <div class="stat-content">
+                            <label>Estimated GST</label>
+                            <h3 id="finance-total-gst">₹ 0</h3>
+                            <span class="trend-neutral">Tax component</span>
+                        </div>
                     </div>
                 </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-red">⏳</div>
-                    <div class="stat-content">
-                        <label>Outstanding</label>
-                        <h3 id="finance-total-pending">₹ 0</h3>
-                        <span class="trend-down">Balance due</span>
+
+                <div class="card-ui ledger-card">
+                    <div class="ledger-toolbar">
+                        <div>
+                            <h2>Transactions</h2>
+                            <p>Booking payments and settlement status.</p>
+                        </div>
                     </div>
-                </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-indigo">🧾</div>
-                    <div class="stat-content">
-                        <label>Estimated GST</label>
-                        <h3 id="finance-total-gst">₹ 0</h3>
-                        <span class="trend-neutral">Tax component</span>
+                    <div class="ledger-table-wrap">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Booking #</th>
+                                    <th>Guest</th>
+                                    <th>Room</th>
+                                    <th>Check-in</th>
+                                    <th>Total</th>
+                                    <th>Paid</th>
+                                    <th>Balance Due</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="finance-transactions-body">
+                                <tr><td colspan="8" class="ledger-empty-state">No transactions found.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
 
-            <div class="card-ui ledger-card">
-                <div class="ledger-toolbar">
-                    <div>
-                        <h2>Transactions</h2>
-                        <p>Booking payments and settlement status.</p>
+            <!-- SUB: GUEST LEDGER -->
+            <div id="sub-finance-guest-ledger" class="finance-sub-pane hidden">
+                <div class="ledger-summary-grid">
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-blue">G</span>
+                        <div><label>Active reservations</label><strong id="ledger-active-count">0</strong></div>
+                    </div>
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-green">I</span>
+                        <div><label>Currently checked in</label><strong id="ledger-checked-in-count">0</strong></div>
+                    </div>
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-amber">₹</span>
+                        <div><label>Outstanding balance</label><strong id="ledger-balance-total">₹0</strong></div>
                     </div>
                 </div>
-                <div class="ledger-table-wrap">
-                    <table class="table-reservations ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Booking #</th>
-                                <th>Guest</th>
-                                <th>Room</th>
-                                <th>Check-in</th>
-                                <th>Total</th>
-                                <th>Paid</th>
-                                <th>Balance Due</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="finance-transactions-body">
-                            <tr><td colspan="8" class="ledger-empty-state">No transactions found.</td></tr>
-                        </tbody>
-                    </table>
+
+                <div class="card-ui ledger-card">
+                    <div class="ledger-toolbar">
+                        <div>
+                            <h2>Guest records</h2>
+                            <p>Bookings are updated in real time.</p>
+                        </div>
+                        <div class="ledger-filters">
+                            <label class="sr-only" for="guest-ledger-search">Search guest records</label>
+                            <input id="guest-ledger-search" type="search" placeholder="Search guest, room or booking" oninput="filterGuestLedger()">
+                            <label class="sr-only" for="guest-ledger-status">Filter by booking status</label>
+                            <select id="guest-ledger-status" onchange="filterGuestLedger()">
+                                <option value="ALL">All statuses</option>
+                                <option value="BOOKED">Confirmed</option>
+                                <option value="CHECKED_IN">Checked in</option>
+                                <option value="CHECKED_OUT">Checked out</option>
+                                <option value="CANCELLED">Cancelled</option>
+                                <option value="NO_SHOW">No show</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="ledger-table-wrap">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Guest</th>
+                                    <th>Room</th>
+                                    <th>Stay</th>
+                                    <th>Status</th>
+                                    <th>Booking total</th>
+                                    <th>Paid</th>
+                                    <th>Balance due</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guest-ledger-table-body">
+                                <tr><td colspan="8" class="ledger-empty-state">Loading guest records…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1381,9 +1066,9 @@
         <button type="button" class="apk-bottom-fab" onclick="openManualBooking()" aria-label="New Booking">
             <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         </button>
-        <button type="button" class="apk-bottom-item" data-nav="guest-ledger" onclick="switchTab('guest-ledger')">
-            <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-            <span>Guest Ledger</span>
+        <button type="button" class="apk-bottom-item" data-nav="finance" onclick="switchTab('finance')">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            <span>Finance</span>
         </button>
         <button type="button" class="apk-bottom-item" data-nav="property-detail" onclick="switchTab('property-detail'); switchSubTab('general-info')">
             <svg viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
@@ -1414,77 +1099,128 @@
                 <div>
                     <span class="booking-eyebrow">RESERVATION</span>
                     <h2>New Booking</h2>
-                    <p>Add the guest, stay dates, and payment details.</p>
+                    <p>Enter stay details, guest info, agent commission, and payment breakdown.</p>
                 </div>
                 <button class="modal-close" onclick="closeManualBooking()" aria-label="Close booking form">×</button>
             </div>
             <div class="modal-content booking-modal-content">
                 <div class="booking-form-grid">
+
+                    <!-- CATEGORY 1: STAY DETAILS -->
                     <section class="form-section-card booking-section">
-                        <h3><span class="booking-section-number">01</span><span>Stay details<small>Dates and room information</small></span></h3>
+                        <h3><span class="booking-section-number">01</span><span>Stay Details<small>Standard Check-in: 12:00 PM | Check-out: 12:00 PM</small></span></h3>
                         <div class="form-row-flex booking-date-row">
                             <div class="form-group">
-                                <label>Check-in</label>
+                                <label for="mb-check-in">Check-in Date (12:00 PM)</label>
                                 <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
                             </div>
                             <div class="form-group">
-                                <label>Check-out</label>
+                                <label for="mb-check-out">Check-out Date (12:00 PM)</label>
                                 <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
                             </div>
                             <div class="form-group booking-night-field">
-                                <label>Nights</label>
+                                <label for="mb-nights">Nights</label>
                                 <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
                             </div>
                         </div>
-                        <div class="form-group booking-room-field">
-                            <label>Room Type</label>
-                            <select id="mb-room-type" class="form-select">
-                                <option value="">Select type</option>
-                            </select>
-                        </div>
-                        <div class="form-group booking-room-field">
-                            <label for="mb-room-quantity">Number of rooms</label>
-                            <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
-                                <option value="">Select rooms</option>
-                            </select>
+                        <div class="form-row-flex">
+                            <div class="form-group booking-room-field" style="flex:1;">
+                                <label for="mb-room-type">Room Type</label>
+                                <select id="mb-room-type" class="form-select">
+                                    <option value="">Select type</option>
+                                </select>
+                            </div>
+                            <div class="form-group booking-room-field" style="width:140px;">
+                                <label for="mb-room-quantity">Number of Rooms</label>
+                                <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
+                                    <option value="">Select rooms</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="form-row-flex booking-person-row">
                             <div class="form-group">
-                                <label>Adults</label>
+                                <label for="mb-adults">Adults</label>
                                 <select id="mb-adults" class="form-select">
-                                    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                                    <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label>Children</label>
+                                <label for="mb-children">Children</label>
                                 <select id="mb-children" class="form-select">
-                                    <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+                                    <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
                                 </select>
                             </div>
                         </div>
                     </section>
 
+                    <!-- CATEGORY 2: GUEST DETAILS -->
                     <section class="form-section-card booking-section">
-                        <h3><span class="booking-section-number">02</span><span>Guest details<small>Who is staying with you?</small></span></h3>
-                        <div class="form-group">
-                            <label>Primary Guest Name</label>
-                            <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
+                        <h3><span class="booking-section-number">02</span><span>Guest Details<small>Primary guest contact &amp; ID information</small></span></h3>
+                        <div class="form-row-flex">
+                            <div class="form-group" style="flex:1;">
+                                <label for="mb-guest-name">Guest Name *</label>
+                                <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full guest name">
+                            </div>
+                            <div class="form-group" style="flex:1;">
+                                <label for="mb-guest-contact">Mobile Number</label>
+                                <input type="tel" id="mb-guest-contact" class="form-input-text" placeholder="e.g. +91 9876543210">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Phone / Email</label>
-                            <input type="text" id="mb-guest-contact" class="form-input-text" placeholder="Optional">
+                        <div class="form-row-flex">
+                            <div class="form-group" style="width:160px;">
+                                <label for="mb-id-type">ID Type</label>
+                                <select id="mb-id-type" class="form-select">
+                                    <option value="Aadhaar Card">Aadhaar Card</option>
+                                    <option value="Passport">Passport</option>
+                                    <option value="Driving License">Driving License</option>
+                                    <option value="Voter ID">Voter ID</option>
+                                    <option value="PAN Card">PAN Card</option>
+                                    <option value="Other">Other ID</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="flex:1;">
+                                <label for="mb-id-number">ID Number</label>
+                                <input type="text" id="mb-id-number" class="form-input-text" placeholder="Enter ID number">
+                            </div>
                         </div>
                     </section>
 
+                    <!-- CATEGORY 3: AGENT DETAILS -->
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">03</span><span>Agent Details<small>Source &amp; commission parameters</small></span></h3>
+                        <div class="form-row-flex">
+                            <div class="form-group" style="flex:1;">
+                                <label for="mb-booking-source">Booking Source</label>
+                                <select id="mb-booking-source" class="form-select">
+                                    <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
+                                    <option value="Website">Website</option>
+                                    <option value="Agoda">Agoda</option>
+                                    <option value="Booking.com">Booking.com</option>
+                                    <option value="MakeMyTrip">MakeMyTrip</option>
+                                    <option value="Goibibo">Goibibo</option>
+                                    <option value="Expedia">Expedia</option>
+                                    <option value="Travel Agent">Travel Agent</option>
+                                    <option value="Phone Booking">Phone Booking</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="flex:1;">
+                                <label for="mb-commission">Commission (in % or ₹)</label>
+                                <input type="text" id="mb-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="0%">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- CATEGORY 4: PAYMENT DETAILS -->
                     <section class="form-section-card booking-section booking-payment-section">
-                        <h3><span class="booking-section-number">03</span><span>Payment details<small>Review the amount before saving</small></span></h3>
+                        <h3><span class="booking-section-number">04</span><span>Payment Details<small>Room price, GST included total &amp; advance</small></span></h3>
                         <div class="form-row-flex booking-payment-row">
                             <div class="form-group">
-                                <label>Room Rent / Night</label>
+                                <label for="mb-rent">Room Price (₹ / night)</label>
                                 <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
                             </div>
                             <div class="form-group">
-                                <label>Discount (%)</label>
+                                <label for="mb-discount">Discount (%)</label>
                                 <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
                             </div>
                         </div>
@@ -1495,20 +1231,21 @@
                         </div>
                         <div class="form-row-flex booking-payment-summary">
                             <div class="form-group booking-total-field">
-                                <label>Total amount</label>
+                                <label for="mb-total">Total (GST Tax Included)</label>
                                 <input type="text" id="mb-total" class="form-input-text" readonly value="1500">
                             </div>
                             <div class="form-group">
-                                <label>Advance paid</label>
+                                <label for="mb-advance">Advance Pay (₹)</label>
                                 <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()">
                             </div>
                             <div class="form-group">
-                                <label>Remaining balance</label>
+                                <label for="mb-remaining">Remaining Balance (₹)</label>
                                 <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="color: var(--danger); font-weight: 700;">
                             </div>
                         </div>
                         <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite"></small>
                     </section>
+
                 </div>
             </div>
             <div class="modal-footer booking-modal-footer">

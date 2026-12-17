@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.ui.auth.AuthPrimaryButton
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,12 +35,12 @@ fun EditProfileScreen(
     val scrollState = rememberScrollState()
 
     Scaffold(
-        containerColor = Color(0xFFF8FAFC),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = StayDeskGlass.BarColor
                 )
             )
         }
@@ -56,8 +57,9 @@ fun EditProfileScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                shadowElevation = 1.dp
+                color = StayDeskGlass.CardColor,
+                border = StayDeskGlass.cardBorder(),
+                shadowElevation = 0.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     OutlinedTextField(

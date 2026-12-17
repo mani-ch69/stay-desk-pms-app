@@ -39,24 +39,21 @@ import java.util.concurrent.TimeUnit
 @Composable
 fun MobileNumberInputScreen(
     googleName: String,
+    googleUid: String = "",
+    googleEmail: String = "",
     onOtpSentSuccess: (phone: String, verificationId: String, resendingToken: PhoneAuthProvider.ForceResendingToken?) -> Unit,
     onBackClick: () -> Unit
 ) {
     var countryCode by remember { mutableStateOf("+91") }
     var mobileNumber by remember { mutableStateOf("") }
     var isSendingOtp by remember { mutableStateOf(false) }
+    var duplicateError by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
     val auth = remember { if (isPreview) null else FirebaseAuth.getInstance() }
 
-    fun sendOtp() {
-        if (mobileNumber.length != 10) {
-            Toast.makeText(context, "Please enter a valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        isSendingOtp = true
+    fun proceedWithPhoneAuth() {
         val fullPhone = "$countryCode$mobileNumber"
         val activity = context.findActivity()
 
@@ -73,11 +70,13 @@ fun MobileNumberInputScreen(
                     override fun onVerificationFailed(e: FirebaseException) {
                         isSendingOtp = false
                         val errorMsg = e.message ?: ""
-                        if (errorMsg.contains("operation is not allowed", ignoreCase = true) ||
-                            errorMsg.contains("disabled", ignoreCase = true) ||
-                            errorMsg.contains("BILLING_NOT_ENABLED", ignoreCase = true)) {
-
-                            Toast.makeText(context, "Firebase Phone Auth disabled in Console. Test mode activated.", Toast.LENGTH_LONG).show()
+                        if (com.example.staydesk.BuildConfig.DEBUG && (
+                                errorMsg.contains("operation is not allowed", ignoreCase = true) ||
+                                errorMsg.contains("disabled", ignoreCase = true) ||
+                                errorMsg.contains("BILLING_NOT_ENABLED", ignoreCase = true)
+                            )
+                        ) {
+                            Toast.makeText(context, "Debug mode: Test OTP active.", Toast.LENGTH_LONG).show()
                             onOtpSentSuccess(mobileNumber, "TEST_VERIFICATION_ID", null)
                         } else {
                             Toast.makeText(context, "OTP Error: ${e.message}", Toast.LENGTH_LONG).show()
@@ -94,7 +93,42 @@ fun MobileNumberInputScreen(
             PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
         } else {
             isSendingOtp = false
-            onOtpSentSuccess(mobileNumber, "TEST_VERIFICATION_ID", null)
+            if (com.example.staydesk.BuildConfig.DEBUG) {
+                onOtpSentSuccess(mobileNumber, "TEST_VERIFICATION_ID", null)
+            } else {
+                Toast.makeText(context, "Unable to initiate phone verification.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun sendOtp() {
+        if (mobileNumber.length != 10) {
+            Toast.makeText(context, "Please enter a valid 10-digit mobile number", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        duplicateError = null
+        isSendingOtp = true
+
+        val uidToCheck = googleUid.ifEmpty { auth?.currentUser?.uid ?: "" }
+        val emailToCheck = googleEmail.ifEmpty { auth?.currentUser?.email ?: "" }
+        com.example.staydesk.data.AuthRepository.checkPhoneAvailableForGoogleAccount(
+            phone = mobileNumber,
+            currentUid = uidToCheck,
+            currentEmail = emailToCheck
+        ) { isAvailable, conflictEmail ->
+            if (!isAvailable) {
+                isSendingOtp = false
+                val msg = if (!conflictEmail.isNullOrBlank()) {
+                    "This mobile number is already attached to $conflictEmail. Please enter a different mobile number."
+                } else {
+                    "This mobile number is already attached to another account. Please enter a different mobile number."
+                }
+                duplicateError = msg
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            } else {
+                proceedWithPhoneAuth()
+            }
         }
     }
 
@@ -158,7 +192,7 @@ fun MobileNumberInputScreen(
                     Spacer(Modifier.height(16.dp))
 
                     Text(
-                        text = "Mobile Verification",
+                        text = "Register Mobile Number",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF0F172A)
@@ -167,7 +201,7 @@ fun MobileNumberInputScreen(
                     Spacer(Modifier.height(6.dp))
 
                     Text(
-                        text = "Welcome ${googleName.ifEmpty { "User" }}!\nPlease enter your mobile number for account verification.",
+                        text = "Welcome ${googleName.ifEmpty { "User" }}!\nPlease register your mobile number for OTP verification.",
                         fontSize = 13.sp,
                         color = Color(0xFF1E293B),
                         fontWeight = FontWeight.SemiBold,
@@ -204,7 +238,12 @@ fun MobileNumberInputScreen(
 
                         OutlinedTextField(
                             value = mobileNumber,
-                            onValueChange = { if (it.length <= 10 && it.all { c -> c.isDigit() }) mobileNumber = it },
+                            onValueChange = {
+                                if (it.length <= 10 && it.all { c -> c.isDigit() }) {
+                                    mobileNumber = it
+                                    duplicateError = null
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                             placeholder = { Text("Mobile Number", fontSize = 14.sp, color = Color(0xFF475569), fontWeight = FontWeight.Medium) },
                             leadingIcon = {
@@ -224,6 +263,17 @@ fun MobileNumberInputScreen(
                                 focusedContainerColor = Color.White.copy(alpha = 0.85f),
                                 unfocusedContainerColor = Color.White.copy(alpha = 0.65f)
                             )
+                        )
+                    }
+
+                    if (!duplicateError.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = duplicateError!!,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFDC2626),
+                            textAlign = TextAlign.Center
                         )
                     }
 

@@ -125,15 +125,18 @@ fun MobileVerificationScreen(
                     Toast.makeText(context, "Verification Failed: $msg", Toast.LENGTH_LONG).show()
                 }
             }
-        } else if (verificationId == "TEST_VERIFICATION_ID") {
-            if (otpValue == "123456" || otpValue == "1234") {
+        } else if (com.example.staydesk.BuildConfig.DEBUG && verificationId == "TEST_VERIFICATION_ID") {
+            if (otpValue == "123456") {
                 completeUserSave(mobileNumber)
             } else {
                 isVerifying = false
                 Toast.makeText(context, "Incorrect OTP code", Toast.LENGTH_SHORT).show()
             }
-        } else {
+        } else if (isPreview) {
             completeUserSave(mobileNumber)
+        } else {
+            isVerifying = false
+            Toast.makeText(context, "Invalid verification session. Please resend OTP.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -164,11 +167,13 @@ fun MobileVerificationScreen(
                     override fun onVerificationFailed(e: FirebaseException) {
                         isSendingOtp = false
                         val errorMsg = e.message ?: ""
-                        if (errorMsg.contains("operation is not allowed", ignoreCase = true) ||
-                            errorMsg.contains("disabled", ignoreCase = true) ||
-                            errorMsg.contains("BILLING_NOT_ENABLED", ignoreCase = true)) {
-                            
-                            Toast.makeText(context, "Firebase Phone Auth disabled in Console. Enabling Test OTP mode...", Toast.LENGTH_LONG).show()
+                        if (com.example.staydesk.BuildConfig.DEBUG && (
+                                errorMsg.contains("operation is not allowed", ignoreCase = true) ||
+                                errorMsg.contains("disabled", ignoreCase = true) ||
+                                errorMsg.contains("BILLING_NOT_ENABLED", ignoreCase = true)
+                            )
+                        ) {
+                            Toast.makeText(context, "Debug mode: Test OTP active.", Toast.LENGTH_LONG).show()
                             verificationId = "TEST_VERIFICATION_ID"
                             isOtpSent = true
                             countdown = 45
@@ -190,11 +195,14 @@ fun MobileVerificationScreen(
             resendingToken?.let { optionsBuilder.setForceResendingToken(it) }
             PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
         } else {
-            // Preview / testing mode fallback
             isSendingOtp = false
-            verificationId = "TEST_VERIFICATION_ID"
-            isOtpSent = true
-            countdown = 45
+            if (com.example.staydesk.BuildConfig.DEBUG || isPreview) {
+                verificationId = "TEST_VERIFICATION_ID"
+                isOtpSent = true
+                countdown = 45
+            } else {
+                Toast.makeText(context, "Unable to initiate phone verification.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -415,12 +423,14 @@ fun MobileVerificationScreen(
                                             if (verificationId.isNotEmpty() && verificationId != "TEST_VERIFICATION_ID") {
                                                 val credential = PhoneAuthProvider.getCredential(verificationId, input)
                                                 verifyCredential(credential)
-                                            } else if (verificationId == "TEST_VERIFICATION_ID") {
-                                                if (input == "123456" || input == "1234") {
+                                            } else if (com.example.staydesk.BuildConfig.DEBUG && verificationId == "TEST_VERIFICATION_ID") {
+                                                if (input == "123456") {
                                                     completeUserSave(mobileNumber)
                                                 } else {
                                                     Toast.makeText(context, "Incorrect test OTP code", Toast.LENGTH_SHORT).show()
                                                 }
+                                            } else {
+                                                Toast.makeText(context, "Verification session expired. Please resend OTP.", Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     }
@@ -514,12 +524,14 @@ fun MobileVerificationScreen(
                                         if (verificationId.isNotEmpty() && verificationId != "TEST_VERIFICATION_ID") {
                                             val credential = PhoneAuthProvider.getCredential(verificationId, otpValue)
                                             verifyCredential(credential)
-                                        } else if (verificationId == "TEST_VERIFICATION_ID") {
-                                            if (otpValue == "123456" || otpValue == "1234") {
+                                        } else if (com.example.staydesk.BuildConfig.DEBUG && verificationId == "TEST_VERIFICATION_ID") {
+                                            if (otpValue == "123456") {
                                                 completeUserSave(mobileNumber)
                                             } else {
                                                 Toast.makeText(context, "Incorrect test OTP code", Toast.LENGTH_SHORT).show()
                                             }
+                                        } else {
+                                            Toast.makeText(context, "Verification session expired. Please resend OTP.", Toast.LENGTH_SHORT).show()
                                         }
                                     } else {
                                         Toast.makeText(context, "Please enter full 6-digit OTP", Toast.LENGTH_SHORT).show()

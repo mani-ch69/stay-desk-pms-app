@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.staydesk.data.model.Booking
+import com.example.staydesk.ui.theme.StayDeskGlass
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -70,14 +71,14 @@ fun AddPaymentDialog(
                             Icon(Icons.Default.Payments, null, tint = Color(0xFF1976D2))
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = StayDeskGlass.BarColor)
                 )
             },
             bottomBar = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 8.dp,
-                    color = Color.White
+                    shadowElevation = 0.dp,
+                    color = StayDeskGlass.BarColor
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -119,7 +120,7 @@ fun AddPaymentDialog(
                 modifier = Modifier
                     .padding(padding)
                     .fillMaxSize()
-                    .background(Color(0xFFF8F9FA)),
+                    .background(Color(0xFFE2ECF5)),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -268,8 +269,9 @@ fun PaymentFormSection(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(2.dp)
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, fontWeight = FontWeight.Black, fontSize = 14.sp, color = Color(0xFF1976D2))

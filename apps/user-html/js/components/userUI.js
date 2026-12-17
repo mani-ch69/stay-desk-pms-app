@@ -55,29 +55,39 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
         const guestCount = Math.max(0, Number(room.guestCount) || 0);
         const maxGuests = Math.max(1, Number(room.maxGuests) || 2);
         const categoryName = room.roomType || 'Standard Room';
+        const hotelName = room.hotelName || 'Stay Desk Property';
+        const hotelId = room.hotelId || '';
+        const hotelAddress = room.hotelAddress || '';
+        const hotelIsOpen = room.hotelIsOpen !== false;
         const safeCategoryName = escapeRoomField(categoryName);
+        const safeHotelName = escapeRoomField(hotelName);
+        const safeHotelAddress = escapeRoomField(hotelAddress);
         const categoryNameArgument = escapeRoomField(JSON.stringify(String(categoryName)));
         const categoryIdArgument = escapeRoomField(JSON.stringify(String(
             room.roomCategoryId || room.roomNumber || room.roomType || ''
         )));
-        const isAvailable = room.isAvailable !== false && (!searchActive || availableUnits > 0);
+        const hotelIdArgument = escapeRoomField(JSON.stringify(String(hotelId)));
+        const hotelNameArgument = escapeRoomField(JSON.stringify(String(hotelName)));
+        const isAvailable = hotelIsOpen && room.isAvailable !== false && (!searchActive || availableUnits > 0);
         const canFitGuests = !searchActive || room.canFitGuests === true;
         const canBook = hasPrice && searchActive && isAvailable && canFitGuests;
         const roomsToReserve = Math.min(requestedUnits, availableUnits);
         const availabilityMarkup = searchActive
             ? `<p class="room-availability-meta${availableUnits < requestedUnits ? ' is-limited' : ''}">${availableUnits} ${availableUnits === 1 ? 'room' : 'rooms'} available</p>`
             : '<p class="room-availability-meta">Check your dates to see availability.</p>';
-        const reserveLabel = !hasPrice
-            ? 'Contact for pricing'
-            : !searchActive
-                ? 'Check Availability'
-                : !isAvailable
-                    ? 'Unavailable'
-                    : !canFitGuests
-                        ? 'Not enough capacity'
-                        : roomsToReserve > 1
-                            ? `Reserve ${roomsToReserve} rooms`
-                            : 'Reserve Now';
+        const reserveLabel = !hotelIsOpen
+            ? 'Property Closed'
+            : !hasPrice
+                ? 'Contact for pricing'
+                : !searchActive
+                    ? 'Check Availability'
+                    : !isAvailable
+                        ? 'Unavailable'
+                        : !canFitGuests
+                            ? 'Not enough capacity'
+                            : roomsToReserve > 1
+                                ? `Reserve ${roomsToReserve} rooms`
+                                : 'Reserve Now';
         const bedType = escapeRoomField(room.bedType || 'King Bed');
         const roomAmenities = room.amenities && typeof room.amenities === 'object'
             ? normalizeRoomAmenities(room.amenities)
@@ -87,9 +97,14 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
             .map(amenity => `<span title="${amenity.label}" aria-label="${amenity.label}">${amenity.icon}</span>`)
             .join('');
         const amenitySummary = amenityMarkup || '<span class="room-amenities-empty">Amenities not listed</span>';
-        const roomPhotos = propertyPhotos.length
-            ? propertyPhotos
-            : [{ url: room.imageUrl || 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800', name: categoryName }];
+        const cardPhotos = Array.isArray(room.hotelPhotos) && room.hotelPhotos.length > 0
+            ? room.hotelPhotos
+            : propertyPhotos;
+        const roomPhotos = room.imageUrl
+            ? [{ url: room.imageUrl, name: categoryName }, ...cardPhotos.filter(p => p.url !== room.imageUrl)]
+            : (cardPhotos.length
+                ? cardPhotos
+                : [{ url: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?q=80&w=800', name: categoryName }]);
         const roomPhotoSlides = roomPhotos.map((photo, index) => `
             <img class="room-slide${index === 0 ? ' is-active' : ''}"
                 src="${escapeRoomField(photo.url)}"
@@ -103,15 +118,22 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
             <span class="room-slide-count" aria-live="polite">1 / ${roomPhotos.length}</span>
             <button class="room-slide-control room-slide-next" type="button" data-slide-step="1" aria-label="Show next photo">&rsaquo;</button>
         ` : '';
+        const priceDisplay = hasPrice
+            ? `<div style="display:flex;align-items:baseline;gap:4px;"><strong style="font-size:1.2rem;color:#1A1A1A;">₹${price.toLocaleString('en-IN')}</strong><span style="font-size:0.78rem;color:#6B7280;">/ night</span></div>`
+            : `<span style="font-size:0.85rem;color:#6B7280;">Price on request</span>`;
 
         return `
             <div class="room-card" style="background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); transition: 0.3s;">
                 <div class="room-img-wrapper" style="position: relative; height: 220px; overflow: hidden;">
                     ${roomPhotoSlides}
                     ${slideshowControls}
-                    ${isAvailable ? '' : '<div class="popular-badge" style="position: absolute; top: 12px; right: 12px; background: #EF4444; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">Fully Booked</div>'}
+                    ${isAvailable ? '' : `<div class="popular-badge" style="position: absolute; top: 12px; right: 12px; background: #EF4444; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">${hotelIsOpen ? 'Fully Booked' : 'Property Closed'}</div>`}
                 </div>
                 <div class="room-info" style="padding: 20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                        <span style="display:inline-flex;align-items:center;gap:4px;background:#FAF6EE;border:1px solid #E5D4B3;color:#1B2A4A;padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">🏨 ${safeHotelName}</span>
+                        ${safeHotelAddress ? `<span style="font-size:0.75rem;color:#6B7280;">${safeHotelAddress}</span>` : ''}
+                    </div>
                     <h3 style="font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 10px; color: #1A1A1A;">${safeCategoryName}</h3>
                     <div class="room-stats" style="display: flex; gap: 15px; font-size: 0.85rem; color: #666; margin-bottom: 12px;">
                         <span>👤 ${room.maxAdults ?? room.maxGuests ?? 2} Adults${room.maxChildren > 0 ? `, ${room.maxChildren} children` : ''}</span>
@@ -122,8 +144,9 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
                         ${amenitySummary}
                     </div>
                     ${availabilityMarkup}
-                    <div class="room-footer" style="display: flex; justify-content: flex-end; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
-                        <button class="btn-view-details room-reserve-button" ${canBook ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${categoryIdArgument}, ${roomsToReserve}, ${availableUnits}, ${guestCount})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${canBook ? 'pointer' : 'not-allowed'}; opacity: ${canBook ? '1' : '0.6'};">
+                    <div class="room-footer" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #EEE; padding-top: 15px;">
+                        ${priceDisplay}
+                        <button class="btn-view-details room-reserve-button" ${canBook ? `onclick="window.openBookingModal(${categoryNameArgument}, ${price}, ${categoryIdArgument}, ${roomsToReserve}, ${availableUnits}, ${guestCount}, ${hotelIdArgument}, ${hotelNameArgument})"` : 'disabled aria-disabled="true"'} style="background: #B38E3D; color: white; border: none; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: ${canBook ? 'pointer' : 'not-allowed'}; opacity: ${canBook ? '1' : '0.6'};">
                             ${reserveLabel}
                         </button>
                     </div>

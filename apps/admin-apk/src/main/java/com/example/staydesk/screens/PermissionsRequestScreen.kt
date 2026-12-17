@@ -36,13 +36,11 @@ fun PermissionsRequestScreen(
 
     val permissionsToRequest = remember {
         val list = mutableListOf(
-            Manifest.permission.READ_CONTACTS,
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.CALL_PHONE,
+            Manifest.permission.CAMERA,
             Manifest.permission.SEND_SMS,
-            Manifest.permission.RECEIVE_SMS,
-            Manifest.permission.CAMERA
+            Manifest.permission.RECEIVE_SMS
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -134,9 +132,10 @@ fun PermissionsRequestScreen(
 
                     Spacer(Modifier.height(28.dp))
 
-                    PermissionInfoItem(Icons.Default.Contacts, "Contacts", "To easily add and manage staff from your list.")
-                    PermissionInfoItem(Icons.Default.LocationOn, "Location", "To track service requests within hotel premises.")
-                    PermissionInfoItem(Icons.Default.Call, "Call & SMS", "To communicate with guests and staff instantly.")
+                    PermissionInfoItem(Icons.Default.QrCodeScanner, "Camera", "To scan Web QR codes and guest ID documents.")
+                    PermissionInfoItem(Icons.Default.LocationOn, "Location", "To auto-detect your property's GPS location.")
+                    PermissionInfoItem(Icons.Default.Sms, "SMS", "To verify OTP and send guest booking SMS alerts.")
+                    PermissionInfoItem(Icons.Default.PhotoLibrary, "Photos & Media", "To upload property and room photos.")
                     PermissionInfoItem(Icons.Default.Notifications, "Notifications", "To get real-time alerts for new orders & calls.")
 
                     Spacer(Modifier.height(32.dp))
@@ -150,20 +149,6 @@ fun PermissionsRequestScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text("ALLOW PERMISSIONS", fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 1.sp)
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    OutlinedButton(
-                        onClick = { onPermissionsGranted() },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.5.dp, Color(0xFF475569)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A))
-                    ) {
-                        Text("CONTINUE / NEXT", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
             }

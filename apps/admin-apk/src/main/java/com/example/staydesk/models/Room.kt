@@ -1,19 +1,22 @@
 package com.example.staydesk.data.model
 
+import com.google.firebase.database.IgnoreExtraProperties
 import java.net.URLEncoder
 import java.util.UUID
 
+@IgnoreExtraProperties
 data class BedItem(
     var bedType: String = "Large double bed (King size) / 151-180 cm wide",
     var count: Int = 1
 )
 
+@IgnoreExtraProperties
 data class Room(
-    var roomNumber: String = "", // Used as Category Name/ID or Room Number
-    var totalUnits: Int = 1,     // Number of rooms of this type
+    var roomNumber: String = "", // Primary Room Number / ID (e.g. "101")
+    var totalUnits: Int = 1,
     var hotelId: String = "Ganga_Homes_001",
     var qrToken: String = UUID.randomUUID().toString(),
-    var roomType: String = "Deluxe Room",
+    var roomType: String = "",
     var smokingPolicy: String = "Non-smoking",
     var floorLevel: String = "Ground floor",
     var selectedFloors: List<String> = listOf("Ground floor (0)"),

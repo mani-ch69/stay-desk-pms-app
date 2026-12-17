@@ -23,6 +23,7 @@ import com.example.staydesk.data.BusinessDetailsRepository
 import com.example.staydesk.ui.setup.SetupDropdownField
 import com.example.staydesk.ui.setup.SetupFormSection
 import com.example.staydesk.ui.setup.SetupTextField
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +51,7 @@ fun BusinessDetailsScreen(
     val stateOptions = listOf("Delhi", "UP", "Mumbai", "Maharashtra", "Karnataka", "Rajasthan", "Goa", "Gujarat", "Varanasi", "Other")
 
     Scaffold(
-        containerColor = Color(0xFFF8FAFC),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -64,14 +65,14 @@ fun BusinessDetailsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = StayDeskGlass.BarColor)
             )
         },
         bottomBar = {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = Color.White,
-                shadowElevation = 8.dp
+                color = StayDeskGlass.BarColor,
+                shadowElevation = 0.dp
             ) {
                 Box(modifier = Modifier.padding(16.dp)) {
                     Button(

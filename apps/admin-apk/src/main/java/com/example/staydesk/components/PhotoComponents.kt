@@ -10,8 +10,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.staydesk.ui.theme.StayDeskGlass
 
 /**
  * Reusable Photo Gallery Component
@@ -39,10 +41,10 @@ fun PhotoGallerySection(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp),
-        shape = RoundedCornerShape(4.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+        colors = StayDeskGlass.cardColors(),
+        elevation = StayDeskGlass.cardElevation(),
+        shape = RoundedCornerShape(16.dp),
+        border = StayDeskGlass.cardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header Row
@@ -98,7 +100,7 @@ fun PhotoGallerySection(
                                 if (item == "ADD_BUTTON") {
                                     AddPhotoPlaceholder(onAddClick)
                                 } else {
-                                    PhotoItem(url = item)
+                                    PhotoItem(url = item, onDelete = { onDeleteClick(item) })
                                 }
                             }
                         }
@@ -116,16 +118,36 @@ fun PhotoGallerySection(
 }
 
 @Composable
-fun PhotoItem(url: String) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(4.dp))
-            .border(0.5.dp, Color.LightGray, RoundedCornerShape(4.dp)),
-        contentScale = ContentScale.Crop
-    )
+fun PhotoItem(url: String, onDelete: () -> Unit = {}) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(4.dp))
+                .border(0.5.dp, Color.LightGray, RoundedCornerShape(4.dp)),
+            contentScale = ContentScale.Crop
+        )
+        Surface(
+            onClick = onDelete,
+            shape = CircleShape,
+            color = Color.Black.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(22.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Remove photo",
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable

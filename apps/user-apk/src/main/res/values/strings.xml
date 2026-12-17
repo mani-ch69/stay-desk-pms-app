@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stay Desk</string>
+    <string name="default_web_client_id">160367544031-cf1baehds6c3bjtrtluip50a8qdr44hq.apps.googleusercontent.com</string>
+    <string name="razorpay_key_id">rzp_test_UCCzAPboTSaVzR</string>
+</resources>

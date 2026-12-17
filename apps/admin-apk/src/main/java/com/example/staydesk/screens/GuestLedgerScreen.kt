@@ -87,9 +87,7 @@ fun GuestLedgerScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF8FAFC)),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -103,7 +101,10 @@ fun GuestLedgerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.White, focusedContainerColor = Color.White)
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = com.example.staydesk.ui.theme.StayDeskGlass.HeaderColor,
+                    focusedContainerColor = Color.White.copy(alpha = 0.9f)
+                )
             )
         }
 
@@ -131,11 +132,13 @@ fun GuestLedgerScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                    border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                    elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation(),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Box(modifier = Modifier.padding(32.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("No guest account folios found", color = Color.Gray, fontSize = 13.sp)
+                        Text("No guest account folios found", color = Color(0xFF334155), fontSize = 13.sp)
                     }
                 }
             }
@@ -156,8 +159,9 @@ fun GuestLedgerScreen(
                         .fillMaxWidth()
                         .clickable { selectedBookingForFolio = booking },
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(2.dp)
+                    colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+                    border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+                    elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Header Row: Guest Name & Status Badge
