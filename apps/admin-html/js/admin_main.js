@@ -106,15 +106,23 @@ function renderQrCodeIntoBox(qrText) {
             const qr = window.qrcode(0, 'M');
             qr.addData(qrText);
             qr.make();
-            box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+            box.innerHTML = qr.createImgTag(5, 2);
+            const img = box.querySelector('img');
+            if (img) {
+                img.style.width = '180px';
+                img.style.height = '180px';
+                img.style.borderRadius = '8px';
+            }
             return;
         } catch (err) {
-            console.warn('Local QR SVG render failed, falling back to image:', err);
+            console.warn('Local QR render error:', err);
         }
     }
 
     const img = document.createElement('img');
     img.alt = 'Scan QR code with StayDesk Admin App';
+    img.style.width = '180px';
+    img.style.height = '180px';
     img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrText)}`;
     box.appendChild(img);
 }
@@ -811,20 +819,21 @@ function formatAuthErrorMessage(error) {
         case 'auth/invalid-credential':
         case 'auth/user-not-found':
         case 'auth/wrong-password':
-            return 'Invalid email or password. Please check your login credentials and try again.';
+            return 'Invalid email or password. If you do not have an account yet, click "Create account" below.';
         case 'auth/email-already-in-use':
-            return 'An account with this email address already exists. Click "Email Login" to sign in.';
+            return 'An account with this email address already exists. Click "Log in" below to sign in.';
         case 'auth/invalid-email':
             return 'Please enter a valid email address.';
         case 'auth/weak-password':
             return 'Password is too weak. Please enter at least 6 characters.';
         case 'auth/network-request-failed':
-            return 'Network connection error. Please check your internet connection and try again.';
+            return 'Network connection error. Please check your internet connection.';
         case 'auth/too-many-requests':
             return 'Access temporarily paused due to multiple failed attempts. Please try again in a few minutes.';
         default:
             return message.replace(/^Firebase:\s*/i, '').replace(/^Error:\s*/i, '');
     }
+}
 }
 
 function showProfileAuthMessage(message, isError = false) {
@@ -2587,6 +2596,9 @@ function bindGlobalFunctions() {
         showProfileAuthMessage('Logging in…', false);
 
         try {
+            if (auth.currentUser?.isAnonymous) {
+                await auth.signOut().catch(() => {});
+            }
             await signInWithEmail(email, password);
             showProfileAuthMessage('');
         } catch (error) {
@@ -2622,6 +2634,9 @@ function bindGlobalFunctions() {
         if (submitButton) submitButton.disabled = true;
         showProfileAuthMessage('Creating your account…', false);
         try {
+            if (auth.currentUser?.isAnonymous) {
+                await auth.signOut().catch(() => {});
+            }
             const cred = await createEmailAccount(email, password);
             if (cred?.user) {
                 if (name) {
