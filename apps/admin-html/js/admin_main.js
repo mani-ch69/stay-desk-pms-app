@@ -264,20 +264,34 @@ async function resolveAdminSession(user) {
     const qrSession = isQrLinkedUser(user) ? getStoredQrSession() : null;
     const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
     const visibleEmail = getVisibleAdminEmail(user, profile, qrSession);
-    const hotelId = urlHotel || qrSession?.hotelId || resolveOrGenerateHotelId(profile?.hotelId, user.uid, visibleEmail);
-    setActiveHotelId(hotelId);
 
+    let hotelId = urlHotel || qrSession?.hotelId || profile?.hotelId || HOTEL_ID;
+    if (!hotelId || hotelId === 'hotel_default') {
+        hotelId = HOTEL_ID;
+    }
+
+    // Ensure user connects to main hotel data node if resolved hotel is an empty auto-generated node
+    if (hotelId !== HOTEL_ID && hotelId.startsWith('hotel_')) {
+        try {
+            const snap = await db.ref(`hotels/${hotelId}/rooms`).once('value');
+            if (!snap.exists()) {
+                hotelId = HOTEL_ID;
+            }
+        } catch (_) {
+            hotelId = HOTEL_ID;
+        }
+    }
+
+    setActiveHotelId(hotelId);
     const loginName = resolveLoginName(user, profile);
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     updateProfileMenu(user);
 
-    // Sync admin record and hotel link (login details stay in admins/${uid})
+    // Sync admin record and hotel link
     try {
         const adminUpdates = {};
         if (!profile?.id) adminUpdates.id = user.uid;
-        if ((!profile?.hotelId && !urlHotel) || (qrSession?.hotelId && profile?.hotelId !== hotelId)) {
-            adminUpdates.hotelId = hotelId;
-        }
+        if (profile?.hotelId !== hotelId) adminUpdates.hotelId = hotelId;
         if (!profile?.name && loginName) adminUpdates.name = loginName;
         if (!profile?.email && visibleEmail && visibleEmail !== 'QR Linked') {
             adminUpdates.email = visibleEmail;
@@ -293,6 +307,16 @@ async function resolveAdminSession(user) {
             currentAdminProfile = { ...(profile || {}), ...adminUpdates };
         }
         await db.ref(`hotels/${hotelId}`).update({
+            hotelId,
+            adminUid: user.uid,
+            updatedAt: Date.now()
+        }).catch(() => {});
+    } catch (err) {
+        console.warn('Could not sync admin hotel metadata:', err);
+    }
+
+    return { profile: currentAdminProfile, hotelId, loginName };
+}
             hotelId,
             adminUid: user.uid,
             updatedAt: Date.now()
