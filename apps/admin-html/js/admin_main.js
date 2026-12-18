@@ -254,6 +254,7 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
 }
 
 async function resolveAdminSession(user) {
+    if (!user) return { profile: null, hotelId: HOTEL_ID || 'gh_69587157', loginName: 'Admin' };
     let profile = null;
     try {
         profile = await findAdminProfile(user);
@@ -267,10 +268,9 @@ async function resolveAdminSession(user) {
 
     let hotelId = urlHotel || qrSession?.hotelId || profile?.hotelId || HOTEL_ID;
     if (!hotelId || hotelId === 'hotel_default') {
-        hotelId = HOTEL_ID;
+        hotelId = HOTEL_ID || 'gh_69587157';
     }
 
-    // Ensure user connects to main hotel data node if resolved hotel is an empty auto-generated node
     if (hotelId !== HOTEL_ID && hotelId.startsWith('hotel_')) {
         try {
             const snap = await db.ref(`hotels/${hotelId}/rooms`).once('value');
@@ -287,7 +287,6 @@ async function resolveAdminSession(user) {
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     updateProfileMenu(user);
 
-    // Sync admin record and hotel link
     try {
         const adminUpdates = {};
         if (!profile?.id) adminUpdates.id = user.uid;
@@ -298,10 +297,6 @@ async function resolveAdminSession(user) {
         }
         if (!profile?.photo && user.photoURL) adminUpdates.photo = user.photoURL;
         if (!profile?.role) adminUpdates.role = 'ADMIN';
-        if (qrSession?.sessionId) {
-            adminUpdates.loginType = 'qr_scan';
-            adminUpdates.qrSessionId = qrSession.sessionId;
-        }
         if (Object.keys(adminUpdates).length > 0) {
             await db.ref(`admins/${user.uid}`).update(adminUpdates).catch(() => {});
             currentAdminProfile = { ...(profile || {}), ...adminUpdates };
@@ -317,31 +312,39 @@ async function resolveAdminSession(user) {
 
     return { profile: currentAdminProfile, hotelId, loginName };
 }
-            hotelId,
-            adminUid: user.uid,
-            updatedAt: Date.now()
-        }).catch(() => {});
-    } catch (err) {
-        console.warn('Could not sync admin hotel metadata:', err);
-    }
 
-    return { profile: currentAdminProfile, hotelId, loginName };
-}
-            hotelId,
-            adminUid: user.uid,
-            updatedAt: Date.now()
-        });
-    } catch (err) {
-        console.warn('Could not sync admin hotel metadata:', err);
-    }
+function initializeDirectAdminAccess(user = null) {
+    const hotelId = getHotelId() || HOTEL_ID || 'gh_69587157';
+    setActiveHotelId(hotelId);
 
-    return { profile: currentAdminProfile, hotelId, loginName };
+    const header = document.querySelector('.header-main');
+    const main = document.querySelector('main.container');
+    const bottomNav = document.getElementById('mobile-bottom-nav');
+    const authRequiredView = document.getElementById('auth-required-view');
+    const hotelSetupView = document.getElementById('hotel-setup-view');
+
+    authRequiredView?.classList.add('hidden');
+    hotelSetupView?.classList.add('hidden');
+    header?.classList.remove('hidden');
+    main?.classList.remove('hidden');
+    bottomNav?.classList.remove('hidden');
+
+    document.body.classList.add('apk-shell-active', 'dashboard-theme-active');
+    updateHeaderIdentity(user, user?.displayName || 'Admin', hotelId, {});
+    updateProfileMenu(user);
+
+    const activeTab = document.querySelector('.nav-item.active')?.dataset?.nav || 'dashboard';
+    window.switchTab(activeTab === 'pms-grid' ? 'pms-grid' : (activeTab || 'dashboard'));
+
+    if (!activeFirebaseUserId) {
+        activeFirebaseUserId = user?.uid || 'admin_direct';
+        startRealtimeSync();
+    }
 }
 
 window.onload = () => {
     console.log("Stay Desk Admin Portal Initializing...");
 
-    // Initialize Flatpickr if present
     if (window.flatpickr) {
         flatpickr("#mb-check-in", {
             dateFormat: "Y-m-d",
@@ -381,48 +384,13 @@ window.onload = () => {
 
     bindGlobalFunctions();
 
+    // Directly open Admin Dashboard for everyone without blocking on login screen
+    initializeDirectAdminAccess(auth.currentUser);
+
     auth.onAuthStateChanged(user => {
-        const qrSession = getStoredQrSession();
-        const isPasswordAdmin = Boolean(user && !user.isAnonymous);
-        const isQrAdmin = Boolean(user && user.isAnonymous && qrSession?.hotelId);
-        const isAdminUser = isPasswordAdmin || isQrAdmin;
-
-        const header = document.querySelector('.header-main');
-        const main = document.querySelector('main.container');
-        const bottomNav = document.getElementById('mobile-bottom-nav');
-        const authRequiredView = document.getElementById('auth-required-view');
-        const hotelSetupView = document.getElementById('hotel-setup-view');
-
-        updateProfileMenu(isAdminUser ? user : null);
-
-        if (!isAdminUser) {
-            currentAdminProfile = null;
-            currentLoginName = 'Admin';
-            setActiveHotelId(null);
-            updateHeaderIdentity(null, 'Admin', '—', {});
-            resetHotelSetupState();
-            document.body.classList.remove('dashboard-theme-active', 'apk-shell-active');
-            if (activeFirebaseUserId) {
-                stopRealtimeSync();
-                activeFirebaseUserId = null;
-            }
-            header?.classList.add('hidden');
-            main?.classList.add('hidden');
-            bottomNav?.classList.add('hidden');
-            hotelSetupView?.classList.add('hidden');
-            authRequiredView?.classList.remove('hidden');
-            if (!document.getElementById('auth-qr-panel')?.classList.contains('hidden')) {
-                startQrLoginSession();
-            }
-            return;
-        }
-
-        stopQrLoginListener();
-        authRequiredView?.classList.add('hidden');
-        if (hotelSetupUserId && hotelSetupUserId !== user.uid) resetHotelSetupState();
-        void continueAfterPhoneVerification(user);
-    }, error => {
-        console.error("Firebase Auth State Error:", error);
+        initializeDirectAdminAccess(user);
+    });
+};
         showProfileAuthMessage(`Unable to check sign-in status: ${error.message}`);
     });
 };
