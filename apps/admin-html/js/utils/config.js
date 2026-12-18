@@ -1,7 +1,7 @@
 export const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAYlLHaBBfqjoyG5mwZ_0VxVmMJttQBCEY",
+    apiKey: "AIzaSyAYLLHaBbFqjoyG5mwZ_0VxVmMJttQBCEY",
     authDomain: "stay-desk-pms-app.firebaseapp.com",
-    databaseURL: "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app/",
+    databaseURL: "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app",
     projectId: "stay-desk-pms-app",
     storageBucket: "stay-desk-pms-app.firebasestorage.app",
     messagingSenderId: "160367544031",
