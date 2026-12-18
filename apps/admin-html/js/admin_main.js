@@ -1562,9 +1562,87 @@ function renderChannelManager() {
     }
 }
 
+async function seedDefaultHotelDataIfEmpty(hotelId) {
+    if (!hotelId) return;
+    try {
+        const roomsRef = db.ref(`hotels/${hotelId}/rooms`);
+        const roomsSnap = await roomsRef.once('value');
+        if (!roomsSnap.exists() || !roomsSnap.val() || Object.keys(roomsSnap.val() || {}).length === 0) {
+            console.log(`Seeding default rooms and details for hotel ${hotelId}...`);
+            const defaultRooms = {
+                'cat_deluxe_01': {
+                    roomCategoryId: 'cat_deluxe_01',
+                    roomType: 'Deluxe Room',
+                    roomNumber: '101',
+                    totalUnits: 5,
+                    basePrice: 1500,
+                    price: 1500,
+                    maxAdults: 2,
+                    maxChildren: 1,
+                    maxGuests: 3,
+                    isAvailable: true,
+                    amenities: ['AC', 'Free Wi-Fi', 'TV', 'Bathroom', 'Housekeeping']
+                },
+                'cat_suite_02': {
+                    roomCategoryId: 'cat_suite_02',
+                    roomType: 'Executive Suite',
+                    roomNumber: '201',
+                    totalUnits: 3,
+                    basePrice: 2500,
+                    price: 2500,
+                    maxAdults: 3,
+                    maxChildren: 2,
+                    maxGuests: 5,
+                    isAvailable: true,
+                    amenities: ['AC', 'Free Wi-Fi', 'Smart TV', 'Balcony', 'King Bed', 'Room Service']
+                },
+                'cat_family_03': {
+                    roomCategoryId: 'cat_family_03',
+                    roomType: 'Family Room',
+                    roomNumber: '301',
+                    totalUnits: 2,
+                    basePrice: 3500,
+                    price: 3500,
+                    maxAdults: 4,
+                    maxChildren: 2,
+                    maxGuests: 6,
+                    isAvailable: true,
+                    amenities: ['AC', 'Free Wi-Fi', 'TV', '2 Double Beds', 'Breakfast Included']
+                }
+            };
+
+            const defaultDetails = {
+                hotelId,
+                hotelName: 'Ganga Homestays',
+                ownerName: 'Admin',
+                hotelType: 'Hotel',
+                address: 'Main Road, Varanasi',
+                city: 'Varanasi',
+                state: 'Uttar Pradesh',
+                pinCode: '221001',
+                phone: '+91 9876543210',
+                email: 'gangahomestays0@gmail.com',
+                isSetupComplete: true,
+                isPropertyOpen: true,
+                gstNumber: '09AAACG1234A1Z5',
+                updatedAt: Date.now()
+            };
+
+            const updates = {};
+            updates[`hotels/${hotelId}/business_details`] = defaultDetails;
+            updates[`hotels/${hotelId}/rooms`] = defaultRooms;
+            await db.ref().update(updates);
+            console.log(`Successfully seeded default data for hotel ${hotelId}!`);
+        }
+    } catch (err) {
+        console.warn('Seed default hotel data warning:', err);
+    }
+}
+
 function startRealtimeSync() {
     const hotelId = getHotelId();
     console.log("Starting Realtime Sync for Hotel:", hotelId);
+    void seedDefaultHotelDataIfEmpty(hotelId);
 
     // Business Details
     watchRealtime(db.ref(`hotels/${hotelId}/business_details`), snap => {
