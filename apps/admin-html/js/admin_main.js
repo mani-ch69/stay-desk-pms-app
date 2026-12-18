@@ -254,7 +254,12 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
 }
 
 async function resolveAdminSession(user) {
-    const profile = await findAdminProfile(user);
+    let profile = null;
+    try {
+        profile = await findAdminProfile(user);
+    } catch (e) {
+        console.warn('findAdminProfile warning:', e);
+    }
     currentAdminProfile = profile || null;
     const qrSession = isQrLinkedUser(user) ? getStoredQrSession() : null;
     const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
@@ -266,7 +271,7 @@ async function resolveAdminSession(user) {
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     updateProfileMenu(user);
 
-    // Sync admin record and hotel link (login details stay in admins/${uid}, never mixed into guest property details)
+    // Sync admin record and hotel link (login details stay in admins/${uid})
     try {
         const adminUpdates = {};
         if (!profile?.id) adminUpdates.id = user.uid;
@@ -284,10 +289,20 @@ async function resolveAdminSession(user) {
             adminUpdates.qrSessionId = qrSession.sessionId;
         }
         if (Object.keys(adminUpdates).length > 0) {
-            await db.ref(`admins/${user.uid}`).update(adminUpdates);
+            await db.ref(`admins/${user.uid}`).update(adminUpdates).catch(() => {});
             currentAdminProfile = { ...(profile || {}), ...adminUpdates };
         }
         await db.ref(`hotels/${hotelId}`).update({
+            hotelId,
+            adminUid: user.uid,
+            updatedAt: Date.now()
+        }).catch(() => {});
+    } catch (err) {
+        console.warn('Could not sync admin hotel metadata:', err);
+    }
+
+    return { profile: currentAdminProfile, hotelId, loginName };
+}
             hotelId,
             adminUid: user.uid,
             updatedAt: Date.now()
@@ -489,17 +504,19 @@ function showDashboardForUser(user) {
     document.querySelector('.header-main')?.classList.remove('hidden');
     document.querySelector('main.container')?.classList.remove('hidden');
     document.getElementById('mobile-bottom-nav')?.classList.remove('hidden');
+
+    const activeTab = document.querySelector('.nav-item.active')?.dataset?.nav || 'dashboard';
+    window.switchTab(activeTab === 'pms-grid' ? 'pms-grid' : (activeTab || 'dashboard'));
+
     setDashboardDateTime();
-    document.body.classList.add('apk-shell-active');
-    document.body.classList.toggle(
-        'dashboard-theme-active',
-        !document.getElementById('tab-dashboard')?.classList.contains('hidden')
-    );
+    document.body.classList.add('apk-shell-active', 'dashboard-theme-active');
+
     const hotelId = getHotelId();
     const loginName = resolveLoginName(user, currentAdminProfile, hotelSetupDetails);
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     applyTaxSettingsFromDetails(hotelSetupDetails);
     updatePropertySetupCard();
+
     if (activeFirebaseUserId !== user.uid) {
         stopRealtimeSync();
         activeFirebaseUserId = user.uid;
