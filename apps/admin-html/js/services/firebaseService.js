@@ -54,7 +54,7 @@ export const setActiveHotelId = hotelId => {
 export const resolveOrGenerateHotelId = (existingHotelId, uid = '', email = '') => {
     const cleanExisting = typeof existingHotelId === 'string' ? existingHotelId.trim() : '';
     if (cleanExisting && cleanExisting !== 'hotel_default') return cleanExisting;
-    return HOTEL_ID || 'Ganga_Homes_001';
+    return HOTEL_ID || 'gh_69587157';
 };
 
 export const getHotelId = () => {
