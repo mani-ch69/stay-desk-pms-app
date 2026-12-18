@@ -13,6 +13,17 @@ export const db = firebase.database();
 export const auth = firebase.auth();
 export const getStorage = () => firebase.storage();
 
+export const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+export const signInWithGoogle = async () => {
+    try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    } catch (e) {
+        console.warn('Set persistence failed:', e);
+    }
+    return auth.signInWithPopup(googleProvider);
+};
+
 export const createEmailAccount = async (email, password) => {
     try {
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);

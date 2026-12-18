@@ -7,6 +7,7 @@ import {
     getStorage,
     createEmailAccount,
     signInWithEmail,
+    signInWithGoogle,
     signOut
 } from './services/firebaseService.js?v=apk-redesign-11';
 import {
@@ -2561,6 +2562,35 @@ function bindGlobalFunctions() {
 
     window.refreshQrLoginSession = () => {
         startQrLoginSession();
+    };
+
+    window.loginWithGoogle = async () => {
+        showProfileAuthMessage('Connecting to Google…', false);
+        try {
+            if (auth.currentUser?.isAnonymous) {
+                await auth.signOut().catch(() => {});
+            }
+            const result = await signInWithGoogle();
+            const user = result?.user;
+            if (user) {
+                const resolvedId = resolveOrGenerateHotelId(null, user.uid, user.email || '');
+                const name = user.displayName || user.email?.split('@')[0] || 'Admin';
+                await db.ref(`admins/${user.uid}`).update({
+                    id: user.uid,
+                    name,
+                    email: user.email || '',
+                    photo: user.photoURL || '',
+                    hotelId: resolvedId,
+                    role: 'ADMIN',
+                    loginType: 'google',
+                    lastLoginAt: Date.now()
+                });
+                showProfileAuthMessage('');
+            }
+        } catch (error) {
+            console.error('Google Sign-In Error:', error);
+            showProfileAuthMessage(formatAuthErrorMessage(error), true);
+        }
     };
 
     window.loginWithEmail = async event => {
