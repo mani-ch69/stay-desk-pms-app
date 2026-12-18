@@ -406,14 +406,9 @@ function resetHotelSetupState() {
 }
 
 async function continueAfterPhoneVerification(user) {
+    if (!user) return;
     if (activeFirebaseUserId === user.uid) {
         showDashboardForUser(user);
-        return;
-    }
-    if (hotelSetupUserId === user.uid) {
-        if (hotelSetupRequestInProgress) return;
-        if (hotelSetupComplete || hotelSetupSkipped) showDashboardForUser(user);
-        else showHotelSetupForm(user, hotelSetupDetails);
         return;
     }
 
@@ -425,25 +420,19 @@ async function continueAfterPhoneVerification(user) {
     const attempt = ++hotelSetupAttempt;
     hotelSetupUserId = user.uid;
     hotelSetupRequestInProgress = true;
-    document.querySelector('.header-main')?.classList.add('hidden');
-    document.querySelector('main.container')?.classList.add('hidden');
-    document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
-    document.getElementById('auth-required-view')?.classList.add('hidden');
-    document.getElementById('hotel-setup-view')?.classList.remove('hidden');
-    document.getElementById('hotel-setup-form')?.classList.add('hidden');
-    document.getElementById('hotel-setup-loading')?.classList.remove('hidden');
-    document.getElementById('hotel-setup-retry')?.classList.add('hidden');
-    setHotelSetupStatus('Checking your hotel setup…');
-    setHotelSetupError('');
 
     try {
         const { hotelId } = await resolveAdminSession(user);
         if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
 
-        const detailsSnapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
-        if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
+        try {
+            const detailsSnapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
+            hotelSetupDetails = detailsSnapshot.val() || {};
+        } catch (e) {
+            console.warn('Load business details warning:', e);
+            hotelSetupDetails = {};
+        }
 
-        hotelSetupDetails = detailsSnapshot.val() || {};
         hotelSetupComplete = hotelSetupDetails.isSetupComplete === true;
         hotelSetupSkipped = hotelSetupDetails.isSetupSkipped === true;
         hotelSetupRequestInProgress = false;
@@ -451,17 +440,11 @@ async function continueAfterPhoneVerification(user) {
         const resolvedName = resolveLoginName(user, currentAdminProfile, hotelSetupDetails);
         updateHeaderIdentity(user, resolvedName, hotelId, hotelSetupDetails);
 
-        if (hotelSetupComplete || hotelSetupSkipped) showDashboardForUser(user);
-        else showHotelSetupForm(user, hotelSetupDetails);
+        showDashboardForUser(user);
     } catch (error) {
-        if (attempt !== hotelSetupAttempt) return;
-        console.error('Hotel setup check failed:', error);
+        console.error('Login session resolution failed:', error);
         hotelSetupRequestInProgress = false;
-        document.getElementById('hotel-setup-loading')?.classList.add('hidden');
-        document.getElementById('hotel-setup-form')?.classList.add('hidden');
-        document.getElementById('hotel-setup-retry')?.classList.remove('hidden');
-        setHotelSetupStatus('Unable to check hotel setup.');
-        setHotelSetupError(`Could not load hotel setup: ${error.message}`);
+        showDashboardForUser(user);
     }
 }
 
@@ -2603,7 +2586,32 @@ function bindGlobalFunctions() {
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Sign-In Error:', error);
-            showProfileAuthMessage(formatAuthErrorMessage(error), true);
+            const code = String(error.code || '');
+            if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+                try {
+                    showProfileAuthMessage('Account not found. Creating your admin account…', false);
+                    const cred = await createEmailAccount(email, password);
+                    if (cred?.user) {
+                        const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
+                        const defaultName = email.split('@')[0] || 'Admin';
+                        await db.ref(`admins/${cred.user.uid}`).update({
+                            id: cred.user.uid,
+                            name: defaultName,
+                            email,
+                            hotelId: resolvedId,
+                            role: 'ADMIN',
+                            createdAt: Date.now()
+                        });
+                    }
+                    showProfileAuthMessage('');
+                    return;
+                } catch (createErr) {
+                    console.error('Auto Account Creation Error:', createErr);
+                    showProfileAuthMessage(formatAuthErrorMessage(error), true);
+                }
+            } else {
+                showProfileAuthMessage(formatAuthErrorMessage(error), true);
+            }
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
