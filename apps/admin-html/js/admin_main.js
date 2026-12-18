@@ -334,7 +334,12 @@ function initializeDirectAdminAccess(user = null) {
     updateProfileMenu(user);
 
     const activeTab = document.querySelector('.nav-item.active')?.dataset?.nav || 'dashboard';
-    window.switchTab(activeTab === 'pms-grid' ? 'pms-grid' : (activeTab || 'dashboard'));
+    if (typeof window.switchTab === 'function') {
+        window.switchTab(activeTab === 'pms-grid' ? 'pms-grid' : (activeTab || 'dashboard'));
+    } else {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-dashboard')?.classList.remove('hidden');
+    }
 
     if (!activeFirebaseUserId) {
         activeFirebaseUserId = user?.uid || 'admin_direct';
@@ -4241,3 +4246,6 @@ function bindGlobalFunctions() {
         if (panel) panel.classList.toggle('hidden');
     };
 }
+
+// Bind all global window functions immediately at top-level module load
+bindGlobalFunctions();
