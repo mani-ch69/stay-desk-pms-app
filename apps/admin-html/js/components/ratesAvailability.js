@@ -1507,66 +1507,184 @@ export function createRatesAvailabilityController(ctx) {
         }
     };
 
-    // ---------------- BULK EDIT & AVAILABILITY SETTINGS ----------------
+    // ---------------- BULK EDIT RIGHT-SIDE DRAWER ----------------
+    let bulkRestrictionRows = []; // [{ type: 'minStay' | 'minAdvance', value: '' }]
+
+    const formatBulkRangeLabel = () => {
+        const fromDate = parseDateKey(document.getElementById('ra-bulk-from')?.value);
+        const toDate = parseDateKey(document.getElementById('ra-bulk-to')?.value);
+        if (!fromDate || !toDate) return 'Changes will be made to the selected date range';
+        const fmt = d => `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+        return `Changes will be made to the date range: ${fmt(fromDate)} - ${fmt(toDate)}`;
+    };
+
+    const updateBulkRangeText = () => {
+        const label = formatBulkRangeLabel();
+        document.querySelectorAll('[data-bulk-range-note]').forEach(el => {
+            el.textContent = label;
+        });
+    };
+
+    const syncBulkDirty = () => {
+        const roomsVal = (document.getElementById('ra-bulk-rooms-to-sell')?.value ?? '').trim();
+        const roomsBtn = document.getElementById('ra-bulk-save-rooms');
+        if (roomsBtn) roomsBtn.disabled = roomsVal === '';
+
+        const priceVal = (document.getElementById('ra-bulk-price')?.value ?? '').trim();
+        const priceBtn = document.getElementById('ra-bulk-save-prices');
+        if (priceBtn) priceBtn.disabled = priceVal === '' || !(Number(priceVal) > 0);
+
+        const statusChecked = document.querySelector('input[name="ra-bulk-status-radio"]:checked');
+        const statusBtn = document.getElementById('ra-bulk-save-status');
+        if (statusBtn) statusBtn.disabled = !statusChecked;
+
+        const resPlan = document.getElementById('ra-bulk-res-plan')?.value || '';
+        const hasValidRow = bulkRestrictionRows.some(r => String(r.value).trim() !== '');
+        const resBtn = document.getElementById('ra-bulk-save-restrictions');
+        if (resBtn) resBtn.disabled = !resPlan || !hasValidRow;
+    };
+
+    const renderBulkRestrictionRows = () => {
+        const wrap = document.getElementById('ra-bulk-res-rows');
+        if (!wrap) return;
+        if (bulkRestrictionRows.length === 0) {
+            wrap.innerHTML = '';
+            syncBulkDirty();
+            return;
+        }
+        wrap.innerHTML = bulkRestrictionRows.map((row, idx) => `
+            <div class="ra-bulk-res-row">
+                <select class="ra-bulk-select" aria-label="Restriction type"
+                    onchange="raBulkUpdateRestrictionRow(${idx}, 'type', this.value)">
+                    <option value="minStay" ${row.type === 'minStay' ? 'selected' : ''}>Minimum length of stay (nights)</option>
+                    <option value="minAdvance" ${row.type === 'minAdvance' ? 'selected' : ''}>Min. advance reservation (days)</option>
+                </select>
+                <div class="ra-bulk-combo-input ra-bulk-res-val">
+                    <input type="number" min="${row.type === 'minStay' ? '1' : '0'}" max="365" step="1"
+                        value="${escapeHtml(row.value)}"
+                        placeholder="${row.type === 'minStay' ? '1' : '0'}"
+                        oninput="raBulkUpdateRestrictionRow(${idx}, 'value', this.value)">
+                    <span class="ra-bulk-input-suffix">${row.type === 'minStay' ? 'N' : 'D'}</span>
+                </div>
+                <button type="button" class="ra-bulk-remove-row" title="Remove" aria-label="Remove restriction" onclick="raBulkRemoveRestrictionRow(${idx})">&times;</button>
+            </div>`).join('');
+        syncBulkDirty();
+    };
+
+    const resetBulkCard = (card) => {
+        if (card === 'rooms') {
+            const el = document.getElementById('ra-bulk-rooms-to-sell');
+            if (el) el.value = '';
+        } else if (card === 'prices') {
+            const el = document.getElementById('ra-bulk-price');
+            if (el) el.value = '';
+        } else if (card === 'status') {
+            document.querySelectorAll('input[name="ra-bulk-status-radio"]').forEach(r => { r.checked = false; });
+        } else if (card === 'restrictions') {
+            const sel = document.getElementById('ra-bulk-res-plan');
+            if (sel) sel.value = '';
+            bulkRestrictionRows = [];
+            renderBulkRestrictionRows();
+        }
+        const msg = document.getElementById('ra-bulk-status-msg');
+        if (msg) msg.textContent = '';
+        syncBulkDirty();
+    };
+
+    const toggleBulkCard = (card) => {
+        const el = document.querySelector(`[data-bulk-card="${card}"]`);
+        if (el) el.classList.toggle('is-collapsed');
+    };
+
     const openBulkEdit = (roomKey = '', planId = '') => {
-        const modal = document.getElementById('ra-bulk-edit-modal');
-        if (!modal) return;
+        const overlay = document.getElementById('ra-bulk-edit-modal');
+        if (!overlay) return;
         const rooms = getRooms();
         const plans = getRatePlans().filter(p => p.isActive !== false);
 
+        const roomCtx = document.getElementById('ra-bulk-room-ctx');
         const roomSel = document.getElementById('ra-bulk-room');
-        roomSel.innerHTML = `<option value="ALL">All rooms</option>` +
-            rooms.map((r, i) => {
+        if (roomSel) {
+            roomSel.innerHTML = rooms.map((r, i) => {
                 const rk = getRoomIdKey(r, i);
                 return `<option value="${escapeHtml(rk)}" ${rk === roomKey ? 'selected' : ''}>${escapeHtml(getRoomDisplayName(r, i))}</option>`;
             }).join('');
+            if (!roomKey && rooms.length > 0) roomSel.value = getRoomIdKey(rooms[0], 0);
+        }
+        roomCtx?.classList.toggle('hidden', rooms.length <= 1);
 
-        const planSel = document.getElementById('ra-bulk-rate-plan');
-        planSel.innerHTML = `<option value="ALL">All rate plans</option>` +
-            plans.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === planId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+        const pricePlanSel = document.getElementById('ra-bulk-rate-plan');
+        if (pricePlanSel) {
+            pricePlanSel.innerHTML = plans.map(p => {
+                const baseOcc = rooms[0] ? getGuestPricingRule(rooms[0], p).baseOccupancy : 1;
+                const guestLabel = `${baseOcc} ${baseOcc === 1 ? 'guest' : 'guests'}`;
+                return `<option value="${escapeHtml(p.id)}" ${p.id === planId ? 'selected' : ''}>${escapeHtml(p.name)} (${guestLabel})</option>`;
+            }).join('');
+        }
 
-        document.getElementById('ra-bulk-from').value = formatDateKey(state.listStartDate);
-        document.getElementById('ra-bulk-to').value = formatDateKey(addDays(state.listStartDate, 6));
-        document.getElementById('ra-bulk-status').value = 'keep';
-        document.getElementById('ra-bulk-rooms-to-sell').value = '';
-        document.getElementById('ra-bulk-price').value = '';
-        document.getElementById('ra-bulk-min-stay').value = '';
-        document.getElementById('ra-bulk-min-adv').value = '';
-        document.getElementById('ra-bulk-status-msg').textContent = '';
+        const resPlanSel = document.getElementById('ra-bulk-res-plan');
+        if (resPlanSel) {
+            resPlanSel.innerHTML = `<option value="">Select a rate plan</option>` +
+                plans.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === planId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+        }
 
-        modal.classList.remove('hidden');
+        const startDate = state.listStartDate;
+        const endDate = addDays(startDate, Math.max(0, state.listDays - 1));
+        document.getElementById('ra-bulk-from').value = formatDateKey(startDate);
+        document.getElementById('ra-bulk-to').value = formatDateKey(endDate);
+        document.querySelectorAll('#ra-bulk-weekdays input[type="checkbox"]').forEach(cb => { cb.checked = true; });
+        document.querySelectorAll('[data-bulk-card]').forEach(c => c.classList.remove('is-collapsed'));
+
+        resetBulkCard('rooms');
+        resetBulkCard('prices');
+        resetBulkCard('status');
+        bulkRestrictionRows = planId ? [{ type: 'minAdvance', value: '' }] : [];
+        renderBulkRestrictionRows();
+        if (resPlanSel && planId) resPlanSel.value = planId;
+
+        updateBulkRangeText();
+        syncBulkDirty();
+        overlay.classList.remove('hidden');
+        document.body.classList.add('ra-drawer-open');
     };
 
-    const applyBulkEdit = async () => {
+    const closeBulkEdit = () => {
+        document.getElementById('ra-bulk-edit-modal')?.classList.add('hidden');
+        document.body.classList.remove('ra-drawer-open');
+    };
+
+    const saveBulkSection = async (section) => {
         const msgEl = document.getElementById('ra-bulk-status-msg');
         const fromDate = parseDateKey(document.getElementById('ra-bulk-from')?.value);
         const toDate = parseDateKey(document.getElementById('ra-bulk-to')?.value);
         if (!fromDate || !toDate || toDate < fromDate) {
-            if (msgEl) msgEl.textContent = 'Select a valid date range.';
+            if (msgEl) msgEl.textContent = 'Please select a valid date range.';
             return;
         }
         const weekdays = new Set([...document.querySelectorAll('#ra-bulk-weekdays input:checked')].map(el => Number(el.value)));
-        const roomScope = document.getElementById('ra-bulk-room')?.value || 'ALL';
-        const planScope = document.getElementById('ra-bulk-rate-plan')?.value || 'ALL';
-        const statusAction = document.getElementById('ra-bulk-status')?.value || 'keep';
-        const sellRaw = document.getElementById('ra-bulk-rooms-to-sell')?.value.trim();
-        const priceRaw = document.getElementById('ra-bulk-price')?.value.trim();
-        const minStayRaw = document.getElementById('ra-bulk-min-stay')?.value.trim();
-        const minAdvRaw = document.getElementById('ra-bulk-min-adv')?.value.trim();
+        if (weekdays.size === 0) {
+            if (msgEl) msgEl.textContent = 'Select at least one day of the week.';
+            return;
+        }
 
         const rooms = getRooms();
-        const targetRoomKeys = roomScope === 'ALL' ? rooms.map((r, i) => getRoomIdKey(r, i)) : [roomScope];
+        const roomKey = document.getElementById('ra-bulk-room')?.value || (rooms[0] ? getRoomIdKey(rooms[0], 0) : '');
         const plans = getRatePlans().filter(p => p.isActive !== false);
-        const targetPlans = planScope === 'ALL' ? plans : plans.filter(p => p.id === planScope);
-
         const hotelId = ctx.getHotelId?.();
         const db = ctx.getDb?.();
-        if (!hotelId || !db) return;
+        if (!hotelId || !db || !roomKey) return;
 
         const calDates = getCalendarDates();
         const patch = {};
         const iter = new Date(fromDate.getTime());
         let count = 0;
+
+        const roomsVal = Number(document.getElementById('ra-bulk-rooms-to-sell')?.value);
+        const pricePlanId = document.getElementById('ra-bulk-rate-plan')?.value || plans[0]?.id;
+        const pricePlan = plans.find(p => p.id === pricePlanId) || plans[0];
+        const priceVal = Number(document.getElementById('ra-bulk-price')?.value);
+        const statusVal = document.querySelector('input[name="ra-bulk-status-radio"]:checked')?.value;
+        const resPlanId = document.getElementById('ra-bulk-res-plan')?.value;
 
         while (iter.getTime() <= toDate.getTime() && count < 366) {
             if (weekdays.has(iter.getDay())) {
@@ -1583,46 +1701,33 @@ export function createRatesAvailabilityController(ctx) {
                     minAdvanceByPlan: { ...(existing.minAdvanceByPlan || {}) }
                 };
 
-                if (statusAction === 'open' || statusAction === 'closed') {
-                    const isClosed = statusAction === 'closed';
-                    targetRoomKeys.forEach(rk => {
-                        if (isClosed) next.closedRooms[rk] = true;
-                        else delete next.closedRooms[rk];
-                    });
-                    if (roomScope === 'ALL') next.isOpen = !isClosed;
-                }
-
-                if (sellRaw !== '') {
-                    const v = Math.max(0, Math.round(Number(sellRaw) || 0));
+                if (section === 'rooms') {
+                    const v = Math.max(0, Math.round(roomsVal || 0));
                     next.roomsToSell = v;
-                    targetRoomKeys.forEach(rk => { next.roomsToSellByRoom[rk] = v; });
-                }
-
-                if (priceRaw !== '') {
-                    const pVal = Math.max(0, Number(priceRaw) || 0);
-                    if (pVal > 0) {
-                        targetRoomKeys.forEach(rk => {
-                            next.ratePlanPricesByRoom[rk] = { ...(next.ratePlanPricesByRoom[rk] || {}) };
-                            targetPlans.forEach(pl => {
-                                next.ratePlanPricesByRoom[rk][pl.id] = pVal;
-                                next.ratePlanPrices[pl.name] = pVal;
-                                if (pl.isDefault) {
-                                    next.basePrice = pVal;
-                                    next.ratePlanPrices['Standard Rate'] = pVal;
-                                }
-                            });
-                        });
+                    next.roomsToSellByRoom[roomKey] = v;
+                    if (v === 0) next.closedRooms[roomKey] = true;
+                    else delete next.closedRooms[roomKey];
+                } else if (section === 'prices' && pricePlan && priceVal > 0) {
+                    next.ratePlanPricesByRoom[roomKey] = { ...(next.ratePlanPricesByRoom[roomKey] || {}), [pricePlan.id]: priceVal };
+                    next.ratePlanPrices[pricePlan.name] = priceVal;
+                    if (pricePlan.isDefault) {
+                        next.basePrice = priceVal;
+                        next.ratePlanPrices['Standard Rate'] = priceVal;
+                        next.ratePlanPrices['Standard rate'] = priceVal;
                     }
-                }
-
-                if (minStayRaw !== '') {
-                    const ms = Math.max(1, Math.round(Number(minStayRaw) || 1));
-                    targetPlans.forEach(pl => { next.minStayByPlan[pl.id] = ms; });
-                }
-
-                if (minAdvRaw !== '') {
-                    const ma = Math.max(0, Math.round(Number(minAdvRaw) || 0));
-                    targetPlans.forEach(pl => { next.minAdvanceByPlan[pl.id] = ma; });
+                } else if (section === 'status' && (statusVal === 'open' || statusVal === 'closed')) {
+                    if (statusVal === 'closed') next.closedRooms[roomKey] = true;
+                    else delete next.closedRooms[roomKey];
+                    const allRoomKeys = rooms.map((r, i) => getRoomIdKey(r, i));
+                    next.isOpen = !allRoomKeys.every(rk => next.closedRooms[rk] === true);
+                } else if (section === 'restrictions' && resPlanId) {
+                    bulkRestrictionRows.forEach(row => {
+                        const raw = String(row.value ?? '').trim();
+                        if (raw === '') return;
+                        const num = Math.max(row.type === 'minStay' ? 1 : 0, Math.round(Number(raw) || 0));
+                        if (row.type === 'minStay') next.minStayByPlan[resPlanId] = num;
+                        else next.minAdvanceByPlan[resPlanId] = num;
+                    });
                 }
 
                 patch[`hotels/${hotelId}/property_config/calendarDates/${key}`] = next;
@@ -1632,19 +1737,31 @@ export function createRatesAvailabilityController(ctx) {
         }
 
         if (count === 0) {
-            if (msgEl) msgEl.textContent = 'No dates matched.';
+            if (msgEl) msgEl.textContent = 'No dates matched your selected weekdays.';
             return;
         }
 
-        if (msgEl) msgEl.textContent = 'Applying updates…';
+        const btn = document.getElementById(`ra-bulk-save-${section}`);
+        if (btn) btn.disabled = true;
+        if (msgEl) msgEl.textContent = 'Saving changes…';
+
         try {
             await db.ref().update(patch);
-            document.getElementById('ra-bulk-edit-modal')?.classList.add('hidden');
-            showToast(`Bulk edit applied to ${count} date(s).`);
+            const labelMap = {
+                rooms: 'Rooms to sell',
+                prices: 'Prices',
+                status: 'Room status',
+                restrictions: 'Restrictions'
+            };
+            showToast(`${labelMap[section] || 'Changes'} saved for ${count} date(s).`);
+            if (msgEl) msgEl.textContent = `${labelMap[section] || 'Changes'} updated for ${count} date(s).`;
+            resetBulkCard(section);
             renderListView();
             ctx.renderMonthlyCalendar?.();
         } catch (err) {
-            if (msgEl) msgEl.textContent = `Failed: ${err.message}`;
+            if (msgEl) msgEl.textContent = `Save failed: ${err.message}`;
+            showToast(`Save failed: ${err.message}`, true);
+            syncBulkDirty();
         }
     };
 
@@ -1849,8 +1966,42 @@ export function createRatesAvailabilityController(ctx) {
         window.raFeedbackHelpful = (yes) => showToast(yes ? 'Thanks for your feedback!' : 'Thanks — we will keep improving this page.');
 
         window.openRaBulkEdit = openBulkEdit;
-        window.closeRaBulkEdit = () => document.getElementById('ra-bulk-edit-modal')?.classList.add('hidden');
-        window.raApplyBulkEdit = applyBulkEdit;
+        window.closeRaBulkEdit = closeBulkEdit;
+        window.raBulkToggleCard = toggleBulkCard;
+        window.raBulkUpdateRangeText = updateBulkRangeText;
+        window.raBulkSyncDirty = syncBulkDirty;
+        window.raBulkResetCard = resetBulkCard;
+        window.raBulkSaveSection = saveBulkSection;
+        window.raBulkRestrictionPlanChange = () => {
+            const planId = document.getElementById('ra-bulk-res-plan')?.value || '';
+            if (planId && bulkRestrictionRows.length === 0) {
+                bulkRestrictionRows = [{ type: 'minStay', value: '' }];
+            } else if (!planId) {
+                bulkRestrictionRows = [];
+            }
+            renderBulkRestrictionRows();
+        };
+        window.raBulkAddRestrictionRow = () => {
+            const nextType = bulkRestrictionRows.some(r => r.type === 'minStay') ? 'minAdvance' : 'minStay';
+            bulkRestrictionRows.push({ type: nextType, value: '' });
+            renderBulkRestrictionRows();
+        };
+        window.raBulkUpdateRestrictionRow = (idx, field, val) => {
+            if (!bulkRestrictionRows[idx]) return;
+            bulkRestrictionRows[idx][field] = val;
+            if (field === 'type') renderBulkRestrictionRows();
+            else syncBulkDirty();
+        };
+        window.raBulkRemoveRestrictionRow = (idx) => {
+            bulkRestrictionRows.splice(idx, 1);
+            renderBulkRestrictionRows();
+        };
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const ov = document.getElementById('ra-bulk-edit-modal');
+                if (ov && !ov.classList.contains('hidden')) closeBulkEdit();
+            }
+        });
 
         window.openRaAvailabilitySettings = openAvailabilitySettings;
         window.closeRaAvailabilitySettings = () => document.getElementById('ra-availability-settings-modal')?.classList.add('hidden');

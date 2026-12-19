@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-32">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-33">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -1613,75 +1613,155 @@
         </div>
     </div>
 
-    <!-- RATES & AVAILABILITY MODALS -->
-    <!-- Bulk Edit Modal -->
-    <div id="ra-bulk-edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-bulk-title">
-        <div class="modal-box ra-modal-box">
-            <div class="modal-head">
-                <h2 id="ra-bulk-title">Bulk Edit Rates &amp; Availability</h2>
-                <button type="button" class="close-btn" onclick="closeRaBulkEdit()" aria-label="Close">&times;</button>
+    <!-- RATES & AVAILABILITY: BULK EDIT RIGHT-SIDE DRAWER -->
+    <div id="ra-bulk-edit-modal" class="ra-bulk-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ra-bulk-title" onclick="if(event.target===this) closeRaBulkEdit()">
+        <aside class="ra-bulk-drawer" onclick="event.stopPropagation()">
+            <div class="ra-bulk-drawer-head">
+                <h2 id="ra-bulk-title">Bulk edit</h2>
+                <button type="button" class="ra-bulk-close-btn" onclick="closeRaBulkEdit()" aria-label="Close bulk edit">&times;</button>
             </div>
-            <div class="modal-content">
-                <div class="rates-form-grid">
-                    <div class="form-group">
-                        <label for="ra-bulk-room">Room type</label>
-                        <select id="ra-bulk-room" class="form-select"></select>
+
+            <div class="ra-bulk-drawer-body">
+                <div class="ra-bulk-room-ctx hidden" id="ra-bulk-room-ctx">
+                    <label for="ra-bulk-room">Room type</label>
+                    <select id="ra-bulk-room" class="ra-bulk-select"></select>
+                </div>
+
+                <div class="ra-bulk-dates-row">
+                    <div class="ra-bulk-field">
+                        <label for="ra-bulk-from">From:</label>
+                        <input id="ra-bulk-from" type="date" class="ra-bulk-date-input" onchange="raBulkUpdateRangeText()">
                     </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-rate-plan">Rate plan</label>
-                        <select id="ra-bulk-rate-plan" class="form-select"></select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-from">From date</label>
-                        <input id="ra-bulk-from" type="date" class="form-input-text">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-to">To date</label>
-                        <input id="ra-bulk-to" type="date" class="form-input-text">
+                    <div class="ra-bulk-field">
+                        <label for="ra-bulk-to">Up to and including:</label>
+                        <input id="ra-bulk-to" type="date" class="ra-bulk-date-input" onchange="raBulkUpdateRangeText()">
                     </div>
                 </div>
-                <div id="ra-bulk-weekdays" class="ra-ocr-weekdays" style="margin: 12px 0;">
-                    <label><input type="checkbox" value="0" checked> Sun</label>
-                    <label><input type="checkbox" value="1" checked> Mon</label>
-                    <label><input type="checkbox" value="2" checked> Tue</label>
-                    <label><input type="checkbox" value="3" checked> Wed</label>
-                    <label><input type="checkbox" value="4" checked> Thu</label>
-                    <label><input type="checkbox" value="5" checked> Fri</label>
-                    <label><input type="checkbox" value="6" checked> Sat</label>
-                </div>
-                <div class="rates-form-grid">
-                    <div class="form-group">
-                        <label for="ra-bulk-status">Room status</label>
-                        <select id="ra-bulk-status" class="form-select">
-                            <option value="keep">Keep unchanged</option>
-                            <option value="open">Open</option>
-                            <option value="closed">Closed</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-rooms-to-sell">Rooms to sell (blank = keep)</label>
-                        <input id="ra-bulk-rooms-to-sell" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 2">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-price">Price ₹ (blank = keep)</label>
-                        <input id="ra-bulk-price" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 795">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-min-stay">Min length of stay (nights)</label>
-                        <input id="ra-bulk-min-stay" type="number" min="1" step="1" class="form-input-text" placeholder="e.g. 1">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-bulk-min-adv">Min advance reservation (days)</label>
-                        <input id="ra-bulk-min-adv" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 15">
+
+                <div class="ra-bulk-dow-section">
+                    <div class="ra-bulk-dow-label">Which days of the week do you want to apply changes to?</div>
+                    <div id="ra-bulk-weekdays" class="ra-bulk-weekdays">
+                        <label><input type="checkbox" value="1" checked><span>Mon</span></label>
+                        <label><input type="checkbox" value="2" checked><span>Tue</span></label>
+                        <label><input type="checkbox" value="3" checked><span>Wed</span></label>
+                        <label><input type="checkbox" value="4" checked><span>Thu</span></label>
+                        <label><input type="checkbox" value="5" checked><span>Fri</span></label>
+                        <label><input type="checkbox" value="6" checked><span>Sat</span></label>
+                        <label><input type="checkbox" value="0" checked><span>Sun</span></label>
                     </div>
                 </div>
+
+                <div class="ra-bulk-cards-stack">
+                    <!-- 1. ROOMS TO SELL -->
+                    <section class="ra-bulk-card" data-bulk-card="rooms">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('rooms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('rooms');}">
+                            <div>
+                                <h3>Rooms to Sell</h3>
+                                <p>Update the number of rooms to sell for this room type</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-combo-input ra-bulk-rooms-combo">
+                                <input id="ra-bulk-rooms-to-sell" type="number" min="0" max="99" step="1" aria-label="Rooms to sell" oninput="raBulkSyncDirty()">
+                                <span class="ra-bulk-input-suffix">Room(s)</span>
+                            </div>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-rooms" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('rooms')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('rooms')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. PRICES -->
+                    <section class="ra-bulk-card" data-bulk-card="prices">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('prices')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('prices');}">
+                            <div>
+                                <h3>Prices</h3>
+                                <p>Edit the prices of any rate plans for this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-price-row">
+                                <select id="ra-bulk-rate-plan" class="ra-bulk-select" aria-label="Rate plan" onchange="raBulkSyncDirty()"></select>
+                                <div class="ra-bulk-combo-input ra-bulk-price-combo">
+                                    <input id="ra-bulk-price" type="number" min="0" step="1" aria-label="Rate plan price" oninput="raBulkSyncDirty()">
+                                    <span class="ra-bulk-input-suffix">₹</span>
+                                </div>
+                            </div>
+                            <p class="ra-bulk-helper-text">Your occupancy-based prices for this rate plan will automatically be updated.</p>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-prices" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('prices')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('prices')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. ROOM STATUS -->
+                    <section class="ra-bulk-card" data-bulk-card="status">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('status')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('status');}">
+                            <div>
+                                <h3>Room Status</h3>
+                                <p>Open or close this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-radios">
+                                <label>
+                                    <input type="radio" name="ra-bulk-status-radio" value="open" onchange="raBulkSyncDirty()">
+                                    <span>Open Room</span>
+                                </label>
+                                <label>
+                                    <input type="radio" name="ra-bulk-status-radio" value="closed" onchange="raBulkSyncDirty()">
+                                    <span>Close Room</span>
+                                </label>
+                            </div>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-status" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('status')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('status')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 4. RESTRICTIONS -->
+                    <section class="ra-bulk-card" data-bulk-card="restrictions">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('restrictions')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('restrictions');}">
+                            <div>
+                                <h3>Restrictions</h3>
+                                <p>Edit, add or remove restrictions for any rate plan for this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <select id="ra-bulk-res-plan" class="ra-bulk-select" aria-label="Select a rate plan for restrictions" onchange="raBulkRestrictionPlanChange()"></select>
+                            <div id="ra-bulk-res-rows" class="ra-bulk-res-rows"></div>
+                            <button type="button" class="ra-bulk-add-more-btn" onclick="raBulkAddRestrictionRow()">
+                                <span class="ra-bulk-plus-circle">+</span>
+                                <span>Add more</span>
+                            </button>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-restrictions" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('restrictions')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('restrictions')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
                 <p id="ra-bulk-status-msg" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
-                <div class="ra-modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaBulkEdit()">Cancel</button>
-                    <button type="button" class="ra-blue-primary-btn" onclick="raApplyBulkEdit()">Apply bulk edit</button>
-                </div>
             </div>
-        </div>
+
+            <div class="ra-bulk-drawer-foot">
+                <span>Share your feedback</span>
+                <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(true)" title="Helpful" aria-label="Thumbs up">👍</button>
+                <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(false)" title="Needs work" aria-label="Thumbs down">👎</button>
+            </div>
+        </aside>
     </div>
 
     <!-- Add / Edit Rate Plan Modal -->
@@ -1811,7 +1891,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-32"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-33"></script>
 </body>
 
 </html>

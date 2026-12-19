@@ -5295,6 +5295,399 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     .ra-sticky-col { width: 145px; min-width: 145px; max-width: 145px; }
 }
 
+/* ============================================================================
+   BULK EDIT RIGHT-SIDE SLIDE-OVER DRAWER (Booking.com style)
+   ============================================================================ */
+body.ra-drawer-open {
+    overflow: hidden;
+}
+
+.ra-bulk-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3500;
+    background: rgba(15, 23, 42, 0.56);
+    display: flex;
+    justify-content: flex-end;
+    align-items: stretch;
+}
+
+.ra-bulk-drawer {
+    width: 440px;
+    max-width: 100vw;
+    height: 100%;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    box-shadow: -8px 0 32px rgba(15, 23, 42, 0.22);
+    animation: raDrawerSlideIn 0.18s ease-out;
+}
+
+@keyframes raDrawerSlideIn {
+    from { transform: translateX(40px); opacity: 0.7; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+.ra-bulk-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 22px;
+    border-bottom: 1px solid #E2E8F0;
+    flex-shrink: 0;
+}
+.ra-bulk-drawer-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.ra-bulk-close-btn {
+    border: none;
+    background: transparent;
+    color: #334155;
+    font-size: 1.65rem;
+    line-height: 1;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+.ra-bulk-close-btn:hover { background: #F1F5F9; color: #0F172A; }
+
+.ra-bulk-drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ra-bulk-room-ctx {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ra-bulk-room-ctx label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.ra-bulk-dates-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.ra-bulk-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ra-bulk-field label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #1E293B;
+}
+.ra-bulk-date-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #868686;
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: #0F172A;
+    background: #FFFFFF;
+    box-sizing: border-box;
+}
+
+.ra-bulk-dow-section {
+    padding-bottom: 14px;
+    border-bottom: 1px solid #E2E8F0;
+}
+.ra-bulk-dow-label {
+    font-size: 0.78rem;
+    color: #1E293B;
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+.ra-bulk-weekdays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+}
+.ra-bulk-weekdays label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    color: #1E293B;
+    cursor: pointer;
+    user-select: none;
+}
+.ra-bulk-weekdays input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: #0071C2;
+    cursor: pointer;
+}
+
+.ra-bulk-cards-stack {
+    display: flex;
+    flex-direction: column;
+}
+
+.ra-bulk-card {
+    border-bottom: 1px solid #E2E8F0;
+    padding: 14px 0 16px;
+}
+.ra-bulk-card:last-child { border-bottom: none; }
+
+.ra-bulk-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+.ra-bulk-card-head h3 {
+    margin: 0 0 2px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+.ra-bulk-card-head p {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #475569;
+}
+
+.ra-bulk-chev {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #334155;
+    line-height: 1;
+    transition: transform 0.15s ease;
+    margin-top: 2px;
+}
+.ra-bulk-card.is-collapsed .ra-bulk-chev { transform: rotate(180deg); }
+.ra-bulk-card.is-collapsed .ra-bulk-card-body { display: none; }
+
+.ra-bulk-card-body {
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ra-bulk-combo-input {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid #868686;
+    border-radius: 3px;
+    background: #FFFFFF;
+    overflow: hidden;
+    height: 36px;
+}
+.ra-bulk-combo-input:focus-within {
+    border-color: #0071C2;
+    box-shadow: 0 0 0 2px rgba(0, 113, 194, 0.16);
+}
+.ra-bulk-combo-input input {
+    border: none;
+    outline: none;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: 0.84rem;
+    color: #0F172A;
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+}
+.ra-bulk-input-suffix {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    font-size: 0.78rem;
+    color: #475569;
+    background: #FFFFFF;
+    border-left: 1px solid #E2E8F0;
+    white-space: nowrap;
+}
+
+.ra-bulk-rooms-combo {
+    width: 210px;
+    max-width: 100%;
+}
+
+.ra-bulk-price-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(110px, 0.8fr);
+    gap: 10px;
+    align-items: stretch;
+}
+.ra-bulk-price-combo { width: 100%; }
+
+.ra-bulk-select {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #868686;
+    border-radius: 3px;
+    background: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: #0F172A;
+    cursor: pointer;
+}
+
+.ra-bulk-helper-text {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #475569;
+    line-height: 1.4;
+}
+
+.ra-bulk-range-note {
+    margin: 4px 0 0;
+    font-size: 0.72rem;
+    color: #64748B;
+}
+
+.ra-bulk-radios {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.ra-bulk-radios label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: #1E293B;
+    cursor: pointer;
+}
+.ra-bulk-radios input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #0071C2;
+    cursor: pointer;
+}
+
+.ra-bulk-res-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ra-bulk-res-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) 82px 28px;
+    gap: 8px;
+    align-items: center;
+}
+.ra-bulk-res-val { width: 100%; }
+.ra-bulk-remove-row {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-size: 1.2rem;
+    cursor: pointer;
+    border-radius: 4px;
+}
+.ra-bulk-remove-row:hover { background: #FEE2E2; color: #B91C1C; }
+
+.ra-bulk-add-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    color: #006CE4;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ra-bulk-add-more-btn:hover { text-decoration: underline; }
+.ra-bulk-plus-circle {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid #006CE4;
+    font-size: 0.86rem;
+    line-height: 1;
+}
+
+.ra-bulk-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.ra-bulk-save-btn {
+    padding: 7px 14px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: #0071C2;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease;
+}
+.ra-bulk-save-btn:hover:not(:disabled) { background: #005999; }
+.ra-bulk-save-btn:disabled {
+    background: #D9D9D9;
+    color: #FFFFFF;
+    cursor: not-allowed;
+}
+
+.ra-bulk-cancel-btn {
+    padding: 7px 14px;
+    border-radius: 3px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ra-bulk-cancel-btn:hover { background: #F1F5F9; }
+
+.ra-bulk-drawer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid #E2E8F0;
+    font-size: 0.78rem;
+    color: #475569;
+    flex-shrink: 0;
+    background: #FFFFFF;
+}
+
+@media (max-width: 480px) {
+    .ra-bulk-drawer { width: 100vw; }
+    .ra-bulk-dates-row { grid-template-columns: 1fr; }
+    .ra-bulk-price-row { grid-template-columns: 1fr; }
+}
+
 .auth-password-label-row {
     display: flex;
     justify-content: space-between;
