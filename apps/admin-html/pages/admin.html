@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-48">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-49">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -1704,6 +1704,7 @@
                 <div class="sub-tabs finance-sub-tabs" style="margin-top:14px;">
                     <button type="button" class="sub-tab active" data-finance-subtab="overview" onclick="switchFinanceSubTab('overview')">Overview &amp; Transactions</button>
                     <button type="button" class="sub-tab" data-finance-subtab="guest-ledger" onclick="switchFinanceSubTab('guest-ledger')">Guest Ledger</button>
+                    <button type="button" class="sub-tab" data-finance-subtab="settings" onclick="switchFinanceSubTab('settings')">Finance Settings</button>
                 </div>
             </div>
 
@@ -1837,6 +1838,99 @@
                                 <tr><td colspan="8" class="ledger-empty-state">Loading guest records…</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: FINANCE SETTINGS -->
+            <div id="sub-finance-settings" class="finance-sub-pane hidden">
+                <div class="ps-grid">
+                    <div class="card-ui ps-card">
+                        <div class="card-head">Bank &amp; UPI Details</div>
+                        <div class="card-body">
+                            <form id="finance-settings-form" class="ps-form" onsubmit="saveFinanceSettings(event)">
+                                <div class="fs-section-label">Bank Account Details</div>
+                                <div class="ps-form-grid">
+                                    <div class="form-group">
+                                        <label for="fs-account-holder">Account Holder Name</label>
+                                        <input type="text" id="fs-account-holder" class="form-input-text" placeholder="e.g. Ganga Homestays">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-bank-name">Bank Name</label>
+                                        <input type="text" id="fs-bank-name" class="form-input-text" placeholder="e.g. State Bank of India">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-account-number">Account Number</label>
+                                        <input type="text" id="fs-account-number" class="form-input-text" placeholder="Enter account number">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-ifsc-code">IFSC Code</label>
+                                        <input type="text" id="fs-ifsc-code" class="form-input-text" placeholder="e.g. SBIN0001234" style="text-transform:uppercase;">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-branch-name">Branch Name</label>
+                                        <input type="text" id="fs-branch-name" class="form-input-text" placeholder="e.g. Varanasi Main Branch">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-account-type">Account Type</label>
+                                        <select id="fs-account-type" class="form-select">
+                                            <option value="Current">Current</option>
+                                            <option value="Savings">Savings</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="fs-section-label" style="margin-top:18px;">UPI Details</div>
+                                <div class="ps-form-grid">
+                                    <div class="form-group">
+                                        <label for="fs-upi-id">UPI ID</label>
+                                        <input type="text" id="fs-upi-id" class="form-input-text" placeholder="e.g. hotelname@okaxis" oninput="updateFinanceQrPreview()">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-upi-name">UPI Payee Name</label>
+                                        <input type="text" id="fs-upi-name" class="form-input-text" placeholder="Displayed when scanning QR" oninput="updateFinanceQrPreview()">
+                                    </div>
+                                </div>
+
+                                <div class="ps-toggles-box">
+                                    <label class="ps-toggle-row">
+                                        <input type="checkbox" id="fs-show-on-invoice" checked>
+                                        <span>
+                                            <strong>Show on Printed Bills</strong>
+                                            <small>Display bank details, UPI ID, and scannable QR code on printed Tax Invoices.</small>
+                                        </span>
+                                    </label>
+                                </div>
+
+                                <div class="ps-actions-row">
+                                    <button type="submit" id="fs-save-btn" class="btn btn-primary btn-sm">Save Finance Settings</button>
+                                    <span id="fs-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card-ui ps-card">
+                        <div class="card-head">UPI QR Code</div>
+                        <div class="card-body">
+                            <div class="fs-qr-card">
+                                <div id="fs-qr-preview" class="fs-qr-box">
+                                    <div class="fs-qr-empty">Enter a UPI ID or upload your QR image</div>
+                                </div>
+                                <div class="fs-qr-meta">
+                                    <strong id="fs-qr-payee-label">No UPI QR configured</strong>
+                                    <span id="fs-qr-id-label">—</span>
+                                    <small id="fs-qr-source-badge" class="fs-qr-badge">Not set</small>
+                                </div>
+                                <input type="file" id="fs-qr-file" accept="image/*" class="hidden" onchange="handleFinanceQrUpload(event)">
+                                <div class="fs-qr-actions">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('fs-qr-file')?.click()">Upload QR Image</button>
+                                    <button type="button" id="fs-qr-remove-btn" class="btn btn-outline btn-sm hidden" onclick="removeFinanceCustomQr()">Remove Uploaded QR</button>
+                                    <button type="button" id="fs-qr-download-btn" class="btn btn-outline btn-sm hidden" onclick="downloadFinanceQr()">Download QR</button>
+                                </div>
+                                <p class="fs-qr-hint">Enter your UPI ID on the left to auto-generate a scannable QR code, or upload your own PhonePe / GPay / Paytm QR image.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2184,7 +2278,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-48"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-49"></script>
 </body>
 
 </html>

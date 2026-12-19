@@ -48,6 +48,9 @@ let mbRentManuallyEdited = false;
 let mbDateRangePicker = null;
 let editingBookingId = null;
 let editingBookingReturnTab = 'reservations';
+let financeCustomQrDraft = null;
+let financeCustomQrDirty = false;
+let financeLastQrDataUrl = '';
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
@@ -1797,6 +1800,7 @@ function startRealtimeSync() {
         renderMonthlyCalendar();
         syncRatesToolsUI();
         renderSettingsSection();
+        renderFinanceSettingsSection();
         populateRoomSelectModal(mbRentManuallyEdited);
         calculateBookingTotal();
     });
@@ -2670,6 +2674,120 @@ function renderSettingsSection() {
     }
 }
 
+function getFinanceSettings() {
+    const saved = propertyConfigData?.financeSettings || {};
+    return {
+        accountHolder: String(saved.accountHolder || '').trim(),
+        bankName: String(saved.bankName || '').trim(),
+        accountNumber: String(saved.accountNumber || '').trim(),
+        ifscCode: String(saved.ifscCode || '').trim().toUpperCase(),
+        branchName: String(saved.branchName || '').trim(),
+        accountType: saved.accountType === 'Savings' ? 'Savings' : 'Current',
+        upiId: String(saved.upiId || '').trim(),
+        upiName: String(saved.upiName || '').trim(),
+        customQrDataUrl: String(saved.customQrDataUrl || ''),
+        showOnInvoice: saved.showOnInvoice !== false
+    };
+}
+
+function buildUpiPayUri(upiId, payeeName = '', amount = 0) {
+    const pa = String(upiId || '').trim();
+    if (!pa) return '';
+    const pn = String(payeeName || hotelSetupDetails?.hotelName || 'StayDesk Property').trim();
+    let uri = `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&cu=INR`;
+    const numAmt = Number(amount);
+    if (Number.isFinite(numAmt) && numAmt > 0) {
+        uri += `&am=${numAmt.toFixed(2)}`;
+    }
+    return uri;
+}
+
+function generateQrDataUrl(text) {
+    if (!text || typeof window.qrcode !== 'function') return '';
+    try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        return qr.createDataURL(6, 2);
+    } catch (err) {
+        console.warn('UPI QR generate error:', err);
+        return '';
+    }
+}
+
+function updateFinanceQrPreview() {
+    const box = document.getElementById('fs-qr-preview');
+    const payeeEl = document.getElementById('fs-qr-payee-label');
+    const idEl = document.getElementById('fs-qr-id-label');
+    const badgeEl = document.getElementById('fs-qr-source-badge');
+    const removeBtn = document.getElementById('fs-qr-remove-btn');
+    const downloadBtn = document.getElementById('fs-qr-download-btn');
+    if (!box) return;
+
+    const saved = getFinanceSettings();
+    const upiId = (document.getElementById('fs-upi-id')?.value ?? saved.upiId).trim();
+    const upiName = (document.getElementById('fs-upi-name')?.value ?? saved.upiName).trim()
+        || (document.getElementById('fs-account-holder')?.value ?? saved.accountHolder).trim()
+        || hotelSetupDetails?.hotelName
+        || 'StayDesk Property';
+    const activeCustomQr = financeCustomQrDirty ? (financeCustomQrDraft || '') : saved.customQrDataUrl;
+
+    box.replaceChildren();
+    let dataUrl = '';
+    if (activeCustomQr) {
+        dataUrl = activeCustomQr;
+        if (badgeEl) badgeEl.textContent = financeCustomQrDirty ? 'Custom QR (unsaved)' : 'Custom Uploaded QR';
+        if (removeBtn) removeBtn.classList.remove('hidden');
+    } else if (upiId) {
+        dataUrl = generateQrDataUrl(buildUpiPayUri(upiId, upiName));
+        if (badgeEl) badgeEl.textContent = 'Auto-generated from UPI ID';
+        if (removeBtn) removeBtn.classList.add('hidden');
+    } else {
+        if (badgeEl) badgeEl.textContent = 'Not set';
+        if (removeBtn) removeBtn.classList.add('hidden');
+    }
+
+    financeLastQrDataUrl = dataUrl;
+    if (dataUrl) {
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = 'UPI QR Code';
+        box.appendChild(img);
+        if (downloadBtn) downloadBtn.classList.remove('hidden');
+    } else {
+        const empty = document.createElement('div');
+        empty.className = 'fs-qr-empty';
+        empty.textContent = 'Enter a UPI ID or upload your QR image';
+        box.appendChild(empty);
+        if (downloadBtn) downloadBtn.classList.add('hidden');
+    }
+
+    if (payeeEl) payeeEl.textContent = (activeCustomQr || upiId) ? upiName : 'No UPI QR configured';
+    if (idEl) idEl.textContent = upiId || (activeCustomQr ? 'Custom QR image uploaded' : '—');
+}
+
+function renderFinanceSettingsSection() {
+    const fs = getFinanceSettings();
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setVal('fs-account-holder', fs.accountHolder);
+    setVal('fs-bank-name', fs.bankName);
+    setVal('fs-account-number', fs.accountNumber);
+    setVal('fs-ifsc-code', fs.ifscCode);
+    setVal('fs-branch-name', fs.branchName);
+    setVal('fs-account-type', fs.accountType);
+    setVal('fs-upi-id', fs.upiId);
+    setVal('fs-upi-name', fs.upiName);
+    const showEl = document.getElementById('fs-show-on-invoice');
+    if (showEl) showEl.checked = fs.showOnInvoice;
+    if (!financeCustomQrDirty) {
+        financeCustomQrDraft = fs.customQrDataUrl || null;
+    }
+    updateFinanceQrPreview();
+}
+
 function resetManualBookingForm() {
     const settings = getPortalSettings();
     const setVal = (id, val) => {
@@ -3422,8 +3540,122 @@ function bindGlobalFunctions() {
             const search = document.getElementById('guest-ledger-search');
             const status = document.getElementById('guest-ledger-status');
             renderGuestLedger(allBookings, search?.value || '', status?.value || 'ALL');
+        } else if (subTabId === 'settings') {
+            renderFinanceSettingsSection();
         } else {
             renderFinanceTab();
+        }
+    };
+
+    window.updateFinanceQrPreview = updateFinanceQrPreview;
+
+    window.handleFinanceQrUpload = event => {
+        const file = event?.target?.files?.[0];
+        const statusEl = document.getElementById('fs-save-status');
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image file (PNG, JPG, WebP).');
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Please select an image smaller than 5 MB.');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const maxSide = 512;
+                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                financeCustomQrDraft = canvas.toDataURL('image/png');
+                financeCustomQrDirty = true;
+                updateFinanceQrPreview();
+                if (statusEl) {
+                    statusEl.textContent = 'QR image ready. Click Save Finance Settings to save.';
+                    statusEl.classList.remove('is-error');
+                }
+            };
+            img.onerror = () => alert('Could not read the selected image.');
+            img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+        if (event.target) event.target.value = '';
+    };
+
+    window.removeFinanceCustomQr = () => {
+        financeCustomQrDraft = '';
+        financeCustomQrDirty = true;
+        updateFinanceQrPreview();
+        const statusEl = document.getElementById('fs-save-status');
+        if (statusEl) {
+            statusEl.textContent = 'Custom QR removed. Click Save Finance Settings to save.';
+            statusEl.classList.remove('is-error');
+        }
+    };
+
+    window.downloadFinanceQr = () => {
+        if (!financeLastQrDataUrl) return;
+        const a = document.createElement('a');
+        a.href = financeLastQrDataUrl;
+        a.download = `upi-qr-${getHotelId() || 'hotel'}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    };
+
+    window.saveFinanceSettings = async event => {
+        event?.preventDefault();
+        const hotelId = getHotelId();
+        const statusEl = document.getElementById('fs-save-status');
+        const saveBtn = document.getElementById('fs-save-btn');
+        if (!hotelId) return;
+
+        const saved = getFinanceSettings();
+        const customQrDataUrl = financeCustomQrDirty ? (financeCustomQrDraft || '') : saved.customQrDataUrl;
+        const payload = {
+            accountHolder: document.getElementById('fs-account-holder')?.value.trim() || '',
+            bankName: document.getElementById('fs-bank-name')?.value.trim() || '',
+            accountNumber: document.getElementById('fs-account-number')?.value.trim() || '',
+            ifscCode: (document.getElementById('fs-ifsc-code')?.value.trim() || '').toUpperCase(),
+            branchName: document.getElementById('fs-branch-name')?.value.trim() || '',
+            accountType: document.getElementById('fs-account-type')?.value === 'Savings' ? 'Savings' : 'Current',
+            upiId: document.getElementById('fs-upi-id')?.value.trim() || '',
+            upiName: document.getElementById('fs-upi-name')?.value.trim() || '',
+            customQrDataUrl,
+            showOnInvoice: Boolean(document.getElementById('fs-show-on-invoice')?.checked),
+            updatedAt: Date.now()
+        };
+
+        if (saveBtn) saveBtn.disabled = true;
+        if (statusEl) {
+            statusEl.textContent = 'Saving...';
+            statusEl.classList.remove('is-error');
+        }
+        try {
+            await db.ref(`hotels/${hotelId}/property_config/financeSettings`).set(payload);
+            propertyConfigData = { ...(propertyConfigData || {}), financeSettings: payload };
+            financeCustomQrDirty = false;
+            financeCustomQrDraft = payload.customQrDataUrl || null;
+            updateFinanceQrPreview();
+            if (statusEl) statusEl.textContent = 'Finance settings saved successfully.';
+        } catch (err) {
+            console.error('Finance settings save failed:', err);
+            if (statusEl) {
+                statusEl.textContent = `Could not save finance settings: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
         }
     };
 
@@ -3816,6 +4048,26 @@ function bindGlobalFunctions() {
     <tr><td>Amount Paid</td><td class="right" style="color:#15803D; font-weight:700;">${fmtINR(paid)}</td></tr>
     <tr><td><strong>Balance Due</strong></td><td class="right" style="color:${balance > 0 ? '#B91C1C' : '#15803D'}; font-weight:800;">${fmtINR(balance)}</td></tr>
   </table>
+  ${(() => {
+      const fs = getFinanceSettings();
+      if (!fs.showOnInvoice) return '';
+      const hasBank = Boolean(fs.bankName || fs.accountNumber || fs.ifscCode);
+      const hasUpi = Boolean(fs.upiId);
+      const qrSrc = fs.customQrDataUrl || (hasUpi ? generateQrDataUrl(buildUpiPayUri(fs.upiId, fs.upiName || fs.accountHolder || hotelName, balance)) : '');
+      if (!hasBank && !hasUpi && !qrSrc) return '';
+      return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:18px; margin-top:20px; padding:14px 16px; border:1px solid #CBD5E1; border-radius:8px; background:#F8FAFC; font-size:12px;">
+        <div style="flex:1; line-height:1.6;">
+          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; color:#1E3A8A; margin-bottom:4px;">Payment Details (Bank / UPI)</div>
+          ${fs.accountHolder ? `<div><strong>A/C Holder:</strong> ${esc(fs.accountHolder)}</div>` : ''}
+          ${fs.bankName ? `<div><strong>Bank:</strong> ${esc(fs.bankName)}${fs.accountType ? ` (${esc(fs.accountType)})` : ''}</div>` : ''}
+          ${fs.accountNumber ? `<div><strong>A/C No.:</strong> ${esc(fs.accountNumber)}</div>` : ''}
+          ${fs.ifscCode ? `<div><strong>IFSC:</strong> ${esc(fs.ifscCode)}${fs.branchName ? ` · ${esc(fs.branchName)}` : ''}</div>` : (fs.branchName ? `<div><strong>Branch:</strong> ${esc(fs.branchName)}</div>` : '')}
+          ${hasUpi ? `<div><strong>UPI ID:</strong> ${esc(fs.upiId)}${fs.upiName ? ` (${esc(fs.upiName)})` : ''}</div>` : ''}
+        </div>
+        ${qrSrc ? `<div style="text-align:center; flex-shrink:0;"><img src="${qrSrc}" alt="UPI QR" style="width:108px; height:108px; border:1px solid #CBD5E1; border-radius:6px; background:#fff; padding:4px; object-fit:contain;"><div style="font-size:10px; color:#475569; margin-top:3px; font-weight:700;">Scan to Pay${balance > 0 ? ` ${fmtINR(balance)}` : ''}</div></div>` : ''}
+      </div>`;
+  })()}
   <div class="actions">
     <button type="button" class="btn-print" onclick="window.print()">Print Bill</button>
   </div>
