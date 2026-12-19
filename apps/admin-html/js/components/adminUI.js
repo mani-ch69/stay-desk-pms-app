@@ -1,4 +1,4 @@
-import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-32';
+import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
 
 const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -324,6 +324,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                     <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
                         ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
                         ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
+                        <button class="btn btn-outline btn-sm" type="button" onclick="window.printBookingBill('${id}')">Print Bill</button>
                         ${status !== 'CANCELLED' && status !== 'CANCELED' && status !== 'COMPLETED' && status !== 'CHECKED_OUT' && status !== 'NO_SHOW' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.openBookingActionsModal('${id}')">Booking actions</button>` : ''}
                     </div>
                 </td>
@@ -445,6 +446,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                     <div class="ledger-actions">
                         ${canCheckIn ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-in" data-booking-id="${bookingId}">Check in</button>` : ''}
                         ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
+                        <button type="button" class="ledger-action-secondary" data-ledger-action="print-bill" data-booking-id="${bookingId}">Print Bill</button>
                         ${canCancel ? `<button type="button" class="ledger-action-secondary" data-ledger-action="actions" data-booking-id="${bookingId}">Actions</button>` : ''}
                     </div>
                 </td>

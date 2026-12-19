@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-34">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-35">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -1235,7 +1235,7 @@
                 <div class="sub-tabs property-sub-tabs">
                     <button type="button" class="sub-tab active" data-subtab="general-info" onclick="switchSubTab('general-info')">General Info</button>
                     <button type="button" class="sub-tab" data-subtab="room-details" onclick="switchSubTab('room-details')">Room Details</button>
-                    <button type="button" class="sub-tab" data-subtab="vat-tax" onclick="switchSubTab('vat-tax')">VAT / Tax</button>
+                    <button type="button" class="sub-tab" data-subtab="vat-tax" onclick="switchSubTab('vat-tax')">Tax</button>
                     <button type="button" class="sub-tab" data-subtab="amenities" onclick="switchSubTab('amenities')">Room Amenities</button>
                     <button type="button" class="sub-tab" data-subtab="your-profile" onclick="switchSubTab('your-profile')">Your Profile</button>
                     <button type="button" class="sub-tab" data-subtab="messaging" onclick="switchSubTab('messaging')">Messaging</button>
@@ -1280,26 +1280,28 @@
                 </div>
             </div>
 
-            <!-- SUB: VAT/TAX -->
+            <!-- SUB: TAX -->
             <div id="sub-vat-tax" class="sub-pane hidden">
                 <div class="card-ui">
-                    <div class="card-head">VAT/Tax/Charges</div>
+                    <div class="card-head">Tax</div>
                     <div class="card-body">
-                        <p style="color:var(--text-muted);">Manage your tax settings and additional charges for bookings.</p>
-                        <div class="tax-slab-table" role="table" aria-label="GST rates based on room rent per night">
+                        <p style="color:var(--text-muted); margin-bottom: 10px;">
+                            Hotel room GST is determined <strong>per room, per night</strong> (India rules effective 22 Sep 2025). Tax is <strong>included in the total bill amount</strong> and will not be added separately on printed bills.
+                        </p>
+                        <div class="tax-slab-table" role="table" aria-label="GST rates based on room rent per room per night">
                             <div class="tax-slab-row tax-slab-header" role="row">
-                                <span role="columnheader">Room rent per night</span>
+                                <span role="columnheader">Room rent (per room, per night)</span>
                                 <span role="columnheader">GST rate</span>
                                 <span role="columnheader">ITC</span>
                             </div>
                             <div class="tax-slab-row" role="row">
-                                <span role="cell">₹7,500 or less (including under ₹1,000)</span>
-                                <span role="cell">5%</span>
+                                <span role="cell">Up to ₹7,500</span>
+                                <span role="cell">5% (CGST 2.5% + SGST 2.5%)</span>
                                 <span role="cell">Not available</span>
                             </div>
                             <div class="tax-slab-row" role="row">
                                 <span role="cell">Above ₹7,500</span>
-                                <span role="cell">18%</span>
+                                <span role="cell">18% (CGST 9% + SGST 9%)</span>
                                 <span role="cell">Available</span>
                             </div>
                         </div>
@@ -1312,14 +1314,14 @@
                                 <div class="form-group">
                                     <label for="tax-other-charge-percent">Service Charge (%)</label>
                                     <input id="tax-other-charge-percent" type="number" min="0" max="100" step="0.01" value="0">
-                                    <small>Applied to the discounted room subtotal before GST.</small>
+                                    <small>Included within the booking total calculation.</small>
                                 </div>
                                 <div class="form-group">
-                                    <label for="tax-price-inclusion">Room prices</label>
-                                    <select id="tax-price-inclusion">
-                                        <option value="exclusive">GST is added to the room price</option>
-                                        <option value="included">GST is already included in the room price</option>
+                                    <label for="tax-price-inclusion">Bill tax mode</label>
+                                    <select id="tax-price-inclusion" disabled>
+                                        <option value="included" selected>Tax included in total amount (not added separately)</option>
                                     </select>
+                                    <small>On printed bills, GST (CGST + SGST) is shown inside the total amount.</small>
                                 </div>
                             </div>
                             <p id="tax-settings-error" class="tax-settings-error" role="alert" aria-live="assertive"></p>
@@ -1980,7 +1982,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-34"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-35"></script>
 </body>
 
 </html>

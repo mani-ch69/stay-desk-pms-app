@@ -1,5 +1,5 @@
 export const DEFAULT_TAX_SETTINGS = Object.freeze({
-    priceIncludesTax: false,
+    priceIncludesTax: true,
     otherChargePercent: 0
 });
 
@@ -11,8 +11,9 @@ export function normalizeTaxSettings(businessDetails = {}) {
         throw new RangeError('Service charge percentage must be between 0 and 100.');
     }
 
+    // GST is inclusive in total room amount by default (never added separately on bill)
     return {
-        priceIncludesTax: taxSettings.priceIncludesTax === true,
+        priceIncludesTax: taxSettings.priceIncludesTax !== false,
         otherChargePercent
     };
 }
@@ -47,8 +48,11 @@ export function calculateBookingAmounts({
     const discountedRoomSubtotal = roundCurrency(Math.max(0, roomSubtotal - discountAmount));
     const otherChargeAmount = roundCurrency(discountedRoomSubtotal * otherChargePercent / 100);
     const amountBeforeTax = roundCurrency(discountedRoomSubtotal + otherChargeAmount);
+    // India Hotel GST slab (effective 22 Sep 2025): per room, per night
+    // Up to ₹7,500/night -> 5% (no ITC); Above ₹7,500/night -> 18% (ITC available)
     const gstRate = nightlyRent <= 7500 ? 5 : 18;
-    const priceIncludesTax = taxSettings.priceIncludesTax === true;
+    // Always inclusive in bill total — GST is split out from total, never added separately
+    const priceIncludesTax = taxSettings.priceIncludesTax !== false;
     const gstAmount = roundCurrency(
         priceIncludesTax
             ? amountBeforeTax * gstRate / (100 + gstRate)

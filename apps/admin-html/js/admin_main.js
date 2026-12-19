@@ -12,7 +12,7 @@ import {
     signInAnonymously,
     sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-32';
+} from './services/firebaseService.js?v=rates-suite-35';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -20,15 +20,15 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-32';
+} from './components/adminUI.js?v=rates-suite-35';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
     normalizeTaxSettings
-} from './utils/taxUtils.js?v=service-charge-label';
+} from './utils/taxUtils.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=booking-actions-1';
-import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-34';
+import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-35';
 
 let allRooms = [];
 let allBookings = [];
@@ -691,7 +691,7 @@ function applyTaxSettingsFromDetails(details = {}) {
             const priceInput = document.getElementById('tax-price-inclusion');
             if (gstinInput) gstinInput.value = currentGstNumber;
             if (chargeInput) chargeInput.value = currentTaxSettings.otherChargePercent;
-            if (priceInput) priceInput.value = currentTaxSettings.priceIncludesTax ? 'included' : 'exclusive';
+            if (priceInput) priceInput.value = 'included';
         }
         setTaxSettingsError('');
         calculateBookingTotal();
@@ -747,19 +747,19 @@ async function saveTaxSettings(event) {
 
     const hotelId = getHotelId();
     const taxSettings = {
-        priceIncludesTax: priceMode === 'included',
+        priceIncludesTax: true,
         otherChargePercent
     };
     try {
         await db.ref().update({
             [`hotels/${hotelId}/business_details/gstNumber`]: gstNumber,
-            [`hotels/${hotelId}/business_details/taxSettings/priceIncludesTax`]: taxSettings.priceIncludesTax,
+            [`hotels/${hotelId}/business_details/taxSettings/priceIncludesTax`]: true,
             [`hotels/${hotelId}/business_details/taxSettings/otherChargePercent`]: taxSettings.otherChargePercent
         });
         hotelSetupDetails = { ...hotelSetupDetails, gstNumber, taxSettings };
         taxSettingsFormDirty = false;
         applyTaxSettingsFromDetails(hotelSetupDetails);
-        setTaxSettingsStatus('Tax settings saved and will apply to new bookings.');
+        setTaxSettingsStatus('Tax settings saved. GST is included in total bill amount.');
     } catch (error) {
         console.error('Saving tax settings failed:', error);
         setTaxSettingsStatus('Tax settings could not be saved.');
@@ -1115,10 +1115,15 @@ function renderFinanceTab() {
             ? Math.max(1, Math.round((Number(b.checkOutDate) - Number(b.checkInDate)) / 86400000))
             : 1;
         const rent = Number(b.roomRent) || 0;
-        const subtotal = rent * nights * Math.max(1, Number(b.roomQuantity) || 1);
-        const gstRate = rent <= 1000 ? 0 : rent <= 7500 ? 0.05 : 0.18;
-        const gstVal = Number(b.gstAmount) || (subtotal * gstRate);
-        const total = Number(b.totalAmount) > 0 ? Number(b.totalAmount) : Math.max(0, subtotal + gstVal - (Number(b.discount) || 0));
+        const qty = Math.max(1, Number(b.roomQuantity) || 1);
+        const subtotal = rent * nights * qty;
+        const total = Number(b.totalAmount) > 0 ? Number(b.totalAmount) : Math.max(0, subtotal - (Number(b.discount) || 0));
+        // Effective 22 Sep 2025: per room, per night slab (<=7500 -> 5%, >7500 -> 18%), inclusive in total
+        const perNightRent = rent > 0 ? rent : (total / Math.max(1, nights * qty));
+        const gstRatePct = perNightRent <= 7500 ? 5 : 18;
+        const gstVal = Number(b.gstAmount) > 0
+            ? Number(b.gstAmount)
+            : (total * gstRatePct) / (100 + gstRatePct);
         const paid = Number(b.advancePaid) || 0;
         totalRevenue += total;
         totalCollected += paid;
@@ -2587,13 +2592,14 @@ function calculateBookingTotal() {
     if (totalEl) totalEl.value = String(amounts.totalAmount);
     const formatCurrency = amount => `₹${Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
     if (breakdownEl) {
-        const taxMode = amounts.priceIncludesTax ? 'included' : 'added';
+        const halfRate = amounts.gstRate / 2;
+        const halfAmt = Math.round((amounts.gstAmount / 2) * 100) / 100;
         const serviceChargeText = amounts.otherChargePercent > 0
             ? `Service charge ${amounts.otherChargePercent}%: ${formatCurrency(amounts.otherChargeAmount)}.`
-            : 'No service charge.';
+            : '';
         const itcText = amounts.itcEligible ? 'ITC available.' : 'ITC not available.';
         breakdownEl.textContent =
-            `${amounts.gstRate}% GST ${taxMode} (${formatCurrency(amounts.gstAmount)}). ${serviceChargeText} ${itcText}`;
+            `Total includes ${amounts.gstRate}% GST (${formatCurrency(amounts.gstAmount)} — CGST ${halfRate}%: ${formatCurrency(halfAmt)} + SGST ${halfRate}%: ${formatCurrency(halfAmt)}). Taxable value: ${formatCurrency(amounts.taxableAmount)}. ${serviceChargeText} ${itcText}`.trim();
         if (!taxSettingsLoaded) breakdownEl.textContent = `Loading saved tax settings. ${breakdownEl.textContent}`;
     }
     if (confirmButton) confirmButton.disabled = !taxSettingsLoaded;
@@ -3116,12 +3122,161 @@ function bindGlobalFunctions() {
             window.updateBookingStatus(bookingId, 'CHECKED_IN');
         } else if (button.dataset.ledgerAction === 'check-out') {
             window.updateBookingStatus(bookingId, 'COMPLETED');
+        } else if (button.dataset.ledgerAction === 'print-bill') {
+            window.printBookingBill(bookingId);
         } else if (button.dataset.ledgerAction === 'actions') {
             window.openBookingActionsModal(bookingId);
         } else if (button.dataset.ledgerAction === 'cancel') {
             window.deleteBooking(bookingId);
         }
     });
+
+    // Printable Tax Invoice (GST strictly INCLUDED in Total Amount — never added separately)
+    window.printBookingBill = (bookingId) => {
+        const booking = (allBookings || []).find(b => b.id === bookingId);
+        if (!booking) {
+            alert('Booking record not found.');
+            return;
+        }
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const fmtINR = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const fmtDate = ts => {
+            if (!ts) return '—';
+            const d = new Date(Number(ts));
+            return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        };
+
+        const nights = booking.checkInDate && booking.checkOutDate
+            ? Math.max(1, Math.round((Number(booking.checkOutDate) - Number(booking.checkInDate)) / 86400000))
+            : Math.max(1, Number(booking.nights) || 1);
+        const qty = Math.max(1, Number(booking.roomQuantity) || 1);
+        const totalAmount = Math.max(0, Number(booking.totalAmount) || 0);
+        const perNightRent = Number(booking.roomRent) > 0
+            ? Number(booking.roomRent)
+            : (totalAmount / Math.max(1, nights * qty));
+
+        // India Hotel GST slab (effective 22 Sep 2025): per room, per night
+        // Up to ₹7,500 -> 5% (no ITC); Above ₹7,500 -> 18% (ITC available)
+        const gstRate = perNightRent <= 7500 ? 5 : 18;
+        const gstAmount = Math.round(((totalAmount * gstRate) / (100 + gstRate)) * 100) / 100;
+        const taxableValue = Math.round((totalAmount - gstAmount) * 100) / 100;
+        const cgstAmt = Math.round((gstAmount / 2) * 100) / 100;
+        const sgstAmt = Math.round((gstAmount - cgstAmt) * 100) / 100;
+        const halfRate = gstRate / 2;
+        const paid = Math.max(0, Number(booking.advancePaid) || 0);
+        const balance = Math.max(0, totalAmount - paid);
+
+        const hotelName = hotelSetupDetails?.hotelName || 'StayDesk Property';
+        const hotelAddr = [hotelSetupDetails?.address, hotelSetupDetails?.city, hotelSetupDetails?.state, hotelSetupDetails?.pinCode].filter(Boolean).join(', ');
+        const hotelPhone = hotelSetupDetails?.phone || '';
+        const hotelEmail = hotelSetupDetails?.email || '';
+        const gstin = (hotelSetupDetails?.gstNumber || currentGstNumber || '').trim();
+        const invoiceNo = booking.bookingNumber || String(booking.id || '').slice(-8).toUpperCase();
+
+        const win = window.open('', '_blank', 'width=820,height=920');
+        if (!win) {
+            alert('Please allow pop-ups in your browser to print the bill.');
+            return;
+        }
+        win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tax Invoice - ${esc(invoiceNo)}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; margin: 0; padding: 28px; background: #F8FAFC; }
+  .sheet { max-width: 740px; margin: 0 auto; background: #fff; border: 1px solid #CBD5E1; border-radius: 8px; padding: 32px; }
+  .top { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #0F172A; padding-bottom: 16px; margin-bottom: 20px; }
+  .brand h1 { margin: 0 0 4px; font-size: 22px; color: #1E3A8A; }
+  .brand p { margin: 2px 0; font-size: 12px; color: #475569; }
+  .inv-meta { text-align: right; font-size: 12px; }
+  .inv-meta h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: 0.04em; color: #0F172A; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px; font-size: 13px; }
+  .box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px 14px; }
+  .box strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748B; margin-bottom: 5px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }
+  th, td { border: 1px solid #CBD5E1; padding: 10px 12px; text-align: left; }
+  th { background: #F1F5F9; font-weight: 700; color: #0F172A; }
+  .right { text-align: right; }
+  .tax-note { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #1E3A8A; margin-bottom: 18px; }
+  .summary { width: 340px; margin-left: auto; font-size: 13px; }
+  .summary tr td { border: none; border-bottom: 1px solid #E2E8F0; padding: 7px 6px; }
+  .summary tr.grand td { border-top: 2px solid #0F172A; border-bottom: 2px solid #0F172A; font-size: 16px; font-weight: 800; color: #0F172A; padding: 10px 6px; }
+  .summary tr.sub td { color: #475569; font-size: 12px; }
+  .actions { text-align: center; margin-top: 24px; }
+  .btn-print { background: #1E3A8A; color: #fff; border: none; padding: 10px 26px; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  @media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } .actions { display: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="top">
+    <div class="brand">
+      <h1>${esc(hotelName)}</h1>
+      ${hotelAddr ? `<p>${esc(hotelAddr)}</p>` : ''}
+      ${hotelPhone || hotelEmail ? `<p>${esc([hotelPhone, hotelEmail].filter(Boolean).join(' · '))}</p>` : ''}
+      ${gstin ? `<p><strong>GSTIN:</strong> ${esc(gstin)}</p>` : ''}
+    </div>
+    <div class="inv-meta">
+      <h2>TAX INVOICE</h2>
+      <div><strong>Invoice #:</strong> ${esc(invoiceNo)}</div>
+      <div><strong>Date:</strong> ${fmtDate(Date.now())}</div>
+      <div><strong>Status:</strong> ${esc((booking.status || 'BOOKED').toUpperCase())}</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="box">
+      <strong>Guest Details</strong>
+      <div><b>${esc(booking.guestName || 'Guest')}</b></div>
+      ${booking.guestPhone ? `<div>${esc(booking.guestPhone)}</div>` : ''}
+      ${booking.guestEmail ? `<div>${esc(booking.guestEmail)}</div>` : ''}
+    </div>
+    <div class="box">
+      <strong>Stay Details</strong>
+      <div>Room: <b>${esc(booking.roomType || 'Room')}</b> (Qty: ${qty})</div>
+      <div>Check-in: ${fmtDate(booking.checkInDate)}</div>
+      <div>Check-out: ${fmtDate(booking.checkOutDate)} (${nights} ${nights === 1 ? 'Night' : 'Nights'})</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th class="right">Per Room / Night</th>
+        <th class="right">Rooms × Nights</th>
+        <th class="right">Amount (Incl. Tax)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Room Accommodation — ${esc(booking.roomType || 'Room')}<br><small style="color:#64748B;">GST ${gstRate}% included in tariff (${gstRate === 18 ? 'ITC Available' : 'No ITC'})</small></td>
+        <td class="right">${fmtINR(perNightRent)}</td>
+        <td class="right">${qty} × ${nights}</td>
+        <td class="right"><strong>${fmtINR(totalAmount)}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="tax-note">
+    <strong>Tax Included Note:</strong> Total bill amount includes <strong>${gstRate}% GST (${fmtINR(gstAmount)})</strong> — CGST ${halfRate}% (${fmtINR(cgstAmt)}) + SGST ${halfRate}% (${fmtINR(sgstAmt)}). Tax is <strong>not added separately</strong>.
+  </div>
+  <table class="summary">
+    <tr class="sub"><td>Taxable Value (Excl. GST)</td><td class="right">${fmtINR(taxableValue)}</td></tr>
+    <tr class="sub"><td>CGST (${halfRate}%) — included</td><td class="right">${fmtINR(cgstAmt)}</td></tr>
+    <tr class="sub"><td>SGST (${halfRate}%) — included</td><td class="right">${fmtINR(sgstAmt)}</td></tr>
+    <tr class="grand"><td>Total Amount (Incl. Tax)</td><td class="right">${fmtINR(totalAmount)}</td></tr>
+    <tr><td>Amount Paid</td><td class="right" style="color:#15803D; font-weight:700;">${fmtINR(paid)}</td></tr>
+    <tr><td><strong>Balance Due</strong></td><td class="right" style="color:${balance > 0 ? '#B91C1C' : '#15803D'}; font-weight:800;">${fmtINR(balance)}</td></tr>
+  </table>
+  <div class="actions">
+    <button type="button" class="btn-print" onclick="window.print()">Print Bill</button>
+  </div>
+</div>
+</body>
+</html>`);
+        win.document.close();
+        win.focus();
+    };
 
     window.switchSubTab = (subId) => {
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
