@@ -1527,7 +1527,17 @@ export function createRatesAvailabilityController(ctx) {
         const activeRoomKey = getRoomIdKey(activeRoom);
         const activeRoomName = getRoomDisplayName(activeRoom);
         const maxOcc = getRoomMaxOccupancy(activeRoom);
-        const roomBasePrice = getRoomBasePrice(activeRoom, ctx.getDefaultRoomBasePrice?.() || 795);
+        const calDates = getCalendarDates();
+        const bookings = getBookings();
+        const todayKey = formatDateKey(new Date());
+        const rangeStartKey = formatDateKey(state.listStartDate || new Date());
+        const previewDateKey = calDates?.[todayKey] ? todayKey : (calDates?.[rangeStartKey] ? rangeStartKey : todayKey);
+        const hasCalendarOverride = Boolean(
+            calDates?.[previewDateKey]?.ratePlanPricesByRoom?.[activeRoomKey]?.['standard']
+            || calDates?.[previewDateKey]?.ratePlanPrices?.['Standard Rate']
+            || calDates?.[previewDateKey]?.ratePlanPrices?.['Standard rate']
+            || calDates?.[previewDateKey]?.basePrice
+        );
 
         if (roomTitleEl) roomTitleEl.textContent = activeRoomName;
 
@@ -1535,7 +1545,11 @@ export function createRatesAvailabilityController(ctx) {
             const cardKey = `${activeRoomKey}::${plan.id}`;
             const isCollapsed = state.collapsedPpgCards.has(cardKey);
             const rule = getGuestPricingRule(activeRoom, plan);
-            const planSampleBase = plan.isDefault ? roomBasePrice : Math.round(roomBasePrice * (1 - (plan.discountPct || 0) / 100) * 100) / 100;
+            const liveSnap = getDayRoomPlanState(activeRoom, plan, previewDateKey, calDates, bookings);
+            const planSampleBase = liveSnap.planPrice;
+            const baseSourceNote = hasCalendarOverride
+                ? `Base: ₹${formatPriceNum(planSampleBase)} · Calendar ${previewDateKey}`
+                : `Base: ₹${formatPriceNum(planSampleBase)}`;
 
             const occRows = [];
             for (let g = maxOcc; g > rule.baseOccupancy; g--) {
@@ -1572,7 +1586,7 @@ export function createRatesAvailabilityController(ctx) {
             occRows.push(`
                 <div class="ra-ppg-table-row is-base">
                     <div class="ra-ppg-col-occ">${rule.baseOccupancy} ${rule.baseOccupancy === 1 ? 'guest' : 'guests'}</div>
-                    <div class="ra-ppg-col-price">Normal price <span class="ra-ppg-preview">(Base: ₹${formatPriceNum(planSampleBase)})</span></div>
+                    <div class="ra-ppg-col-price">Normal price <span class="ra-ppg-preview">(${escapeHtml(baseSourceNote)})</span></div>
                     <div class="ra-ppg-col-toggle"></div>
                 </div>`);
 

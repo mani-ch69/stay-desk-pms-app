@@ -5859,6 +5859,29 @@ body.ra-drawer-open {
     .ra-rp-edit-card { padding: 6px 16px 20px; }
 }
 
+/* Crisp frosted backing behind Rates & Availability section headers */
+.ra-ppg-header,
+.ra-rp-header,
+.ra-rp-add-head,
+.ra-rp-edit-head,
+.ra-ocr-shell > .ra-page-title {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 10px;
+    padding: 14px 18px;
+}
+
+.ra-ppg-room-heading {
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 6px;
+    padding: 10px 16px;
+}
+
 .auth-password-label-row {
     display: flex;
     justify-content: space-between;
