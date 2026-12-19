@@ -1684,19 +1684,29 @@ function startRealtimeSync() {
     watchRealtime(db.ref(`hotels/${hotelId}/bookings`), snap => {
         allBookings = [];
         if (snap.exists()) {
-            snap.forEach(c => allBookings.push({ ...c.val(), id: c.val().id || c.key }));
+            snap.forEach(c => {
+                const val = c.val();
+                if (val && typeof val === 'object') {
+                    allBookings.push({ ...val, id: val.id || c.key });
+                }
+            });
         }
 
-        populateRoomSelectModal(mbRentManuallyEdited);
-        calculateBookingTotal();
-        renderDashboardStats(allBookings, allRooms);
-        renderDashboardFeed();
-        applyReservationFilters();
-        filterGuestLedger();
-        renderFinanceTab();
-        renderMonthlyCalendar();
-        syncRatesToolsUI();
-        if (activeBookingActionId) window.refreshBookingActionsModal?.();
+        const safeRun = (label, fn) => {
+            try { fn(); } catch (err) { console.error(`Bookings sync step failed (${label}):`, err); }
+        };
+        safeRun('applyReservationFilters', () => applyReservationFilters());
+        safeRun('filterGuestLedger', () => filterGuestLedger());
+        safeRun('renderDashboardStats', () => renderDashboardStats(allBookings, allRooms));
+        safeRun('renderDashboardFeed', () => renderDashboardFeed());
+        safeRun('populateRoomSelectModal', () => populateRoomSelectModal(mbRentManuallyEdited));
+        safeRun('calculateBookingTotal', () => calculateBookingTotal());
+        safeRun('renderFinanceTab', () => renderFinanceTab());
+        safeRun('renderMonthlyCalendar', () => renderMonthlyCalendar());
+        safeRun('syncRatesToolsUI', () => syncRatesToolsUI());
+        if (activeBookingActionId) safeRun('refreshBookingActionsModal', () => window.refreshBookingActionsModal?.());
+    }, error => {
+        console.error('Bookings realtime read failed:', error);
     });
 
     // Notifications
@@ -3114,6 +3124,15 @@ function bindGlobalFunctions() {
             document.querySelectorAll('[data-nav="agents"]').forEach(i => i.classList.add('active'));
             return;
         }
+        if (tabId === 'reservations') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-reservations')?.classList.remove('hidden');
+            document.body.classList.remove('dashboard-theme-active');
+            applyReservationFilters();
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="reservations"]').forEach(i => i.classList.add('active'));
+            return;
+        }
 
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
         const target = document.getElementById(`tab-${tabId}`);
@@ -3160,13 +3179,22 @@ function bindGlobalFunctions() {
         const toStr = document.getElementById('res-to-date')?.value;
         const fromMs = fromStr ? Date.parse(fromStr) : 0;
         const toMs = toStr ? (Date.parse(toStr) + 86399999) : 0;
+        const tbody = document.getElementById('reservations-table-body');
         renderReservationsTable(
-            document.getElementById('reservations-table-body'),
+            tbody,
             allBookings,
             search,
             status,
             { dateField, fromMs, toMs }
         );
+        const countEl = document.getElementById('res-count-badge');
+        if (countEl && tbody) {
+            const shown = [...tbody.querySelectorAll('tr')].filter(tr => !tr.querySelector('td[colspan]')).length;
+            const total = allBookings.length;
+            countEl.textContent = (search || status !== 'ALL' || fromMs || toMs)
+                ? `Showing ${shown} of ${total} bookings (filtered)`
+                : `Total bookings: ${total}`;
+        }
     };
 
     window.clearReservationFilters = () => {
@@ -3623,9 +3651,11 @@ function bindGlobalFunctions() {
                     ? '\n\nActive overlapping booking(s):\n' + blockers.map(b => {
                         const fmt = ts => {
                             const d = new Date(Number(ts));
-                            return Number.isNaN(d.getTime()) ? '?' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                            return Number.isNaN(d.getTime())
+                                ? '?'
+                                : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
                         };
-                        return `• ${b.guestName || 'Guest'} (#${b.bookingNumber || b.id}) — ${String(b.status || 'BOOKED').toUpperCase()}, ${fmt(b.checkInDate)}–${fmt(b.checkOutDate)}, ${Math.max(1, Number(b.roomQuantity) || 1)} room(s)`;
+                        return `• ${b.guestName || 'Guest'} (#${b.bookingNumber || b.id}) — ${String(b.status || 'BOOKED').toUpperCase()}, ${fmt(b.checkInDate)} → ${fmt(b.checkOutDate)}, ${Math.max(1, Number(b.roomQuantity) || 1)} room(s)`;
                     }).join('\n')
                     : '';
                 throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.${details}`);
@@ -3634,8 +3664,18 @@ function bindGlobalFunctions() {
             // Write directly to bookings/{bookingId} to avoid parent-node transaction conflicts & match DB rules
             await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking);
 
+            // Immediately reflect the new booking locally and clear filters so it is guaranteed visible
+            if (!allBookings.some(b => b.id === bookingId)) {
+                allBookings.push(newBooking);
+            }
             alert(`Booking Created Successfully! ID: ${bookingNum}`);
             resetManualBookingForm();
+            clearReservationFilters();
+            renderDashboardStats(allBookings, allRooms);
+            renderDashboardFeed();
+            filterGuestLedger();
+            renderMonthlyCalendar();
+            syncRatesToolsUI();
             window.closeManualBooking();
         } catch (error) {
             console.error('Manual booking save failed:', error);

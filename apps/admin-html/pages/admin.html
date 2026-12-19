@@ -1188,7 +1188,7 @@
             <div class="res-filter-bar">
                 <div class="filter-group-top" style="flex:1; min-width:200px;">
                     <label for="res-search-input">Search</label>
-                    <input type="search" class="filter-input" id="res-search-input" placeholder="Guest name, phone, or BK#" oninput="applyReservationFilters()">
+                    <input type="search" class="filter-input" id="res-search-input" autocomplete="off" placeholder="Guest name, phone, or BK#" oninput="applyReservationFilters()">
                 </div>
                 <div class="filter-group-top">
                     <label for="res-status-select">Status</label>
@@ -1210,7 +1210,11 @@
                     <input type="text" class="filter-input" id="res-to-date" placeholder="Check-out">
                 </div>
                 <button class="btn btn-outline" style="height:38px; padding:0 14px;" onclick="toggleMoreFilters()">More filters ⌄</button>
+                <button class="btn btn-outline" style="height:38px; padding:0 14px;" type="button" onclick="clearReservationFilters()">Reset</button>
                 <button class="btn btn-primary" style="height:38px; padding:0 20px;" onclick="applyReservationFilters()">Show</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding: 0 4px 8px; font-size:0.8rem; color:#475569; font-weight:600;">
+                <span id="res-count-badge">Total bookings: 0</span>
             </div>
 
             <!-- EXPANDED FILTERS PANEL -->
@@ -1929,7 +1933,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-43"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-44"></script>
 </body>
 
 </html>
