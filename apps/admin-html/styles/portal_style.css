@@ -1341,6 +1341,52 @@ body {
     cursor: pointer;
 }
 
+.booking-edit-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.booking-edit-icon-btn:hover {
+    background: #eff6ff;
+    border-color: #60a5fa;
+    color: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+.booking-edit-icon-btn:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.booking-edit-icon-btn svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+}
+
+.booking-ref-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.apk-card-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .booking-payment-summary .form-input-text {
     font-weight: 700;
 }

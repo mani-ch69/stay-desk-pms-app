@@ -20,14 +20,14 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-45';
+} from './components/adminUI.js?v=rates-suite-47';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
     normalizeTaxSettings
 } from './utils/taxUtils.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
-import { bookingsFromValue, getRoomAvailableUnits, getBlockingBookingsForRoom } from './utils/availabilityUtils.js?v=rates-suite-43';
+import { bookingsFromValue, getRoomAvailableUnits, getBlockingBookingsForRoom, isBookingInactive } from './utils/availabilityUtils.js?v=rates-suite-43';
 import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-43';
 
 let allRooms = [];
@@ -46,6 +46,8 @@ let activeRatesTool = 'calendar';
 let ratesAvailabilityController = null;
 let mbRentManuallyEdited = false;
 let mbDateRangePicker = null;
+let editingBookingId = null;
+let editingBookingReturnTab = 'reservations';
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
@@ -1178,9 +1180,10 @@ function renderFinanceTab() {
         const paid = Number(b.advancePaid) || 0;
         const due = Math.max(0, total - paid);
         const dateStr = b.checkInDate ? new Date(Number(b.checkInDate)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+        const bid = esc(b.id || '');
         return `
             <tr>
-                <td><b>#${esc(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b></td>
+                <td><span class="booking-ref-row"><b>#${esc(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b><button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" onclick="window.openEditBooking('${bid}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg></button></span></td>
                 <td><strong>${esc(b.guestName || 'Guest')}</strong><br><small class="ledger-muted">${esc(b.guestPhone || '')}</small></td>
                 <td>${esc(b.roomType || b.roomCategoryId || 'Room')}</td>
                 <td>${esc(dateStr)}</td>
@@ -2523,6 +2526,47 @@ function getManualStayRange() {
         : null;
 }
 
+function splitPhoneCountryCode(phoneStr) {
+    const raw = String(phoneStr || '').trim();
+    const select = document.getElementById('mb-country-code');
+    const codes = select
+        ? [...select.options].map(o => o.value).filter(Boolean).sort((a, b) => b.length - a.length)
+        : ['+91'];
+    if (raw.startsWith('+')) {
+        for (const code of codes) {
+            if (raw.startsWith(code)) {
+                return { code, number: raw.slice(code.length).trim() };
+            }
+        }
+    }
+    return { code: '+91', number: raw };
+}
+
+function setManualBookingModeUI(booking = null) {
+    const eyebrowEl = document.getElementById('mb-form-eyebrow');
+    const titleEl = document.getElementById('mb-form-title');
+    const subtitleEl = document.getElementById('mb-form-subtitle');
+    const topBtn = document.getElementById('mb-confirm-booking-top');
+    const bottomBtn = document.getElementById('mb-confirm-booking');
+
+    if (booking) {
+        const bkLabel = booking.bookingNumber || (booking.id ? String(booking.id).slice(-8) : '');
+        if (eyebrowEl) eyebrowEl.textContent = 'EDIT RESERVATION';
+        if (titleEl) titleEl.textContent = bkLabel ? `Edit Booking · BK# ${bkLabel}` : 'Edit Booking';
+        if (subtitleEl) subtitleEl.textContent = 'Update stay dates, times, guest details, agent commission, or payment breakdown.';
+        if (topBtn) topBtn.textContent = 'Save Changes';
+        if (bottomBtn) bottomBtn.textContent = 'Save Changes';
+        if (mbDateRangePicker) mbDateRangePicker.set('minDate', null);
+    } else {
+        if (eyebrowEl) eyebrowEl.textContent = 'RESERVATION CREATION';
+        if (titleEl) titleEl.textContent = 'New Booking';
+        if (subtitleEl) subtitleEl.textContent = 'Enter stay details, guest info, agent commission, and payment breakdown.';
+        if (topBtn) topBtn.textContent = 'Confirm Booking';
+        if (bottomBtn) bottomBtn.textContent = 'Confirm Booking';
+        if (mbDateRangePicker) mbDateRangePicker.set('minDate', 'today');
+    }
+}
+
 function resetManualBookingForm() {
     const setVal = (id, val) => {
         const el = document.getElementById(id);
@@ -2654,23 +2698,31 @@ function populateRoomSelectModal(preserveManualRent = false) {
     const adults = Number(document.getElementById('mb-adults')?.value) || 1;
     select.replaceChildren(new Option('Select room category', ''));
 
+    const editingRecord = editingBookingId ? allBookings.find(b => b.id === editingBookingId) : null;
+    const editingIsInactive = editingRecord ? isBookingInactive(editingRecord) : false;
+    const bookingsForAvailability = editingBookingId
+        ? allBookings.filter(b => b.id !== editingBookingId)
+        : allBookings;
+
     allRooms.forEach(r => {
         const categoryId = getRoomCategoryId(r);
         const name = r.roomType || 'Standard Room';
         const effective = getEffectiveRoomCalendarRate(r, stay, adults);
         const totalUnits = Math.max(0, Number(r.totalUnits) || 1);
         const baseAvail = stay
-            ? getRoomAvailableUnits(r, allBookings, stay.checkInTime, stay.checkOutTime)
+            ? getRoomAvailableUnits(r, bookingsForAvailability, stay.checkInTime, stay.checkOutTime)
             : totalUnits;
         const limitUnits = effective.minConfiguredLimit !== null ? Math.min(totalUnits, effective.minConfiguredLimit) : totalUnits;
         const availableUnits = effective.isClosedAnyNight ? 0 : Math.min(baseAvail, limitUnits);
+        const keepOptionEnabled = Boolean(editingBookingId && (editingIsInactive || categoryId === String(editingRecord?.roomCategoryId || '')));
+        const maxSelectable = keepOptionEnabled ? Math.max(availableUnits, Math.max(1, Number(editingRecord?.roomQuantity) || 1)) : availableUnits;
         const priceLabel = effective.hasPrice ? ` · ₹${effective.price.toLocaleString('en-IN')}/night` : ' · Price not set';
         const availLabel = effective.isClosedAnyNight ? 'Closed on selected dates' : `${availableUnits} of ${totalUnits} available`;
 
         const option = new Option(`${name} · ${availLabel}${priceLabel}`, categoryId);
         option.dataset.rent = effective.hasPrice ? String(effective.price) : '';
-        option.dataset.available = String(availableUnits);
-        option.disabled = availableUnits < 1;
+        option.dataset.available = String(maxSelectable);
+        option.disabled = maxSelectable < 1;
         select.add(option);
     });
 
@@ -3327,7 +3379,9 @@ function bindGlobalFunctions() {
         const bookingId = button.dataset.bookingId;
         if (!bookingId) return;
 
-        if (button.dataset.ledgerAction === 'check-in') {
+        if (button.dataset.ledgerAction === 'edit') {
+            window.openEditBooking(bookingId);
+        } else if (button.dataset.ledgerAction === 'check-in') {
             window.updateBookingStatus(bookingId, 'CHECKED_IN');
         } else if (button.dataset.ledgerAction === 'check-out') {
             window.updateBookingStatus(bookingId, 'COMPLETED');
@@ -3531,6 +3585,13 @@ function bindGlobalFunctions() {
     };
 
     window.openManualBooking = () => {
+        const wasEditing = Boolean(editingBookingId);
+        editingBookingId = null;
+        editingBookingReturnTab = 'reservations';
+        setManualBookingModeUI(null);
+        if (wasEditing) {
+            resetManualBookingForm();
+        }
         const ciEl = document.getElementById('mb-check-in');
         const coEl = document.getElementById('mb-check-out');
         if (!ciEl?.value || !coEl?.value) {
@@ -3554,8 +3615,118 @@ function bindGlobalFunctions() {
         window.switchTab('new-booking');
     };
 
+    window.openEditBooking = (bookingId) => {
+        const booking = (allBookings || []).find(b => b.id === bookingId);
+        if (!booking) {
+            alert('Booking record not found.');
+            return;
+        }
+
+        const visibleTab = document.querySelector('.tab-pane:not(.hidden)');
+        editingBookingReturnTab = (visibleTab && visibleTab.id && visibleTab.id !== 'tab-new-booking')
+            ? visibleTab.id.replace(/^tab-/, '')
+            : 'reservations';
+        editingBookingId = booking.id;
+        setManualBookingModeUI(booking);
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        };
+        const toHHMM = (rawStr, ts, fallback) => {
+            if (typeof rawStr === 'string' && /^\d{1,2}:\d{2}$/.test(rawStr.trim())) {
+                const [h, m] = rawStr.trim().split(':');
+                return `${h.padStart(2, '0')}:${m}`;
+            }
+            const d = new Date(Number(ts));
+            if (Number(ts) > 0 && !Number.isNaN(d.getTime())) {
+                return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            }
+            return fallback;
+        };
+
+        const ciDateObj = booking.checkInDate ? new Date(Number(booking.checkInDate)) : new Date();
+        const coDateObj = booking.checkOutDate ? new Date(Number(booking.checkOutDate)) : new Date(ciDateObj.getTime() + 86400000);
+        ciDateObj.setHours(0, 0, 0, 0);
+        coDateObj.setHours(0, 0, 0, 0);
+        const ciKey = formatDateKeyLocal(ciDateObj);
+        const coKey = formatDateKeyLocal(coDateObj);
+        setVal('mb-check-in', ciKey);
+        setVal('mb-check-out', coKey);
+        if (mbDateRangePicker) {
+            mbDateRangePicker.setDate([ciDateObj, coDateObj], false);
+        } else {
+            setVal('mb-date-range', `${ciKey} to ${coKey}`);
+        }
+        setVal('mb-check-in-time', toHHMM(booking.checkInTime, booking.checkInDate, '13:00'));
+        setVal('mb-check-out-time', toHHMM(booking.checkOutTime, booking.checkOutDate, '11:00'));
+
+        const { code: phoneCode, number: phoneNum } = splitPhoneCountryCode(booking.guestPhone || '');
+        setVal('mb-guest-name', booking.guestName || '');
+        setVal('mb-country-code', phoneCode);
+        setVal('mb-guest-contact', phoneNum);
+        setVal('mb-id-type', booking.idType || 'Aadhaar Card');
+        setVal('mb-id-number', booking.idNumber || '');
+        setVal('mb-booking-source', booking.bookingSource || 'Direct / Walk-in');
+        setVal('mb-commission', booking.commission || '0%');
+
+        const adults = Math.max(1, Number(booking.numberOfAdults) || Number(booking.numberOfGuests) || 1);
+        const children = Math.max(0, Number(booking.numberOfChildren) || 0);
+        setVal('mb-adults', String(adults));
+        setVal('mb-children', String(children));
+
+        const savedRent = Number(booking.roomRent);
+        mbRentManuallyEdited = true;
+        populateRoomSelectModal(true);
+
+        const roomSelect = document.getElementById('mb-room-type');
+        if (roomSelect) {
+            const targetCat = String(booking.roomCategoryId || '');
+            const targetName = String(booking.roomType || '').trim().toLowerCase();
+            let matchedVal = '';
+            if (targetCat && [...roomSelect.options].some(o => o.value === targetCat)) {
+                matchedVal = targetCat;
+            } else if (targetName) {
+                const matchRoom = allRooms.find(r => String(r.roomType || '').trim().toLowerCase() === targetName);
+                if (matchRoom) matchedVal = getRoomCategoryId(matchRoom);
+            }
+            if (matchedVal) {
+                roomSelect.value = matchedVal;
+            }
+        }
+        updateManualRoomQuantityOptions();
+
+        const qtySelect = document.getElementById('mb-room-quantity');
+        const desiredQty = Math.max(1, Number(booking.roomQuantity) || 1);
+        if (qtySelect) {
+            if (![...qtySelect.options].some(o => o.value === String(desiredQty))) {
+                qtySelect.add(new Option(String(desiredQty), String(desiredQty)));
+            }
+            qtySelect.value = String(desiredQty);
+        }
+
+        if (Number.isFinite(savedRent) && savedRent >= 0) {
+            setVal('mb-rent', String(savedRent));
+        }
+        setVal('mb-discount', String(Number(booking.discount) || 0));
+        setVal('mb-advance', String(Number(booking.advancePaid) || 0));
+        const fullPayEl = document.getElementById('mb-full-pay');
+        const totalAmt = Number(booking.totalAmount) || 0;
+        const advAmt = Number(booking.advancePaid) || 0;
+        if (fullPayEl) fullPayEl.checked = Boolean(booking.isFullPay || (totalAmt > 0 && advAmt >= totalAmt));
+
+        calculateBookingTotal();
+        window.switchTab('new-booking');
+    };
+
     window.closeManualBooking = () => {
-        window.switchTab('reservations');
+        const returnTab = editingBookingId ? (editingBookingReturnTab || 'reservations') : 'reservations';
+        if (editingBookingId) {
+            editingBookingId = null;
+            setManualBookingModeUI(null);
+            resetManualBookingForm();
+        }
+        window.switchTab(returnTab);
     };
 
     window.calculateBookingTotal = calculateBookingTotal;
@@ -3626,8 +3797,20 @@ function bindGlobalFunctions() {
             const amounts = calculateBookingTotal();
             if (!amounts) throw new Error('Review the room rent and discount before saving.');
 
-            const bookingId = `bk_${Date.now()}`;
-            const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
+            const isEdit = Boolean(editingBookingId);
+            let existingBooking = null;
+            if (isEdit) {
+                const existingSnap = await db.ref(`hotels/${hotelId}/bookings/${editingBookingId}`).once('value');
+                existingBooking = existingSnap.val() || allBookings.find(b => b.id === editingBookingId) || {};
+            }
+
+            const bookingId = isEdit ? editingBookingId : `bk_${Date.now()}`;
+            const bookingNum = isEdit
+                ? String(existingBooking.bookingNumber || bookingId.slice(-8))
+                : Math.floor(1000000000 + Math.random() * 9000000000).toString();
+            const invoiceNum = isEdit
+                ? String(existingBooking.invoiceNumber || `INV-${bookingNum.slice(-6).toUpperCase()}`)
+                : `INV-${bookingNum.slice(-6)}`;
             const checkInTimestamp = checkInDate;
             const checkOutTimestamp = checkOutDate;
             const checkInTimeLabel = formatTime12h(checkInTimeRaw);
@@ -3636,10 +3819,11 @@ function bindGlobalFunctions() {
             const advance = Number(document.getElementById('mb-advance')?.value || 0);
             const discount = Number(document.getElementById('mb-discount')?.value || 0);
 
-            const newBooking = {
+            const bookingPayload = {
+                ...(isEdit ? existingBooking : {}),
                 id: bookingId,
                 bookingNumber: bookingNum,
-                invoiceNumber: `INV-${bookingNum.slice(-6)}`,
+                invoiceNumber: invoiceNum,
                 hotelId,
                 roomCategoryId,
                 roomType: selectedRoom.roomType || 'Standard Room',
@@ -3670,65 +3854,84 @@ function bindGlobalFunctions() {
                 gstNumber: currentGstNumber,
                 totalAmount: amounts.totalAmount,
                 advancePaid: advance,
-                paymentMode: 'Cash',
+                paymentMode: (isEdit && existingBooking.paymentMode) ? existingBooking.paymentMode : 'Cash',
                 numberOfGuests: adults + children,
                 numberOfAdults: adults,
                 numberOfChildren: children,
-                status: 'BOOKED',
+                status: (isEdit && existingBooking.status) ? existingBooking.status : 'BOOKED',
                 bookingAgent: bookingSource || 'Manual Admin Portal',
                 isFullPay: advance >= amounts.totalAmount,
-                timestamp: Date.now()
+                timestamp: (isEdit && existingBooking.timestamp) ? existingBooking.timestamp : Date.now(),
+                ...(isEdit ? { updatedAt: Date.now() } : {})
             };
 
-            const roomSnapshot = await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).once('value');
-            const rawRoom = roomSnapshot.val();
-            if (!rawRoom || rawRoom.isAvailable === false) {
-                throw new Error('This room category is no longer available.');
-            }
-            const currentRoom = { ...rawRoom, roomCategoryId: rawRoom.roomCategoryId || roomCategoryId };
-            const bookingsRef = db.ref(`hotels/${hotelId}/bookings`);
-            const latestSnap = await bookingsRef.once('value');
-            const latestBookings = bookingsFromValue(latestSnap.val());
-            const availableUnits = getRoomAvailableUnits(
-                currentRoom,
-                latestBookings,
-                checkInTimestamp,
-                checkOutTimestamp
-            );
-            if (availableUnits < roomQuantity) {
-                const blockers = getBlockingBookingsForRoom(currentRoom, latestBookings, checkInTimestamp, checkOutTimestamp);
-                allBookings = latestBookings;
-                populateRoomSelectModal(mbRentManuallyEdited);
-                const details = blockers.length > 0
-                    ? '\n\nActive overlapping booking(s):\n' + blockers.map(b => {
-                        const fmt = ts => {
-                            const d = new Date(Number(ts));
-                            return Number.isNaN(d.getTime())
-                                ? '?'
-                                : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-                        };
-                        return `• ${b.guestName || 'Guest'} (#${b.bookingNumber || b.id}) — ${String(b.status || 'BOOKED').toUpperCase()}, ${fmt(b.checkInDate)} → ${fmt(b.checkOutDate)}, ${Math.max(1, Number(b.roomQuantity) || 1)} room(s)`;
-                    }).join('\n')
-                    : '';
-                throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.${details}`);
+            const shouldCheckAvailability = !isEdit || !isBookingInactive(existingBooking);
+            if (shouldCheckAvailability) {
+                const roomSnapshot = await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).once('value');
+                const rawRoom = roomSnapshot.val();
+                if (!rawRoom || rawRoom.isAvailable === false) {
+                    throw new Error('This room category is no longer available.');
+                }
+                const currentRoom = { ...rawRoom, roomCategoryId: rawRoom.roomCategoryId || roomCategoryId };
+                const bookingsRef = db.ref(`hotels/${hotelId}/bookings`);
+                const latestSnap = await bookingsRef.once('value');
+                const latestBookings = bookingsFromValue(latestSnap.val());
+                const bookingsForCheck = isEdit
+                    ? latestBookings.filter(b => b.id !== bookingId)
+                    : latestBookings;
+                const availableUnits = getRoomAvailableUnits(
+                    currentRoom,
+                    bookingsForCheck,
+                    checkInTimestamp,
+                    checkOutTimestamp
+                );
+                if (availableUnits < roomQuantity) {
+                    const blockers = getBlockingBookingsForRoom(currentRoom, bookingsForCheck, checkInTimestamp, checkOutTimestamp);
+                    allBookings = latestBookings;
+                    populateRoomSelectModal(mbRentManuallyEdited);
+                    const details = blockers.length > 0
+                        ? '\n\nActive overlapping booking(s):\n' + blockers.map(b => {
+                            const fmt = ts => {
+                                const d = new Date(Number(ts));
+                                return Number.isNaN(d.getTime())
+                                    ? '?'
+                                    : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+                            };
+                            return `• ${b.guestName || 'Guest'} (#${b.bookingNumber || b.id}) — ${String(b.status || 'BOOKED').toUpperCase()}, ${fmt(b.checkInDate)} → ${fmt(b.checkOutDate)}, ${Math.max(1, Number(b.roomQuantity) || 1)} room(s)`;
+                        }).join('\n')
+                        : '';
+                    throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.${details}`);
+                }
             }
 
             // Write directly to bookings/{bookingId} to avoid parent-node transaction conflicts & match DB rules
-            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking);
+            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(bookingPayload);
 
-            // Immediately reflect the new booking locally and clear filters so it is guaranteed visible
-            if (!allBookings.some(b => b.id === bookingId)) {
-                allBookings.push(newBooking);
+            // Immediately reflect the change locally
+            const existingIdx = allBookings.findIndex(b => b.id === bookingId);
+            if (existingIdx >= 0) {
+                allBookings[existingIdx] = bookingPayload;
+            } else {
+                allBookings.push(bookingPayload);
             }
-            alert(`Booking Created Successfully! ID: ${bookingNum}`);
+
+            const returnTab = isEdit ? (editingBookingReturnTab || 'reservations') : 'reservations';
+            editingBookingId = null;
+            setManualBookingModeUI(null);
+            alert(isEdit ? `Booking Updated Successfully! BK# ${bookingNum}` : `Booking Created Successfully! ID: ${bookingNum}`);
             resetManualBookingForm();
-            clearReservationFilters();
+            if (!isEdit) {
+                clearReservationFilters();
+            } else {
+                applyReservationFilters();
+            }
             renderDashboardStats(allBookings, allRooms);
             renderDashboardFeed();
             filterGuestLedger();
+            renderFinanceTab();
             renderMonthlyCalendar();
             syncRatesToolsUI();
-            window.closeManualBooking();
+            window.switchTab(returnTab);
         } catch (error) {
             console.error('Manual booking save failed:', error);
             alert(`Booking could not be saved: ${error.message}`);

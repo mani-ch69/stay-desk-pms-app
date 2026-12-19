@@ -1,6 +1,8 @@
 import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-39';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
 
+const EDIT_PENCIL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>`;
+
 const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -174,16 +176,19 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
             container.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color: #888;">No recent bookings available</td></tr>`;
             return;
         }
-        container.innerHTML = recent.map(b => `
+        container.innerHTML = recent.map(b => {
+            const bid = escapeRoomField(b.id || '');
+            return `
             <tr>
-                <td><b>${escapeRoomField(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b></td>
+                <td><span class="booking-ref-row"><b>${escapeRoomField(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b><button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" onclick="window.openEditBooking('${bid}')">${EDIT_PENCIL_SVG}</button></span></td>
                 <td><b>${escapeRoomField(b.guestName || 'Guest')}</b></td>
                 <td>${escapeRoomField(b.roomType || b.roomCategoryId || 'Standard')}</td>
                 <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td>${UI.badge(b.status || 'BOOKED')}</td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
         return;
     }
 
@@ -229,7 +234,10 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                         <span class="apk-bk-chip">BK# ${bkNum}</span>
                         <span class="apk-bk-date">Booked: ${bookedDate}</span>
                     </div>
-                    ${UI.badge(status)}
+                    <div class="apk-card-top-right">
+                        <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" onclick="window.openEditBooking('${id}')">${EDIT_PENCIL_SVG}</button>
+                        ${UI.badge(status)}
+                    </div>
                 </div>
                 <div class="apk-booking-card-main">
                     <div>
@@ -325,7 +333,10 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 <td>₹${Math.round((b.totalAmount || 0) * 0.1)}</td>
                 <td>
                     <div style="line-height:1.35;">
-                        <div><small style="color:#64748B; font-weight:600;">BK#</small> <b>${escapeRoomField(bookingNo)}</b></div>
+                        <div class="booking-ref-row">
+                            <span><small style="color:#64748B; font-weight:600;">BK#</small> <b>${escapeRoomField(bookingNo)}</b></span>
+                            <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" onclick="window.openEditBooking('${id}')">${EDIT_PENCIL_SVG}</button>
+                        </div>
                         <div><small style="color:#64748B;">INV# ${escapeRoomField(invoiceNo)}</small></div>
                     </div>
                     <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
@@ -451,6 +462,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                 <td class="${due > 0 ? 'ledger-due' : 'ledger-paid'}">${formatCurrency(due)}</td>
                 <td>
                     <div class="ledger-actions">
+                        <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" data-ledger-action="edit" data-booking-id="${bookingId}">${EDIT_PENCIL_SVG}</button>
                         ${canCheckIn ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-in" data-booking-id="${bookingId}">Check in</button>` : ''}
                         ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
                         <button type="button" class="ledger-action-secondary" data-ledger-action="print-bill" data-booking-id="${bookingId}">Print Bill</button>
