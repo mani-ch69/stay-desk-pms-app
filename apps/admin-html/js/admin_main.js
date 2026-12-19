@@ -12,7 +12,7 @@ import {
     signInAnonymously,
     sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-31';
+} from './services/firebaseService.js?v=rates-suite-32';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-31';
+} from './components/adminUI.js?v=rates-suite-32';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -271,16 +271,16 @@ async function resolveAdminSession(user) {
     const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
     const visibleEmail = getVisibleAdminEmail(user, profile, qrSession);
 
-    let hotelId = urlHotel || qrSession?.hotelId || resolveOrGenerateHotelId(profile?.hotelId, user.uid, visibleEmail);
+    let hotelId = qrSession?.hotelId || resolveOrGenerateHotelId(profile?.hotelId, user.uid, visibleEmail);
 
     // If an account was previously given the shared default gh_69587157 by the old bug,
     // keep gh_69587157 only for its original owner and give other accounts their own unique ID.
-    if (!urlHotel && !qrSession?.hotelId && hotelId === HOTEL_ID) {
+    if (!qrSession?.hotelId && hotelId === HOTEL_ID) {
         try {
             const emailLower = String(visibleEmail || user.email || '').trim().toLowerCase();
             const ownerSnap = await db.ref(`hotels/${HOTEL_ID}/business_details/email`).once('value');
             const ownerEmail = String(ownerSnap.val() || '').trim().toLowerCase();
-            if (ownerEmail && emailLower && emailLower !== 'qr linked' && ownerEmail !== emailLower && !profile?.hotelIdManuallySet) {
+            if (ownerEmail && emailLower && emailLower !== 'qr linked' && ownerEmail !== emailLower) {
                 hotelId = resolveOrGenerateHotelId(null, user.uid, emailLower);
             }
         } catch (_) {
@@ -4300,63 +4300,6 @@ ratesAvailabilityController = createRatesAvailabilityController({
         renderMonthlyCalendar();
     }
 });
-
-// Hotel ID switcher modal handlers
-window.openChangeHotelIdModal = () => {
-    const modal = document.getElementById('change-hotel-id-modal');
-    const input = document.getElementById('new-hotel-id-input');
-    const status = document.getElementById('change-hotel-id-status');
-    if (input) input.value = getHotelId() || HOTEL_ID || '';
-    if (status) status.textContent = '';
-    modal?.classList.remove('hidden');
-    setTimeout(() => { input?.focus(); input?.select(); }, 40);
-};
-
-window.closeChangeHotelIdModal = () => {
-    document.getElementById('change-hotel-id-modal')?.classList.add('hidden');
-};
-
-window.saveNewHotelId = async () => {
-    const input = document.getElementById('new-hotel-id-input');
-    const status = document.getElementById('change-hotel-id-status');
-    const raw = (input?.value || '').trim();
-    const cleaned = raw.replace(/\s+/g, '_').replace(/[^A-Za-z0-9_-]/g, '');
-
-    if (!cleaned || cleaned.length < 3) {
-        if (status) status.textContent = 'Please enter a valid Hotel ID (at least 3 letters/numbers, _ or -).';
-        return;
-    }
-
-    setActiveHotelId(cleaned, true);
-    try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('hotel', cleaned);
-        window.history.replaceState({}, '', url.toString());
-    } catch (_) {
-        // ignore URL update issues
-    }
-
-    // If user is signed in, update their profile hotelId reference and mark as manually chosen
-    const user = auth.currentUser;
-    if (user) {
-        try {
-            await db.ref(`admins/${user.uid}`).update({
-                hotelId: cleaned,
-                hotelIdManuallySet: true
-            });
-            currentAdminProfile = { ...(currentAdminProfile || {}), hotelId: cleaned, hotelIdManuallySet: true };
-        } catch (err) {
-            console.warn('Could not update profile hotelId:', err);
-        }
-    }
-
-    updateHeaderIdentity(user, currentLoginName, cleaned, hotelSetupDetails);
-    updateGeneralInfoPanel(hotelSetupDetails, cleaned);
-    stopRealtimeSync();
-    startRealtimeSync();
-    if (status) status.textContent = `Switched to Hotel ID: ${cleaned}`;
-    setTimeout(() => window.closeChangeHotelIdModal(), 450);
-};
 
 // Bind all global window functions immediately at top-level module load
 bindGlobalFunctions();

@@ -5295,17 +5295,6 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     .ra-sticky-col { width: 145px; min-width: 145px; max-width: 145px; }
 }
 
-.property-id.is-clickable,
-.profile-hotel-id-tag.is-clickable {
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-.property-id.is-clickable:hover,
-.profile-hotel-id-tag.is-clickable:hover {
-    background: #DBEAFE;
-    color: #1D4ED8;
-}
-
 .auth-password-label-row {
     display: flex;
     justify-content: space-between;
