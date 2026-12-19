@@ -27,8 +27,8 @@ import {
     normalizeTaxSettings
 } from './utils/taxUtils.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
-import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=booking-actions-1';
-import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-38';
+import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=rates-suite-41';
+import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-41';
 
 let allRooms = [];
 let allBookings = [];
@@ -1328,8 +1328,9 @@ function renderMonthlyCalendar() {
     const endKey = calSelectedStart <= calSelectedEnd ? calSelectedEnd : calSelectedStart;
 
     const activeBookings = (allBookings || []).filter(b => {
-        const st = String(b.status || 'BOOKED').toUpperCase();
-        return st !== 'CANCELLED' && st !== 'CANCELED' && st !== 'NO_SHOW';
+        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return false;
+        const st = String(b.status ?? 'BOOKED').trim().toUpperCase();
+        return !['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st);
     }).map(b => {
         const inMs = Number(b.checkInDate) || 0;
         const outMs = Number(b.checkOutDate) || 0;
@@ -1686,7 +1687,8 @@ function startRealtimeSync() {
             snap.forEach(c => allBookings.push({ ...c.val(), id: c.val().id || c.key }));
         }
 
-        populateRoomSelectModal();
+        populateRoomSelectModal(mbRentManuallyEdited);
+        calculateBookingTotal();
         renderDashboardStats(allBookings, allRooms);
         renderDashboardFeed();
         applyReservationFilters();
@@ -3775,6 +3777,16 @@ function bindGlobalFunctions() {
                 cancellationReason: document.getElementById('ba-cancel-reason')?.value.trim() || '',
                 cancelledAt: Date.now()
             });
+            // Update local cache immediately so room frees up without waiting for round-trip
+            const localMatch = (allBookings || []).find(b => b.id === booking.id);
+            if (localMatch) {
+                localMatch.status = 'CANCELLED';
+                localMatch.cancelledAt = Date.now();
+            }
+            populateRoomSelectModal(mbRentManuallyEdited);
+            calculateBookingTotal();
+            renderMonthlyCalendar();
+            syncRatesToolsUI();
             if (statusEl) statusEl.textContent = 'Reservation cancelled.';
             document.getElementById('ba-cancel-panel')?.classList.add('hidden');
             renderBookingActionsModalState();

@@ -16,6 +16,14 @@ export function bookingsFromValue(value) {
     }));
 }
 
+function isBookingInactive(booking) {
+    if (!booking || typeof booking !== 'object') return true;
+    if (booking.isCancelled === true || booking.isCanceled === true) return true;
+    if (Number(booking.cancelledAt) > 0 || Number(booking.canceledAt) > 0) return true;
+    const status = String(booking.status ?? 'BOOKED').trim().toUpperCase();
+    return ['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(status);
+}
+
 export function getRoomAvailableUnits(room, bookings, checkInTime, checkOutTime) {
     const storedUnits = Number(room.totalUnits);
     const totalUnits = Number.isInteger(storedUnits) && storedUnits > 0 ? storedUnits : 1;
@@ -24,8 +32,7 @@ export function getRoomAvailableUnits(room, bookings, checkInTime, checkOutTime)
     const categoryId = normalizeCategoryId(room.roomCategoryId || room.roomNumber);
     const roomType = normalizeCategoryId(room.roomType);
     const bookedUnits = bookings.reduce((total, booking) => {
-        const status = String(booking.status || 'BOOKED').toUpperCase();
-        if (['CANCELLED', 'CANCELED', 'NO_SHOW'].includes(status)) return total;
+        if (isBookingInactive(booking)) return total;
 
         const bookingCategoryId = normalizeCategoryId(booking.roomCategoryId);
         const matchesCategory = bookingCategoryId
@@ -34,8 +41,8 @@ export function getRoomAvailableUnits(room, bookings, checkInTime, checkOutTime)
                 normalizeCategoryId(booking.roomType) === roomType;
         if (!matchesCategory) return total;
 
-        const bookingCheckIn = toTimestamp(booking.checkInDate);
-        const bookingCheckOut = toTimestamp(booking.checkOutDate);
+        const bookingCheckIn = toTimestamp(booking.checkInDate ?? booking.checkIn);
+        const bookingCheckOut = toTimestamp(booking.checkOutDate ?? booking.checkOut);
         if (!Number.isFinite(bookingCheckIn) || !Number.isFinite(bookingCheckOut) ||
             bookingCheckIn >= checkOutTime || bookingCheckOut <= checkInTime) {
             return total;

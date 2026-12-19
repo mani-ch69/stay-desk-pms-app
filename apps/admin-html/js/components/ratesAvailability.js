@@ -131,10 +131,12 @@ function getRoomsBookedForDay(room, allBookings, dayStartMs, dayEndMs) {
     const rName = getRoomDisplayName(room).toLowerCase();
     let count = 0;
     for (const b of (allBookings || [])) {
-        const status = String(b?.status || 'BOOKED').toUpperCase();
-        if (status === 'CANCELLED' || status === 'CANCELED' || status === 'NO_SHOW') continue;
-        const ci = normalizeBookingDateMs(b.checkInTime || b.checkInDate || b.checkIn);
-        const co = normalizeBookingDateMs(b.checkOutTime || b.checkOutDate || b.checkOut);
+        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) continue;
+        const status = String(b?.status ?? 'BOOKED').trim().toUpperCase();
+        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(status)) continue;
+        // Prefer numeric checkInDate/checkOutDate timestamps (checkInTime/checkOutTime can be "HH:mm" strings!)
+        const ci = normalizeBookingDateMs(b.checkInDate ?? b.checkIn ?? (typeof b.checkInTime === 'number' ? b.checkInTime : null));
+        const co = normalizeBookingDateMs(b.checkOutDate ?? b.checkOut ?? (typeof b.checkOutTime === 'number' ? b.checkOutTime : null));
         if (!ci || !co) continue;
         const overlaps = ci < dayEndMs && co > dayStartMs;
         if (!overlaps) continue;
@@ -1063,7 +1065,7 @@ export function createRatesAvailabilityController(ctx) {
         const planNameLower = plan.name.toLowerCase();
 
         const matched = bookings.filter(b => {
-            const bTime = normalizeBookingDateMs(b.createdAt || b.bookedAt || b.checkInTime || b.checkInDate);
+            const bTime = normalizeBookingDateMs(b.createdAt ?? b.bookedAt ?? b.timestamp ?? b.checkInDate ?? (typeof b.checkInTime === 'number' ? b.checkInTime : null));
             if (bTime && bTime < cutoffMs) return false;
             const bp = String(b.ratePlan || b.ratePlanName || b.planName || '').toLowerCase();
             if (!bp) return plan.isDefault;
