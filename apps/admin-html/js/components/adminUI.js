@@ -10,28 +10,29 @@ const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char =>
 })[char]);
 
 export const UI = {
-    badge: (text, type = 'ok') => {
-        let colorClass = 'status-green';
-        let displayText = text;
+    badge: (text) => {
+        const normalized = String(text ?? '').trim().toUpperCase();
+        let colorClass = 'status-gray';
+        let displayText = text || 'Unknown';
 
-        if (text === 'BOOKED' || text === 'CONFIRMED' || type === 'ok') {
+        if (normalized === 'BOOKED' || normalized === 'CONFIRMED') {
             colorClass = 'status-green';
             displayText = 'Confirmed';
-        } else if (text === 'CHECKED_IN') {
+        } else if (normalized === 'CHECKED_IN') {
             colorClass = 'status-blue';
             displayText = 'Checked In';
-        } else if (text === 'COMPLETED' || text === 'CHECKED_OUT') {
+        } else if (normalized === 'COMPLETED' || normalized === 'CHECKED_OUT') {
             colorClass = 'status-gray';
             displayText = 'Checked Out';
-        } else if (text === 'CANCELLED' || text === 'CANCELED') {
+        } else if (normalized === 'CANCELLED' || normalized === 'CANCELED' || normalized === 'CANCEL') {
             colorClass = 'status-red';
             displayText = 'Cancelled';
-        } else if (text === 'NO_SHOW') {
-            colorClass = 'status-red';
-            displayText = 'No show';
+        } else if (normalized === 'NO_SHOW' || normalized === 'NOSHOW') {
+            colorClass = 'status-orange';
+            displayText = 'No-show';
         }
 
-        return `<span class="status-badge-v2 ${colorClass}">${displayText}</span>`;
+        return `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;
     }
 };
 
@@ -355,7 +356,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
         CHECKED_OUT: ['Checked out', 'checked-out'],
         CANCELLED: ['Cancelled', 'cancelled'],
         CANCELED: ['Cancelled', 'cancelled'],
-        NO_SHOW: ['No show', 'cancelled']
+        NO_SHOW: ['No-show', 'cancelled']
     };
     const formatDate = timestamp => {
         if (!timestamp) return '—';

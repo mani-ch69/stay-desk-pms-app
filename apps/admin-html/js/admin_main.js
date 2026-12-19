@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-39';
+} from './components/adminUI.js?v=rates-suite-42';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -3777,7 +3777,7 @@ function bindGlobalFunctions() {
                 cancellationReason: document.getElementById('ba-cancel-reason')?.value.trim() || '',
                 cancelledAt: Date.now()
             });
-            // Update local cache immediately so room frees up without waiting for round-trip
+            // Update local cache immediately so room frees up & status badge updates without waiting for round-trip
             const localMatch = (allBookings || []).find(b => b.id === booking.id);
             if (localMatch) {
                 localMatch.status = 'CANCELLED';
@@ -3787,6 +3787,10 @@ function bindGlobalFunctions() {
             calculateBookingTotal();
             renderMonthlyCalendar();
             syncRatesToolsUI();
+            applyReservationFilters();
+            filterGuestLedger();
+            renderDashboardFeed();
+            renderDashboardStats(allBookings, allRooms);
             if (statusEl) statusEl.textContent = 'Reservation cancelled.';
             document.getElementById('ba-cancel-panel')?.classList.add('hidden');
             renderBookingActionsModalState();
@@ -3811,6 +3815,19 @@ function bindGlobalFunctions() {
                 status: 'NO_SHOW',
                 markedNoShowAt: Date.now()
             });
+            const localMatch = (allBookings || []).find(b => b.id === booking.id);
+            if (localMatch) {
+                localMatch.status = 'NO_SHOW';
+                localMatch.markedNoShowAt = Date.now();
+            }
+            populateRoomSelectModal(mbRentManuallyEdited);
+            calculateBookingTotal();
+            renderMonthlyCalendar();
+            syncRatesToolsUI();
+            applyReservationFilters();
+            filterGuestLedger();
+            renderDashboardFeed();
+            renderDashboardStats(allBookings, allRooms);
             if (statusEl) statusEl.textContent = 'Marked as no-show.';
             if (activeBookingActionId === booking.id) renderBookingActionsModalState();
         } catch (err) {
