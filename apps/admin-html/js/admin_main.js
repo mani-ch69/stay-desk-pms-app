@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-42';
+} from './components/adminUI.js?v=rates-suite-45';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -3352,7 +3352,8 @@ function bindGlobalFunctions() {
         const hotelPhone = hotelSetupDetails?.phone || '';
         const hotelEmail = hotelSetupDetails?.email || '';
         const gstin = (hotelSetupDetails?.gstNumber || currentGstNumber || '').trim();
-        const invoiceNo = booking.bookingNumber || String(booking.id || '').slice(-8).toUpperCase();
+        const bookingNo = String(booking.bookingNumber || String(booking.id || '').slice(-8).toUpperCase()).trim();
+        const invoiceNo = String(booking.invoiceNumber || `INV-${bookingNo.slice(-6).toUpperCase()}`).trim();
 
         const win = window.open('', '_blank', 'width=820,height=920');
         if (!win) {
@@ -3402,6 +3403,7 @@ function bindGlobalFunctions() {
     <div class="inv-meta">
       <h2>TAX INVOICE</h2>
       <div><strong>Invoice #:</strong> ${esc(invoiceNo)}</div>
+      <div><strong>Booking #:</strong> ${esc(bookingNo)}</div>
       <div><strong>Date:</strong> ${fmtDate(Date.now())}</div>
       <div><strong>Status:</strong> ${esc((booking.status || 'BOOKED').toUpperCase())}</div>
     </div>
@@ -3588,6 +3590,7 @@ function bindGlobalFunctions() {
             const newBooking = {
                 id: bookingId,
                 bookingNumber: bookingNum,
+                invoiceNumber: `INV-${bookingNum.slice(-6)}`,
                 hotelId,
                 roomCategoryId,
                 roomType: selectedRoom.roomType || 'Standard Room',

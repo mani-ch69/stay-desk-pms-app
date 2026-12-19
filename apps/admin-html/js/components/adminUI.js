@@ -276,6 +276,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
         filtered = filtered.filter(b =>
             (b.guestName && b.guestName.toLowerCase().includes(query)) ||
             (b.bookingNumber && b.bookingNumber.toLowerCase().includes(query)) ||
+            (b.invoiceNumber && b.invoiceNumber.toLowerCase().includes(query)) ||
             (b.guestPhone && b.guestPhone.toLowerCase().includes(query)) ||
             (b.roomType && b.roomType.toLowerCase().includes(query)) ||
             (b.roomNumber && String(b.roomNumber).toLowerCase().includes(query))
@@ -307,6 +308,8 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
         const id = escapeRoomField(b.id || '');
         const status = (b.status || 'BOOKED').toUpperCase();
 
+        const bookingNo = String(b.bookingNumber || (id ? id.slice(-8) : '—')).trim();
+        const invoiceNo = String(b.invoiceNumber || (bookingNo && bookingNo !== '—' ? `INV-${bookingNo.slice(-6).toUpperCase()}` : '—')).trim();
         return `
             <tr>
                 <td>
@@ -321,7 +324,10 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 <td><strong>₹${(b.totalAmount || 0).toLocaleString('en-IN')}</strong><br><small style="color:${b.advancePaid >= b.totalAmount ? 'green' : 'red'}">${b.advancePaid >= b.totalAmount ? 'Paid' : 'Due: ₹' + ((b.totalAmount || 0) - (b.advancePaid || 0))}</small></td>
                 <td>₹${Math.round((b.totalAmount || 0) * 0.1)}</td>
                 <td>
-                    <b>${escapeRoomField(b.bookingNumber || (id ? id.slice(-8) : '—'))}</b>
+                    <div style="line-height:1.35;">
+                        <div><small style="color:#64748B; font-weight:600;">BK#</small> <b>${escapeRoomField(bookingNo)}</b></div>
+                        <div><small style="color:#64748B;">INV# ${escapeRoomField(invoiceNo)}</small></div>
+                    </div>
                     <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
                         ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
                         ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
@@ -432,7 +438,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                 <td>
                     <div class="ledger-guest-name">${escapeHtml(booking.guestName || 'Guest')}</div>
                     <small class="ledger-muted">${escapeHtml(booking.guestPhone || booking.guestEmail || 'No contact added')}</small>
-                    <small class="ledger-booking-ref">#${escapeHtml(booking.bookingNumber || booking.id || '—')}</small>
+                    <small class="ledger-booking-ref">BK# ${escapeHtml(booking.bookingNumber || booking.id || '—')} · INV# ${escapeHtml(booking.invoiceNumber || ((booking.bookingNumber || booking.id) ? `INV-${String(booking.bookingNumber || booking.id).slice(-6).toUpperCase()}` : '—'))}</small>
                 </td>
                 <td><span class="ledger-room">${escapeHtml(booking.roomType || '—')}</span></td>
                 <td>
