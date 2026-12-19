@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js?v=rates-suite-35';
+import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js?v=rates-suite-39';
 
 // Initialize Firebase Realtime Database and Auth
 try {

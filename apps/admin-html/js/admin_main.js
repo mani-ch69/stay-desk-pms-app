@@ -12,7 +12,7 @@ import {
     signInAnonymously,
     sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-35';
+} from './services/firebaseService.js?v=rates-suite-39';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-35';
+} from './components/adminUI.js?v=rates-suite-39';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -3349,8 +3349,8 @@ function bindGlobalFunctions() {
     <div class="box">
       <strong>Stay Details</strong>
       <div>Room: <b>${esc(booking.roomType || 'Room')}</b> (Qty: ${qty})</div>
-      <div>Check-in: ${fmtDate(booking.checkInDate)}</div>
-      <div>Check-out: ${fmtDate(booking.checkOutDate)} (${nights} ${nights === 1 ? 'Night' : 'Nights'})</div>
+      <div>Check-in: ${fmtDate(booking.checkInDate)}${booking.checkInTimeLabel ? ` · ${esc(booking.checkInTimeLabel)}` : ''}</div>
+      <div>Check-out: ${fmtDate(booking.checkOutDate)}${booking.checkOutTimeLabel ? ` · ${esc(booking.checkOutTimeLabel)}` : ''} (${nights} ${nights === 1 ? 'Night' : 'Nights'})</div>
     </div>
   </div>
   <table>
@@ -3459,6 +3459,25 @@ function bindGlobalFunctions() {
         const children = Number(document.getElementById('mb-children')?.value);
         const checkInVal = document.getElementById('mb-check-in')?.value;
         const checkOutVal = document.getElementById('mb-check-out')?.value;
+        const checkInTimeRaw = document.getElementById('mb-check-in-time')?.value || '12:00';
+        const checkOutTimeRaw = document.getElementById('mb-check-out-time')?.value || '12:00';
+
+        const formatTime12h = hhmm => {
+            const [hStr, mStr] = String(hhmm || '12:00').split(':');
+            const h = Number(hStr);
+            const m = Number(mStr);
+            if (!Number.isFinite(h) || !Number.isFinite(m)) return '12:00 PM';
+            const period = h >= 12 ? 'PM' : 'AM';
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+        };
+        const combineDateAndTime = (dateStr, hhmm) => {
+            if (!dateStr) return NaN;
+            const [y, mo, da] = String(dateStr).split('-').map(Number);
+            const [hh, mm] = String(hhmm || '12:00').split(':').map(Number);
+            if ([y, mo, da].some(n => !Number.isFinite(n))) return Date.parse(dateStr);
+            return new Date(y, mo - 1, da, Number.isFinite(hh) ? hh : 12, Number.isFinite(mm) ? mm : 0, 0, 0).getTime();
+        };
 
         const idType = document.getElementById('mb-id-type')?.value || 'Aadhaar Card';
         const idNumber = document.getElementById('mb-id-number')?.value.trim() || '';
@@ -3470,11 +3489,11 @@ function bindGlobalFunctions() {
             return;
         }
         const selectedRoom = allRooms.find(room => getRoomCategoryId(room) === roomCategoryId);
-        const checkInDate = Date.parse(checkInVal || '');
-        const checkOutDate = Date.parse(checkOutVal || '');
+        const checkInDate = combineDateAndTime(checkInVal, checkInTimeRaw);
+        const checkOutDate = combineDateAndTime(checkOutVal, checkOutTimeRaw);
         if (!selectedRoom || !Number.isInteger(roomQuantity) || roomQuantity < 1 ||
             !Number.isFinite(checkInDate) || !Number.isFinite(checkOutDate) || checkOutDate <= checkInDate) {
-            alert('Select a room category, available room quantity, and valid stay dates.');
+            alert('Select a room category, available room quantity, and valid stay dates & times.');
             return;
         }
         if (!Number.isInteger(adults) || adults < 1 || !Number.isInteger(children) || children < 0 ||
@@ -3494,8 +3513,10 @@ function bindGlobalFunctions() {
 
             const bookingId = `bk_${Date.now()}`;
             const bookingNum = Math.floor(1000000000 + Math.random() * 9000000000).toString();
-            const checkInTimestamp = new Date(checkInVal).getTime();
-            const checkOutTimestamp = new Date(checkOutVal).getTime();
+            const checkInTimestamp = checkInDate;
+            const checkOutTimestamp = checkOutDate;
+            const checkInTimeLabel = formatTime12h(checkInTimeRaw);
+            const checkOutTimeLabel = formatTime12h(checkOutTimeRaw);
             const rent = Number(document.getElementById('mb-rent')?.value || 0);
             const advance = Number(document.getElementById('mb-advance')?.value || 0);
             const discount = Number(document.getElementById('mb-discount')?.value || 0);
@@ -3515,6 +3536,10 @@ function bindGlobalFunctions() {
                 commission,
                 checkInDate: checkInTimestamp,
                 checkOutDate: checkOutTimestamp,
+                checkInTime: checkInTimeRaw,
+                checkOutTime: checkOutTimeRaw,
+                checkInTimeLabel,
+                checkOutTimeLabel,
                 roomRent: rent,
                 roomSubtotal: amounts.roomSubtotal,
                 discount,

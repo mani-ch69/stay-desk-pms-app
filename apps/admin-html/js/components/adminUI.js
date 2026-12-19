@@ -1,4 +1,4 @@
-import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-35';
+import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-39';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
 
 const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -312,8 +312,8 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                     <strong>${escapeRoomField(b.guestName || 'Guest')}</strong><br>
                     <small style="color:#666">${escapeRoomField(b.guestPhone || 'No contact')}</small>
                 </td>
-                <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
-                <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
+                <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}${b.checkInTimeLabel ? `<br><small style="color:#64748B;">${escapeRoomField(b.checkInTimeLabel)}</small>` : ''}</td>
+                <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}${b.checkOutTimeLabel ? `<br><small style="color:#64748B;">${escapeRoomField(b.checkOutTimeLabel)}</small>` : ''}</td>
                 <td>${escapeRoomField(b.roomType || b.roomCategoryId || 'Deluxe Room')}</td>
                 <td>${b.timestamp ? new Date(b.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
                 <td>${UI.badge(status)}</td>
@@ -436,7 +436,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                 <td><span class="ledger-room">${escapeHtml(booking.roomType || '—')}</span></td>
                 <td>
                     <div class="ledger-stay-dates">${formatDate(booking.checkInDate)} – ${formatDate(booking.checkOutDate)}</div>
-                    <small class="ledger-muted">${nights ? `${nights} night${nights === 1 ? '' : 's'}` : 'Dates not set'}</small>
+                    <small class="ledger-muted">${nights ? `${nights} night${nights === 1 ? '' : 's'}` : 'Dates not set'}${booking.checkInTimeLabel || booking.checkOutTimeLabel ? ` · ${escapeHtml(booking.checkInTimeLabel || '12:00 PM')} → ${escapeHtml(booking.checkOutTimeLabel || '12:00 PM')}` : ''}</small>
                 </td>
                 <td><span class="ledger-status ledger-status-${statusClass}">${escapeHtml(statusLabel)}</span></td>
                 <td>${formatCurrency(total)}</td>

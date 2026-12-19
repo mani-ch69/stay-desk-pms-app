@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-38">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-39">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -1006,15 +1006,25 @@
                 <!-- LEFT COLUMN: 01 STAY DETAILS -->
                 <div class="booking-col-left">
                     <section class="form-section-card booking-section" style="height: 100%; display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box;">
-                        <h3><span class="booking-section-number">01</span><span>Stay Details<small>Standard Check-in: 12:00 PM | Check-out: 12:00 PM</small></span></h3>
-                        <div class="form-row-flex booking-date-row" style="margin-bottom: 16px;">
+                        <h3><span class="booking-section-number">01</span><span>Stay Details<small>Choose check-in / check-out dates and times</small></span></h3>
+                        <div class="form-row-flex booking-date-row" style="display:grid; grid-template-columns: 1fr 130px; gap:12px; margin-bottom: 12px; align-items:end;">
                             <div class="form-group">
-                                <label for="mb-check-in">Check-in Date (12:00 PM)</label>
+                                <label for="mb-check-in">Check-in Date</label>
                                 <input type="text" id="mb-check-in" class="form-input-text" placeholder="Check-in date">
                             </div>
                             <div class="form-group">
-                                <label for="mb-check-out">Check-out Date (12:00 PM)</label>
+                                <label for="mb-check-in-time">Check-in Time</label>
+                                <input type="time" id="mb-check-in-time" class="form-input-text" value="12:00" onchange="calculateBookingTotal()">
+                            </div>
+                        </div>
+                        <div class="form-row-flex booking-date-row" style="display:grid; grid-template-columns: 1fr 130px 92px; gap:12px; margin-bottom: 16px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-check-out">Check-out Date</label>
                                 <input type="text" id="mb-check-out" class="form-input-text" placeholder="Check-out date">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-check-out-time">Check-out Time</label>
+                                <input type="time" id="mb-check-out-time" class="form-input-text" value="12:00" onchange="calculateBookingTotal()">
                             </div>
                             <div class="form-group booking-night-field">
                                 <label for="mb-nights">Nights</label>
@@ -1919,7 +1929,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-38"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-39"></script>
 </body>
 
 </html>
