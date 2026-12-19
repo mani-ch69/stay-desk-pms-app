@@ -133,7 +133,7 @@ function getRoomsBookedForDay(room, allBookings, dayStartMs, dayEndMs) {
     for (const b of (allBookings || [])) {
         if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) continue;
         const status = String(b?.status ?? 'BOOKED').trim().toUpperCase();
-        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(status)) continue;
+        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(status)) continue;
         // Prefer numeric checkInDate/checkOutDate timestamps (checkInTime/checkOutTime can be "HH:mm" strings!)
         const ci = normalizeBookingDateMs(b.checkInDate ?? b.checkIn ?? (typeof b.checkInTime === 'number' ? b.checkInTime : null));
         const co = normalizeBookingDateMs(b.checkOutDate ?? b.checkOut ?? (typeof b.checkOutTime === 'number' ? b.checkOutTime : null));

@@ -27,8 +27,8 @@ import {
     normalizeTaxSettings
 } from './utils/taxUtils.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
-import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=rates-suite-41';
-import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-41';
+import { bookingsFromValue, getRoomAvailableUnits, getBlockingBookingsForRoom } from './utils/availabilityUtils.js?v=rates-suite-43';
+import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-43';
 
 let allRooms = [];
 let allBookings = [];
@@ -1330,7 +1330,7 @@ function renderMonthlyCalendar() {
     const activeBookings = (allBookings || []).filter(b => {
         if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return false;
         const st = String(b.status ?? 'BOOKED').trim().toUpperCase();
-        return !['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st);
+        return !['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(st);
     }).map(b => {
         const inMs = Number(b.checkInDate) || 0;
         const outMs = Number(b.checkOutDate) || 0;
@@ -3484,6 +3484,7 @@ function bindGlobalFunctions() {
     };
 
     window.calculateBookingTotal = calculateBookingTotal;
+    window.refreshManualRoomAvailability = refreshManualRoomAvailability;
 
     window.toggleFullPay = () => {
         calculateBookingTotal();
@@ -3600,10 +3601,11 @@ function bindGlobalFunctions() {
             };
 
             const roomSnapshot = await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).once('value');
-            const currentRoom = roomSnapshot.val();
-            if (!currentRoom || currentRoom.isAvailable === false) {
+            const rawRoom = roomSnapshot.val();
+            if (!rawRoom || rawRoom.isAvailable === false) {
                 throw new Error('This room category is no longer available.');
             }
+            const currentRoom = { ...rawRoom, roomCategoryId: rawRoom.roomCategoryId || roomCategoryId };
             const bookingsRef = db.ref(`hotels/${hotelId}/bookings`);
             const latestSnap = await bookingsRef.once('value');
             const latestBookings = bookingsFromValue(latestSnap.val());
@@ -3614,7 +3616,19 @@ function bindGlobalFunctions() {
                 checkOutTimestamp
             );
             if (availableUnits < roomQuantity) {
-                throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.`);
+                const blockers = getBlockingBookingsForRoom(currentRoom, latestBookings, checkInTimestamp, checkOutTimestamp);
+                allBookings = latestBookings;
+                populateRoomSelectModal(mbRentManuallyEdited);
+                const details = blockers.length > 0
+                    ? '\n\nActive overlapping booking(s):\n' + blockers.map(b => {
+                        const fmt = ts => {
+                            const d = new Date(Number(ts));
+                            return Number.isNaN(d.getTime()) ? '?' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                        };
+                        return `• ${b.guestName || 'Guest'} (#${b.bookingNumber || b.id}) — ${String(b.status || 'BOOKED').toUpperCase()}, ${fmt(b.checkInDate)}–${fmt(b.checkOutDate)}, ${Math.max(1, Number(b.roomQuantity) || 1)} room(s)`;
+                    }).join('\n')
+                    : '';
+                throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.${details}`);
             }
 
             // Write directly to bookings/{bookingId} to avoid parent-node transaction conflicts & match DB rules
