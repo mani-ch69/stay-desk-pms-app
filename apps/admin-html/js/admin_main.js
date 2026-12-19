@@ -28,7 +28,7 @@ import {
 } from './utils/taxUtils.js?v=rates-suite-35';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=booking-actions-1';
-import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-35';
+import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-36';
 
 let allRooms = [];
 let allBookings = [];

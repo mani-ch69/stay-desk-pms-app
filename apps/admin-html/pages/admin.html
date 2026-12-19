@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-35">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-36">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -935,6 +935,26 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- EDIT / CONFIGURE RATE PLAN FULL-PAGE VIEW -->
+                <div id="ra-rp-edit-view" class="ra-rp-edit-shell hidden">
+                    <div class="ra-rp-edit-head">
+                        <h2 id="ra-rp-edit-title" class="ra-page-title">Edit a rate plan</h2>
+                        <button type="button" class="ra-outline-blue-btn" onclick="closeRaRatePlanModal()">Back</button>
+                    </div>
+
+                    <div class="ra-rp-edit-card">
+                        <input id="ra-rp-edit-idx" type="hidden" value="-1">
+                        <div id="ra-rp-edit-rows" class="ra-rp-edit-rows">
+                            <!-- 8 inline-editable summary rows injected by ratesAvailability.js -->
+                        </div>
+                        <p id="ra-rp-modal-status" class="rates-save-status" role="status" aria-live="polite" style="padding: 6px 0;"></p>
+                        <div class="ra-rp-edit-actions">
+                            <button type="button" class="ra-outline-blue-btn" onclick="closeRaRatePlanModal()">Go back</button>
+                            <button type="button" class="ra-blue-primary-btn" onclick="raSaveRatePlanModal()">Apply changes</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- SUB-TAB 4: PRICING PER GUEST -->
@@ -1851,95 +1871,12 @@
         </aside>
     </div>
 
-    <!-- Add / Edit Rate Plan Modal -->
-    <div id="ra-rate-plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-rp-modal-title">
-        <div class="modal-box ra-modal-box">
-            <div class="modal-head">
-                <h2 id="ra-rp-modal-title">Add new rate plan</h2>
-                <button type="button" class="close-btn" onclick="closeRaRatePlanModal()" aria-label="Close">&times;</button>
-            </div>
-            <div class="modal-content">
-                <input id="ra-rp-edit-idx" type="hidden" value="-1">
-                <div class="rates-form-grid">
-                    <div class="form-group" style="grid-column: 1 / -1;">
-                        <label for="ra-rp-name">Rate plan name</label>
-                        <input id="ra-rp-name" type="text" class="form-input-text" placeholder="e.g. Early booker rate plan (15+ days)">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-cancellation">Cancellation policy</label>
-                        <select id="ra-rp-cancellation" class="form-select">
-                            <option value="Flexible - 5 days">Flexible - 5 days</option>
-                            <option value="Flexible - 7 days">Flexible - 7 days</option>
-                            <option value="Flexible - 14 days">Flexible - 14 days</option>
-                            <option value="Flexible - 1 day">Flexible - 1 day</option>
-                            <option value="Non-refundable">Non-refundable</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-badge">Badge label</label>
-                        <select id="ra-rp-badge" class="form-select">
-                            <option value="Flexible">Flexible</option>
-                            <option value="Firm">Firm</option>
-                            <option value="Non-refundable">Non-refundable</option>
-                            <option value="Weekly stay">Weekly stay</option>
-                            <option value="Monthly stay">Monthly stay</option>
-                            <option value="Early booker">Early booker</option>
-                            <option value="Custom">Custom</option>
-                            <option value="Promo">Promo</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-price-mode">Pricing rule</label>
-                        <select id="ra-rp-price-mode" class="form-select" onchange="raToggleRpDiscountInput()">
-                            <option value="derived">Cheaper than Standard rate (%)</option>
-                            <option value="calendar">Managed by your Calendar</option>
-                        </select>
-                    </div>
-                    <div class="form-group" id="ra-rp-discount-wrap">
-                        <label for="ra-rp-discount">Discount vs Standard (%)</label>
-                        <input id="ra-rp-discount" type="number" min="0" max="80" step="1" class="form-input-text" value="10">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-meal-plan">Meal plan</label>
-                        <select id="ra-rp-meal-plan" class="form-select">
-                            <option value="No meals">No meals</option>
-                            <option value="Breakfast included">Breakfast included</option>
-                            <option value="Half board (Breakfast & Dinner)">Half board</option>
-                            <option value="Full board (All meals)">Full board</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-value-adds">Value adds</label>
-                        <input id="ra-rp-value-adds" type="text" class="form-input-text" placeholder="No value adds" value="No value adds">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-min-nights">Minimum length of stay (nights)</label>
-                        <input id="ra-rp-min-nights" type="number" min="1" step="1" class="form-input-text" value="1">
-                    </div>
-                    <div class="form-group">
-                        <label for="ra-rp-min-adv">Bookable advance days (0 = Any time)</label>
-                        <input id="ra-rp-min-adv" type="number" min="0" step="1" class="form-input-text" value="0">
-                    </div>
-                </div>
-                <div class="form-group" style="margin-top: 12px;">
-                    <label>Applicable room types</label>
-                    <div id="ra-rp-rooms-checks" class="ra-ocr-weekdays" style="margin-top:6px;"></div>
-                </div>
-                <p id="ra-rp-modal-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
-                <div class="ra-modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaRatePlanModal()">Cancel</button>
-                    <button type="button" class="ra-blue-primary-btn" onclick="raSaveRatePlanModal()">Save rate plan</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Availability Settings Modal -->
-    <div id="ra-availability-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-avail-settings-title">
-        <div class="modal-box ra-modal-box">
-            <div class="modal-head">
+    <div id="ra-availability-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ra-avail-settings-title" onclick="if(event.target===this) closeRaAvailabilitySettings()">
+        <div class="modal-container ra-modal-box">
+            <div class="modal-header">
                 <h2 id="ra-avail-settings-title">Availability Settings</h2>
-                <button type="button" class="close-btn" onclick="closeRaAvailabilitySettings()" aria-label="Close">&times;</button>
+                <button type="button" class="modal-close" onclick="closeRaAvailabilitySettings()" aria-label="Close">&times;</button>
             </div>
             <div class="modal-content">
                 <div class="rates-form-grid">
@@ -1982,7 +1919,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-35"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-36"></script>
 </body>
 
 </html>

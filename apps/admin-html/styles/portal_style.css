@@ -5773,6 +5773,92 @@ body.ra-drawer-open {
     .ra-rp-tpl-action { justify-content: flex-start; }
 }
 
+/* ============================================================================
+   EDIT A RATE PLAN FULL-PAGE VIEW (Booking.com 8-row summary card)
+   ============================================================================ */
+.ra-rp-edit-shell {
+    max-width: 960px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 4px 0 32px;
+}
+
+.ra-rp-edit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.ra-rp-edit-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 3px;
+    padding: 8px 24px 24px;
+    max-width: 720px;
+}
+
+.ra-rp-edit-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.ra-rp-edit-row {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: start;
+    padding: 20px 0;
+    border-bottom: 1px solid #E5E7EB;
+}
+
+.ra-rp-edit-label {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #0F172A;
+    padding-top: 4px;
+}
+
+.ra-rp-edit-val {
+    font-size: 0.84rem;
+    color: #334155;
+    padding-top: 4px;
+}
+
+.ra-rp-inline-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.ra-rp-edit-btn-col {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.ra-rp-row-edit-btn {
+    min-width: 58px;
+    padding: 6px 14px;
+}
+
+.ra-rp-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+@media (max-width: 640px) {
+    .ra-rp-edit-row {
+        grid-template-columns: 1fr auto;
+        gap: 8px 12px;
+    }
+    .ra-rp-edit-label { grid-column: 1 / -1; }
+    .ra-rp-edit-card { padding: 6px 16px 20px; }
+}
+
 .auth-password-label-row {
     display: flex;
     justify-content: space-between;

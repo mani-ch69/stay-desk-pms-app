@@ -1262,102 +1262,198 @@ export function createRatesAvailabilityController(ctx) {
         }
     };
 
+    // Draft state for full-page Edit a rate plan view (matching Booking.com layout)
+    let rpDraft = null;
+    let rpEditIdx = -1;
+    let rpEditReturnTo = 'list'; // 'list' | 'add'
+    let rpActiveEditField = null; // 'policy' | 'meals' | 'valueAdds' | 'minStay' | 'bookable' | 'price' | 'rooms' | 'name' | null
+
     const showAddRatePlanView = () => {
+        rpActiveEditField = null;
         document.getElementById('ra-rp-list-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-edit-view')?.classList.add('hidden');
         document.getElementById('ra-rp-add-view')?.classList.remove('hidden');
     };
 
     const hideAddRatePlanView = () => {
+        rpActiveEditField = null;
         document.getElementById('ra-rp-add-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-edit-view')?.classList.add('hidden');
         document.getElementById('ra-rp-list-view')?.classList.remove('hidden');
     };
 
-    const openRatePlanModal = (editIdx = -1, preset = null) => {
-        const modal = document.getElementById('ra-rate-plan-modal');
-        if (!modal) return;
-        const plans = getRatePlans();
-        const plan = editIdx >= 0 ? plans[editIdx] : preset;
+    const renderRpEditView = () => {
+        const container = document.getElementById('ra-rp-edit-rows');
+        if (!container || !rpDraft) return;
         const rooms = getRooms();
+        const allRoomNames = rooms.map((r, i) => getRoomDisplayName(r, i));
+        const selectedRooms = new Set(Array.isArray(rpDraft.roomTypes) && rpDraft.roomTypes.length > 0 ? rpDraft.roomTypes : allRoomNames);
 
-        document.getElementById('ra-rp-edit-idx').value = String(editIdx);
-        document.getElementById('ra-rp-modal-title').textContent = editIdx >= 0
-            ? 'Edit rate plan'
-            : (preset?.title || 'Add new rate plan');
-        document.getElementById('ra-rp-name').value = plan?.name || '';
-        document.getElementById('ra-rp-cancellation').value = plan?.cancellationPolicy || 'Flexible - 5 days';
-        document.getElementById('ra-rp-badge').value = plan?.badge || 'Flexible';
-        document.getElementById('ra-rp-price-mode').value = plan?.isDefault ? 'calendar' : (plan?.priceMode || 'derived');
-        document.getElementById('ra-rp-discount').value = String(plan?.discountPct ?? 10);
-        document.getElementById('ra-rp-meal-plan').value = plan?.mealPlan || 'No meals';
-        document.getElementById('ra-rp-value-adds').value = plan?.valueAdds || 'No value adds';
-        document.getElementById('ra-rp-min-nights').value = String(plan?.minNights ?? 1);
-        document.getElementById('ra-rp-min-adv').value = String(plan?.minAdvanceDays ?? 0);
-        document.getElementById('ra-rp-modal-status').textContent = '';
+        const summaryRooms = selectedRooms.size > 0 ? [...selectedRooms].join(', ') : (allRoomNames.length > 0 ? allRoomNames.join(', ') : 'All room types');
+        const summaryMinStay = rpDraft.minNights > 1 ? `${rpDraft.minNights} nights minimum` : 'No minimum length of stay';
+        const summaryBookable = rpDraft.minAdvanceDays > 0 ? `${rpDraft.minAdvanceDays} days or more before check-in` : 'Any time';
+        const summaryPrice = (rpDraft.isDefault || rpDraft.priceMode === 'calendar')
+            ? 'Managed by your Calendar'
+            : `${rpDraft.discountPct}% cheaper than Standard rate`;
 
-        const priceModeEl = document.getElementById('ra-rp-price-mode');
-        priceModeEl.disabled = Boolean(editIdx >= 0 && plans[editIdx]?.isDefault);
-        toggleRpDiscountInput();
+        const rowHtml = (fieldKey, label, valueText, editorHtml) => {
+            const isEditing = rpActiveEditField === fieldKey;
+            return `
+                <div class="ra-rp-edit-row ${isEditing ? 'is-editing' : ''}">
+                    <div class="ra-rp-edit-label">${label}</div>
+                    <div class="ra-rp-edit-val">
+                        ${isEditing ? editorHtml : `<span>${escapeHtml(valueText)}</span>`}
+                    </div>
+                    <div class="ra-rp-edit-btn-col">
+                        <button type="button" class="ra-outline-blue-btn ra-rp-row-edit-btn"
+                            onclick="raToggleRpEditField('${fieldKey}')">
+                            ${isEditing ? 'Done' : 'Edit'}
+                        </button>
+                    </div>
+                </div>`;
+        };
 
-        const selectedRoomTypes = new Set((editIdx >= 0 ? plan?.roomTypes : null) || rooms.map((r, i) => getRoomDisplayName(r, i)));
-        const checksEl = document.getElementById('ra-rp-rooms-checks');
-        if (checksEl) {
-            checksEl.innerHTML = rooms.length > 0
-                ? rooms.map((r, i) => {
-                    const rn = getRoomDisplayName(r, i);
-                    return `<label><input type="checkbox" class="ra-rp-room-cb" value="${escapeHtml(rn)}" ${selectedRoomTypes.has(rn) ? 'checked' : ''}> ${escapeHtml(rn)}</label>`;
-                }).join('')
-                : `<span class="ra-muted-note">Applies to all room types</span>`;
+        const policyOptions = ['Flexible - 5 days', 'Flexible - 7 days', 'Flexible - 14 days', 'Flexible - 1 day', 'Non-refundable'];
+        const badgeOptions = ['Flexible', 'Firm', 'Non-refundable', 'Weekly stay', 'Monthly stay', 'Early booker', 'Custom', 'Promo'];
+        const mealOptions = ['No meals', 'Breakfast included', 'Half board (Breakfast & Dinner)', 'Full board (All meals)'];
+
+        container.innerHTML = [
+            rowHtml('policy', 'Policy', rpDraft.cancellationPolicy, `
+                <div class="ra-rp-inline-group">
+                    <select class="ra-bulk-select" onchange="raUpdateRpDraft('cancellationPolicy', this.value)">
+                        ${policyOptions.map(o => `<option value="${escapeHtml(o)}" ${rpDraft.cancellationPolicy === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+                    </select>
+                    <select class="ra-bulk-select" onchange="raUpdateRpDraft('badge', this.value)">
+                        ${badgeOptions.map(o => `<option value="${escapeHtml(o)}" ${rpDraft.badge === o ? 'selected' : ''}>Badge: ${escapeHtml(o)}</option>`).join('')}
+                    </select>
+                </div>`),
+            rowHtml('meals', 'Meals', rpDraft.mealPlan, `
+                <select class="ra-bulk-select" style="max-width:300px;" onchange="raUpdateRpDraft('mealPlan', this.value)">
+                    ${mealOptions.map(o => `<option value="${escapeHtml(o)}" ${rpDraft.mealPlan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+                </select>`),
+            rowHtml('valueAdds', 'Value adds', rpDraft.valueAdds || 'No value adds', `
+                <input type="text" class="ra-bulk-date-input" style="max-width:340px;"
+                    value="${escapeHtml(rpDraft.valueAdds || '')}"
+                    placeholder="e.g. Free airport pickup, welcome drink"
+                    oninput="raUpdateRpDraft('valueAdds', this.value)">`),
+            rowHtml('minStay', 'Minimum Stay', summaryMinStay, `
+                <div class="ra-rp-inline-group">
+                    <input type="number" min="1" max="365" step="1" class="ra-bulk-date-input" style="max-width:120px;"
+                        value="${escapeHtml(rpDraft.minNights)}"
+                        oninput="raUpdateRpDraft('minNights', this.value)">
+                    <span class="ra-muted-note">nights (1 = No minimum)</span>
+                </div>`),
+            rowHtml('bookable', 'Bookable', summaryBookable, `
+                <div class="ra-rp-inline-group">
+                    <input type="number" min="0" max="365" step="1" class="ra-bulk-date-input" style="max-width:120px;"
+                        value="${escapeHtml(rpDraft.minAdvanceDays)}"
+                        oninput="raUpdateRpDraft('minAdvanceDays', this.value)">
+                    <span class="ra-muted-note">days before check-in (0 = Any time)</span>
+                </div>`),
+            rowHtml('price', 'Price', summaryPrice, rpDraft.isDefault ? `
+                <span class="ra-muted-note">Standard rate price is always managed by your Calendar.</span>` : `
+                <div class="ra-rp-inline-group">
+                    <select class="ra-bulk-select" style="max-width:240px;" onchange="raUpdateRpDraft('priceMode', this.value)">
+                        <option value="derived" ${rpDraft.priceMode !== 'calendar' ? 'selected' : ''}>Cheaper than Standard rate (%)</option>
+                        <option value="calendar" ${rpDraft.priceMode === 'calendar' ? 'selected' : ''}>Managed by your Calendar</option>
+                    </select>
+                    ${rpDraft.priceMode !== 'calendar' ? `
+                        <div class="ra-bulk-combo-input" style="width:110px;">
+                            <input type="number" min="0" max="80" step="1" value="${escapeHtml(rpDraft.discountPct)}"
+                                oninput="raUpdateRpDraft('discountPct', this.value)">
+                            <span class="ra-bulk-input-suffix">%</span>
+                        </div>` : ''}
+                </div>`),
+            rowHtml('rooms', 'Rooms', summaryRooms, allRoomNames.length > 0 ? `
+                <div class="ra-ocr-weekdays">
+                    ${allRoomNames.map(rn => `
+                        <label><input type="checkbox" ${selectedRooms.has(rn) ? 'checked' : ''}
+                            onchange="raToggleRpDraftRoom('${escapeHtml(rn)}', this.checked)"> ${escapeHtml(rn)}</label>`).join('')}
+                </div>` : `<span class="ra-muted-note">Applies to all room types</span>`),
+            rowHtml('name', 'Rate plan name', rpDraft.name || '—', `
+                <input type="text" class="ra-bulk-date-input" style="max-width:340px;"
+                    value="${escapeHtml(rpDraft.name || '')}"
+                    placeholder="e.g. Early booker rate plan (15+ days)"
+                    oninput="raUpdateRpDraft('name', this.value)">`)
+        ].join('');
+    };
+
+    const openRatePlanModal = (editIdx = -1, preset = null) => {
+        const plans = getRatePlans();
+        const source = editIdx >= 0 ? plans[editIdx] : preset;
+        const rooms = getRooms();
+        const allRoomNames = rooms.map((r, i) => getRoomDisplayName(r, i));
+
+        rpEditIdx = editIdx;
+        rpEditReturnTo = editIdx >= 0 ? 'list' : 'add';
+        rpActiveEditField = editIdx < 0 && !source?.name ? 'name' : null;
+        rpDraft = {
+            id: editIdx >= 0 ? source.id : `rp_${Date.now()}`,
+            code: editIdx >= 0 ? source.code : stableHashCode((source?.name || 'plan') + Date.now()),
+            name: source?.name || '',
+            badge: source?.badge || 'Flexible',
+            cancellationPolicy: source?.cancellationPolicy || 'Flexible - 5 days',
+            priceMode: source?.isDefault ? 'calendar' : (source?.priceMode || 'derived'),
+            discountPct: source?.isDefault ? 0 : (Number(source?.discountPct) || 0),
+            mealPlan: source?.mealPlan || 'No meals',
+            valueAdds: source?.valueAdds || 'No value adds',
+            minNights: Math.max(1, Number(source?.minNights) || 1),
+            minAdvanceDays: Math.max(0, Number(source?.minAdvanceDays) || 0),
+            roomTypes: Array.isArray(source?.roomTypes) && source.roomTypes.length > 0 ? [...source.roomTypes] : allRoomNames,
+            isActive: true,
+            isDefault: Boolean(editIdx >= 0 && source?.isDefault === true)
+        };
+
+        const titleEl = document.getElementById('ra-rp-edit-title');
+        if (titleEl) titleEl.textContent = editIdx >= 0 ? 'Edit a rate plan' : (preset?.title || 'Add a new rate plan');
+        const statusEl = document.getElementById('ra-rp-modal-status');
+        if (statusEl) statusEl.textContent = '';
+
+        document.getElementById('ra-rp-list-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-add-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-edit-view')?.classList.remove('hidden');
+        renderRpEditView();
+    };
+
+    const closeRatePlanEditView = () => {
+        rpActiveEditField = null;
+        document.getElementById('ra-rp-edit-view')?.classList.add('hidden');
+        if (rpEditReturnTo === 'add') {
+            document.getElementById('ra-rp-add-view')?.classList.remove('hidden');
+        } else {
+            document.getElementById('ra-rp-list-view')?.classList.remove('hidden');
         }
-
-        modal.classList.remove('hidden');
     };
 
-    const toggleRpDiscountInput = () => {
-        const mode = document.getElementById('ra-rp-price-mode')?.value;
-        document.getElementById('ra-rp-discount-wrap')?.classList.toggle('hidden', mode === 'calendar');
-    };
+    const toggleRpDiscountInput = () => {};
 
     const saveRatePlanModal = async () => {
-        const editIdx = Number(document.getElementById('ra-rp-edit-idx')?.value ?? -1);
-        const name = document.getElementById('ra-rp-name')?.value.trim() || '';
+        if (!rpDraft) return;
         const statusEl = document.getElementById('ra-rp-modal-status');
+        const name = String(rpDraft.name || '').trim();
         if (!name) {
+            rpActiveEditField = 'name';
+            renderRpEditView();
             if (statusEl) statusEl.textContent = 'Please enter a rate plan name.';
             return;
         }
 
-        const cancellationPolicy = document.getElementById('ra-rp-cancellation')?.value || 'Flexible - 5 days';
-        const badge = document.getElementById('ra-rp-badge')?.value || 'Flexible';
-        const priceMode = document.getElementById('ra-rp-price-mode')?.value || 'derived';
-        const discountPct = priceMode === 'calendar' ? 0 : Math.max(0, Math.min(80, Number(document.getElementById('ra-rp-discount')?.value) || 0));
-        const mealPlan = document.getElementById('ra-rp-meal-plan')?.value || 'No meals';
-        const valueAdds = document.getElementById('ra-rp-value-adds')?.value.trim() || 'No value adds';
-        const minNights = Math.max(1, Math.round(Number(document.getElementById('ra-rp-min-nights')?.value) || 1));
-        const minAdvanceDays = Math.max(0, Math.round(Number(document.getElementById('ra-rp-min-adv')?.value) || 0));
-        const roomTypes = [...document.querySelectorAll('.ra-rp-room-cb:checked')].map(el => el.value);
-
-        const plans = getRatePlans();
-        const isDefault = editIdx >= 0 && plans[editIdx]?.isDefault === true;
         const nextPlan = {
-            id: editIdx >= 0 ? plans[editIdx].id : `rp_${Date.now()}`,
-            code: editIdx >= 0 ? plans[editIdx].code : stableHashCode(name + Date.now()),
+            ...rpDraft,
             name,
-            badge,
-            cancellationPolicy,
-            refundable: !cancellationPolicy.toLowerCase().includes('non-refundable'),
-            priceMode: isDefault ? 'calendar' : priceMode,
-            discountPct: isDefault ? 0 : discountPct,
-            mealPlan,
-            valueAdds,
-            minNights,
-            minAdvanceDays,
-            roomTypes,
-            isActive: true,
-            isDefault
+            valueAdds: String(rpDraft.valueAdds || '').trim() || 'No value adds',
+            refundable: !String(rpDraft.cancellationPolicy || '').toLowerCase().includes('non-refundable'),
+            priceMode: rpDraft.isDefault ? 'calendar' : rpDraft.priceMode,
+            discountPct: rpDraft.isDefault || rpDraft.priceMode === 'calendar'
+                ? 0
+                : Math.max(0, Math.min(80, Number(rpDraft.discountPct) || 0)),
+            minNights: Math.max(1, Math.round(Number(rpDraft.minNights) || 1)),
+            minAdvanceDays: Math.max(0, Math.round(Number(rpDraft.minAdvanceDays) || 0))
         };
 
+        const plans = getRatePlans();
         const updated = [...plans];
-        if (editIdx >= 0) updated[editIdx] = nextPlan;
+        if (rpEditIdx >= 0) updated[rpEditIdx] = nextPlan;
         else updated.push(nextPlan);
 
         const hotelId = ctx.getHotelId?.();
@@ -1367,9 +1463,8 @@ export function createRatesAvailabilityController(ctx) {
         try {
             await db.ref(`hotels/${hotelId}/property_config/ratePlans`).set(updated);
             state.expandedRatePlans.add(nextPlan.id);
-            document.getElementById('ra-rate-plan-modal')?.classList.add('hidden');
             hideAddRatePlanView();
-            showToast(editIdx >= 0 ? 'Rate plan updated.' : 'New rate plan created.');
+            showToast(rpEditIdx >= 0 ? 'Rate plan updated.' : 'New rate plan created.');
             renderRatePlans();
         } catch (err) {
             if (statusEl) statusEl.textContent = `Save failed: ${err.message}`;
@@ -2022,7 +2117,30 @@ export function createRatesAvailabilityController(ctx) {
             openRatePlanModal(-1, preset);
         };
         window.openRaRatePlanModal = (idx) => openRatePlanModal(idx, null);
-        window.closeRaRatePlanModal = () => document.getElementById('ra-rate-plan-modal')?.classList.add('hidden');
+        window.closeRaRatePlanModal = closeRatePlanEditView;
+        window.raToggleRpEditField = (fieldKey) => {
+            rpActiveEditField = rpActiveEditField === fieldKey ? null : fieldKey;
+            renderRpEditView();
+        };
+        window.raUpdateRpDraft = (field, val) => {
+            if (!rpDraft) return;
+            if (field === 'minNights') rpDraft.minNights = Math.max(1, Number(val) || 1);
+            else if (field === 'minAdvanceDays') rpDraft.minAdvanceDays = Math.max(0, Number(val) || 0);
+            else if (field === 'discountPct') rpDraft.discountPct = Math.max(0, Math.min(80, Number(val) || 0));
+            else if (field === 'priceMode') {
+                rpDraft.priceMode = val;
+                renderRpEditView();
+            } else {
+                rpDraft[field] = val;
+            }
+        };
+        window.raToggleRpDraftRoom = (roomName, checked) => {
+            if (!rpDraft) return;
+            const set = new Set(Array.isArray(rpDraft.roomTypes) ? rpDraft.roomTypes : []);
+            if (checked) set.add(roomName);
+            else set.delete(roomName);
+            rpDraft.roomTypes = [...set];
+        };
         window.raToggleRpDiscountInput = toggleRpDiscountInput;
         window.raSaveRatePlanModal = saveRatePlanModal;
         window.raDeleteRatePlan = deleteRatePlan;
