@@ -1,5 +1,5 @@
 export const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAYLLHaBBfqjoyG5mwZ_0VxVmMJttQBCEY",
+    apiKey: "AIzaSyAYlLHaBBfqjoyG5mwZ_0VxVmMJttQBCEY",
     authDomain: "stay-desk-pms-app.firebaseapp.com",
     databaseURL: "https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app",
     projectId: "stay-desk-pms-app",

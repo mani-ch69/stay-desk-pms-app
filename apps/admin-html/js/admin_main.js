@@ -12,7 +12,7 @@ import {
     signInAnonymously,
     sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-29';
+} from './services/firebaseService.js?v=rates-suite-30';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=apk-redesign-22';
+} from './components/adminUI.js?v=rates-suite-30';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
