@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-33">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-34">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -821,7 +821,8 @@
 
             <!-- SUB-TAB 3: RATE PLANS -->
             <div id="rates-sub-rate-plans" class="rates-sub-pane hidden">
-                <div class="ra-rp-shell">
+                <!-- LIST VIEW -->
+                <div id="ra-rp-list-view" class="ra-rp-shell">
                     <div class="ra-rp-header">
                         <h2 class="ra-page-title">Rate Plans</h2>
                         <p class="ra-page-subtitle">
@@ -832,7 +833,7 @@
 
                     <div class="ra-rp-panel">
                         <div class="ra-rp-toolbar">
-                            <button type="button" class="ra-blue-primary-btn" onclick="openRaRatePlanModal(-1)">Add new rate plan</button>
+                            <button type="button" class="ra-blue-primary-btn" onclick="raShowAddRatePlanView()">Add new rate plan</button>
                             <div class="ra-rp-period-wrap">
                                 <span>Show cancellations and net revenue for last:</span>
                                 <div class="ra-segmented-pills" role="group" aria-label="Revenue stats timeframe">
@@ -848,6 +849,90 @@
                             <!-- Accordion table injected by ratesAvailability.js -->
                         </div>
                         <p id="rp-save-status" class="rates-save-status" role="status" aria-live="polite" style="padding: 8px 18px;"></p>
+                    </div>
+                </div>
+
+                <!-- ADD A NEW RATE PLAN TEMPLATE PICKER -->
+                <div id="ra-rp-add-view" class="ra-rp-add-shell hidden">
+                    <div class="ra-rp-add-head">
+                        <h2 class="ra-page-title">Add a new rate plan</h2>
+                        <button type="button" class="ra-outline-blue-btn" onclick="raHideAddRatePlanView()">Back</button>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3>Increase bookings and reduce cancellations</h3>
+                            <p>These rate plans will give you a solid foundation for your pricing strategy.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Flexible</div>
+                                <div class="ra-rp-tpl-desc">Let guests cancel for free, and they'll boost your bookings and revenue</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('flexible')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Firm</div>
+                                <div class="ra-rp-tpl-desc">Strengthen your competitive edge without having to worry about last-minute cancellations with this 14-day cancellation policy</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('firm')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Non-refundable</div>
+                                <div class="ra-rp-tpl-desc">Reduce cancellations by attracting guests who are sure of their dates</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('non_refundable')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3 class="is-bold">Attract a wider range of guests</h3>
+                            <p>After establishing your foundation, these rate plans can help you build on it and make your property more appealing to high-value user groups.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Weekly</div>
+                                <div class="ra-rp-tpl-desc">Stand out to guests looking to stay longer than 1 week</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('weekly')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Monthly</div>
+                                <div class="ra-rp-tpl-desc">Earn more stable income from guests who stay 28+ nights</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('monthly')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Early booker</div>
+                                <div class="ra-rp-tpl-desc">Get more bookings earlier by attracting guests who plan ahead</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('early_booker')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3 class="is-bold">Custom plan</h3>
+                            <p>Set up a rate plan tailored to your property and business goals.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Custom</div>
+                                <div class="ra-rp-tpl-desc">Customize a rate plan to suit your needs</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('custom')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1783,6 +1868,7 @@
                         <select id="ra-rp-cancellation" class="form-select">
                             <option value="Flexible - 5 days">Flexible - 5 days</option>
                             <option value="Flexible - 7 days">Flexible - 7 days</option>
+                            <option value="Flexible - 14 days">Flexible - 14 days</option>
                             <option value="Flexible - 1 day">Flexible - 1 day</option>
                             <option value="Non-refundable">Non-refundable</option>
                         </select>
@@ -1791,9 +1877,12 @@
                         <label for="ra-rp-badge">Badge label</label>
                         <select id="ra-rp-badge" class="form-select">
                             <option value="Flexible">Flexible</option>
-                            <option value="Early booker">Early booker</option>
+                            <option value="Firm">Firm</option>
                             <option value="Non-refundable">Non-refundable</option>
                             <option value="Weekly stay">Weekly stay</option>
+                            <option value="Monthly stay">Monthly stay</option>
+                            <option value="Early booker">Early booker</option>
+                            <option value="Custom">Custom</option>
                             <option value="Promo">Promo</option>
                         </select>
                     </div>
@@ -1891,7 +1980,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-33"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-34"></script>
 </body>
 
 </html>

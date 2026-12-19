@@ -5688,6 +5688,91 @@ body.ra-drawer-open {
     .ra-bulk-price-row { grid-template-columns: 1fr; }
 }
 
+/* ============================================================================
+   ADD A NEW RATE PLAN TEMPLATE PICKER (Booking.com style)
+   ============================================================================ */
+.ra-rp-add-shell {
+    max-width: 1040px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 4px 0 28px;
+}
+
+.ra-rp-add-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.ra-rp-tpl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ra-rp-tpl-group-head h3 {
+    margin: 0 0 3px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #1E293B;
+}
+.ra-rp-tpl-group-head h3.is-bold {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+.ra-rp-tpl-group-head p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #475569;
+}
+
+.ra-rp-tpl-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.ra-rp-tpl-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr) auto;
+    gap: 24px;
+    align-items: center;
+    padding: 24px 28px;
+    border-bottom: 1px solid #E5E7EB;
+}
+.ra-rp-tpl-row:last-child { border-bottom: none; }
+.ra-rp-tpl-row:hover { background: #FAFBFD; }
+
+.ra-rp-tpl-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.ra-rp-tpl-desc {
+    font-size: 0.84rem;
+    color: #334155;
+    line-height: 1.45;
+}
+
+.ra-rp-tpl-action {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+    .ra-rp-tpl-row {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 18px 20px;
+    }
+    .ra-rp-tpl-action { justify-content: flex-start; }
+}
+
 .auth-password-label-row {
     display: flex;
     justify-content: space-between;

@@ -1175,15 +1175,114 @@ export function createRatesAvailabilityController(ctx) {
             ${rowsHtml}`;
     };
 
-    const openRatePlanModal = (editIdx = -1) => {
+    const RATE_PLAN_TEMPLATES = {
+        flexible: {
+            title: 'Add Flexible rate plan',
+            name: 'Flexible rate',
+            cancellationPolicy: 'Flexible - 5 days',
+            badge: 'Flexible',
+            priceMode: 'calendar',
+            discountPct: 0,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 1,
+            minAdvanceDays: 0
+        },
+        firm: {
+            title: 'Add Firm rate plan',
+            name: 'Firm rate (14 days)',
+            cancellationPolicy: 'Flexible - 14 days',
+            badge: 'Firm',
+            priceMode: 'derived',
+            discountPct: 5,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 1,
+            minAdvanceDays: 0
+        },
+        non_refundable: {
+            title: 'Add Non-refundable rate plan',
+            name: 'Non-refundable rate',
+            cancellationPolicy: 'Non-refundable',
+            badge: 'Non-refundable',
+            priceMode: 'derived',
+            discountPct: 10,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 1,
+            minAdvanceDays: 0
+        },
+        weekly: {
+            title: 'Add Weekly rate plan',
+            name: 'Weekly rate plan (7+ nights)',
+            cancellationPolicy: 'Flexible - 5 days',
+            badge: 'Weekly stay',
+            priceMode: 'derived',
+            discountPct: 15,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 7,
+            minAdvanceDays: 0
+        },
+        monthly: {
+            title: 'Add Monthly rate plan',
+            name: 'Monthly rate plan (28+ nights)',
+            cancellationPolicy: 'Flexible - 7 days',
+            badge: 'Monthly stay',
+            priceMode: 'derived',
+            discountPct: 25,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 28,
+            minAdvanceDays: 0
+        },
+        early_booker: {
+            title: 'Add Early booker rate plan',
+            name: 'Early booker rate plan (15+ days)',
+            cancellationPolicy: 'Flexible - 5 days',
+            badge: 'Early booker',
+            priceMode: 'derived',
+            discountPct: 10,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 1,
+            minAdvanceDays: 15
+        },
+        custom: {
+            title: 'Create custom rate plan',
+            name: '',
+            cancellationPolicy: 'Flexible - 5 days',
+            badge: 'Custom',
+            priceMode: 'derived',
+            discountPct: 10,
+            mealPlan: 'No meals',
+            valueAdds: 'No value adds',
+            minNights: 1,
+            minAdvanceDays: 0
+        }
+    };
+
+    const showAddRatePlanView = () => {
+        document.getElementById('ra-rp-list-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-add-view')?.classList.remove('hidden');
+    };
+
+    const hideAddRatePlanView = () => {
+        document.getElementById('ra-rp-add-view')?.classList.add('hidden');
+        document.getElementById('ra-rp-list-view')?.classList.remove('hidden');
+    };
+
+    const openRatePlanModal = (editIdx = -1, preset = null) => {
         const modal = document.getElementById('ra-rate-plan-modal');
         if (!modal) return;
         const plans = getRatePlans();
-        const plan = editIdx >= 0 ? plans[editIdx] : null;
+        const plan = editIdx >= 0 ? plans[editIdx] : preset;
         const rooms = getRooms();
 
         document.getElementById('ra-rp-edit-idx').value = String(editIdx);
-        document.getElementById('ra-rp-modal-title').textContent = plan ? 'Edit rate plan' : 'Add new rate plan';
+        document.getElementById('ra-rp-modal-title').textContent = editIdx >= 0
+            ? 'Edit rate plan'
+            : (preset?.title || 'Add new rate plan');
         document.getElementById('ra-rp-name').value = plan?.name || '';
         document.getElementById('ra-rp-cancellation').value = plan?.cancellationPolicy || 'Flexible - 5 days';
         document.getElementById('ra-rp-badge').value = plan?.badge || 'Flexible';
@@ -1196,10 +1295,10 @@ export function createRatesAvailabilityController(ctx) {
         document.getElementById('ra-rp-modal-status').textContent = '';
 
         const priceModeEl = document.getElementById('ra-rp-price-mode');
-        priceModeEl.disabled = Boolean(plan?.isDefault);
+        priceModeEl.disabled = Boolean(editIdx >= 0 && plans[editIdx]?.isDefault);
         toggleRpDiscountInput();
 
-        const selectedRoomTypes = new Set(plan?.roomTypes || rooms.map((r, i) => getRoomDisplayName(r, i)));
+        const selectedRoomTypes = new Set((editIdx >= 0 ? plan?.roomTypes : null) || rooms.map((r, i) => getRoomDisplayName(r, i)));
         const checksEl = document.getElementById('ra-rp-rooms-checks');
         if (checksEl) {
             checksEl.innerHTML = rooms.length > 0
@@ -1269,6 +1368,7 @@ export function createRatesAvailabilityController(ctx) {
             await db.ref(`hotels/${hotelId}/property_config/ratePlans`).set(updated);
             state.expandedRatePlans.add(nextPlan.id);
             document.getElementById('ra-rate-plan-modal')?.classList.add('hidden');
+            hideAddRatePlanView();
             showToast(editIdx >= 0 ? 'Rate plan updated.' : 'New rate plan created.');
             renderRatePlans();
         } catch (err) {
@@ -1915,7 +2015,13 @@ export function createRatesAvailabilityController(ctx) {
             else state.expandedRatePlans.add(id);
             renderRatePlans();
         };
-        window.openRaRatePlanModal = openRatePlanModal;
+        window.raShowAddRatePlanView = showAddRatePlanView;
+        window.raHideAddRatePlanView = hideAddRatePlanView;
+        window.raSelectRatePlanTemplate = (tplKey) => {
+            const preset = RATE_PLAN_TEMPLATES[tplKey] || RATE_PLAN_TEMPLATES.custom;
+            openRatePlanModal(-1, preset);
+        };
+        window.openRaRatePlanModal = (idx) => openRatePlanModal(idx, null);
         window.closeRaRatePlanModal = () => document.getElementById('ra-rate-plan-modal')?.classList.add('hidden');
         window.raToggleRpDiscountInput = toggleRpDiscountInput;
         window.raSaveRatePlanModal = saveRatePlanModal;
