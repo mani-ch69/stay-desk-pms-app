@@ -1284,9 +1284,23 @@ body {
     font-weight: 600;
 }
 
+.booking-phone-combo {
+    display: grid;
+    grid-template-columns: 98px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.booking-phone-combo .form-select {
+    padding-left: 8px;
+    padding-right: 22px;
+    font-weight: 600;
+}
+
 .booking-payment-summary {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
     gap: 12px;
     padding: 14px;
     border-radius: 10px;
@@ -1295,6 +1309,36 @@ body {
 
 .booking-payment-summary .form-group {
     margin: 0;
+}
+
+.booking-remaining-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 6px;
+}
+
+.booking-remaining-head > label:first-child {
+    margin: 0 !important;
+}
+
+.booking-full-pay-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 !important;
+    color: #1e40af;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.booking-full-pay-inline input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
 }
 
 .booking-payment-summary .form-input-text {
@@ -1351,8 +1395,16 @@ body {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
+    .booking-guest-top-row {
+        grid-template-columns: 1fr !important;
+    }
+
     .booking-night-field {
         grid-column: 1 / -1;
+    }
+
+    .booking-date-range-row {
+        grid-template-columns: 1fr !important;
     }
 
     .booking-payment-summary {

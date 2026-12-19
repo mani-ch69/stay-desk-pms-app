@@ -45,6 +45,7 @@ let calSelectedEnd = '';
 let activeRatesTool = 'calendar';
 let ratesAvailabilityController = null;
 let mbRentManuallyEdited = false;
+let mbDateRangePicker = null;
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
@@ -349,24 +350,38 @@ window.onload = () => {
     console.log("Stay Desk Admin Portal Initializing...");
 
     if (window.flatpickr) {
-        flatpickr("#mb-check-in", {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        const ciHidden = document.getElementById('mb-check-in');
+        const coHidden = document.getElementById('mb-check-out');
+        if (ciHidden) ciHidden.value = formatDateKeyLocal(today);
+        if (coHidden) coHidden.value = formatDateKeyLocal(tomorrow);
+
+        mbDateRangePicker = flatpickr("#mb-date-range", {
+            mode: "range",
             dateFormat: "Y-m-d",
             minDate: "today",
-            defaultDate: "today",
-            onChange: () => {
-                mbRentManuallyEdited = false;
-                refreshManualRoomAvailability();
-                calculateBookingTotal();
-            }
-        });
-        flatpickr("#mb-check-out", {
-            dateFormat: "Y-m-d",
-            minDate: "today",
-            defaultDate: new Date().setDate(new Date().getDate() + 1),
-            onChange: () => {
-                mbRentManuallyEdited = false;
-                refreshManualRoomAvailability();
-                calculateBookingTotal();
+            defaultDate: [today, tomorrow],
+            locale: { rangeSeparator: " to " },
+            onChange: (selectedDates) => {
+                const ciEl = document.getElementById('mb-check-in');
+                const coEl = document.getElementById('mb-check-out');
+                if (selectedDates.length === 2) {
+                    if (ciEl) ciEl.value = formatDateKeyLocal(selectedDates[0]);
+                    if (coEl) coEl.value = formatDateKeyLocal(selectedDates[1]);
+                    mbRentManuallyEdited = false;
+                    refreshManualRoomAvailability();
+                    calculateBookingTotal();
+                } else if (selectedDates.length === 1) {
+                    if (ciEl) ciEl.value = formatDateKeyLocal(selectedDates[0]);
+                    if (coEl) coEl.value = '';
+                    calculateBookingTotal();
+                } else {
+                    if (ciEl) ciEl.value = '';
+                    if (coEl) coEl.value = '';
+                    calculateBookingTotal();
+                }
             }
         });
         flatpickr("#cal-edit-start", {
@@ -2486,12 +2501,12 @@ async function savePropertyConfigNode(nodeName, payload, statusElId, successMsg)
     }
 }
 
-function combineDateAndTimeLocal(dateStr, hhmm = '12:00') {
+function combineDateAndTimeLocal(dateStr, hhmm = '13:00') {
     if (!dateStr) return NaN;
     const parts = String(dateStr).split('-').map(Number);
-    const tParts = String(hhmm || '12:00').split(':').map(Number);
+    const tParts = String(hhmm || '13:00').split(':').map(Number);
     if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return Date.parse(dateStr);
-    const hh = Number.isFinite(tParts[0]) ? tParts[0] : 12;
+    const hh = Number.isFinite(tParts[0]) ? tParts[0] : 13;
     const mm = Number.isFinite(tParts[1]) ? tParts[1] : 0;
     return new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0).getTime();
 }
@@ -2499,8 +2514,8 @@ function combineDateAndTimeLocal(dateStr, hhmm = '12:00') {
 function getManualStayRange() {
     const ciVal = document.getElementById('mb-check-in')?.value || '';
     const coVal = document.getElementById('mb-check-out')?.value || '';
-    const ciTime = document.getElementById('mb-check-in-time')?.value || '12:00';
-    const coTime = document.getElementById('mb-check-out-time')?.value || '12:00';
+    const ciTime = document.getElementById('mb-check-in-time')?.value || '13:00';
+    const coTime = document.getElementById('mb-check-out-time')?.value || '11:00';
     const checkInTime = combineDateAndTimeLocal(ciVal, ciTime);
     const checkOutTime = combineDateAndTimeLocal(coVal, coTime);
     return Number.isFinite(checkInTime) && Number.isFinite(checkOutTime) && checkOutTime > checkInTime
@@ -2513,15 +2528,28 @@ function resetManualBookingForm() {
         const el = document.getElementById(id);
         if (el) el.value = val;
     };
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const ciKey = formatDateKeyLocal(today);
+    const coKey = formatDateKeyLocal(tomorrow);
+    setVal('mb-check-in', ciKey);
+    setVal('mb-check-out', coKey);
+    if (mbDateRangePicker) {
+        mbDateRangePicker.setDate([today, tomorrow], false);
+    } else {
+        setVal('mb-date-range', `${ciKey} to ${coKey}`);
+    }
     setVal('mb-guest-name', '');
+    setVal('mb-country-code', '+91');
     setVal('mb-guest-contact', '');
     setVal('mb-id-number', '');
     setVal('mb-discount', '0');
     setVal('mb-advance', '0');
     setVal('mb-remaining', '0');
     setVal('mb-commission', '0%');
-    setVal('mb-check-in-time', '12:00');
-    setVal('mb-check-out-time', '12:00');
+    setVal('mb-check-in-time', '13:00');
+    setVal('mb-check-out-time', '11:00');
     const fullPay = document.getElementById('mb-full-pay');
     if (fullPay) fullPay.checked = false;
     mbRentManuallyEdited = false;
@@ -3503,6 +3531,23 @@ function bindGlobalFunctions() {
     };
 
     window.openManualBooking = () => {
+        const ciEl = document.getElementById('mb-check-in');
+        const coEl = document.getElementById('mb-check-out');
+        if (!ciEl?.value || !coEl?.value) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+            const ciKey = formatDateKeyLocal(today);
+            const coKey = formatDateKeyLocal(tomorrow);
+            if (ciEl) ciEl.value = ciKey;
+            if (coEl) coEl.value = coKey;
+            if (mbDateRangePicker) {
+                mbDateRangePicker.setDate([today, tomorrow], false);
+            } else {
+                const rangeEl = document.getElementById('mb-date-range');
+                if (rangeEl) rangeEl.value = `${ciKey} to ${coKey}`;
+            }
+        }
         mbRentManuallyEdited = false;
         populateRoomSelectModal(false);
         calculateBookingTotal();
@@ -3522,15 +3567,19 @@ function bindGlobalFunctions() {
 
     window.submitManualBooking = async () => {
         const guestName = document.getElementById('mb-guest-name')?.value.trim();
-        const guestContact = document.getElementById('mb-guest-contact')?.value.trim();
+        const countryCode = document.getElementById('mb-country-code')?.value || '+91';
+        const rawGuestContact = document.getElementById('mb-guest-contact')?.value.trim() || '';
+        const guestContact = rawGuestContact
+            ? (rawGuestContact.startsWith('+') ? rawGuestContact : `${countryCode} ${rawGuestContact}`)
+            : '';
         const roomCategoryId = document.getElementById('mb-room-type')?.value;
         const roomQuantity = Number(document.getElementById('mb-room-quantity')?.value);
         const adults = Number(document.getElementById('mb-adults')?.value);
         const children = Number(document.getElementById('mb-children')?.value);
         const checkInVal = document.getElementById('mb-check-in')?.value;
         const checkOutVal = document.getElementById('mb-check-out')?.value;
-        const checkInTimeRaw = document.getElementById('mb-check-in-time')?.value || '12:00';
-        const checkOutTimeRaw = document.getElementById('mb-check-out-time')?.value || '12:00';
+        const checkInTimeRaw = document.getElementById('mb-check-in-time')?.value || '13:00';
+        const checkOutTimeRaw = document.getElementById('mb-check-out-time')?.value || '11:00';
 
         const formatTime12h = hhmm => {
             const [hStr, mStr] = String(hhmm || '12:00').split(':');
