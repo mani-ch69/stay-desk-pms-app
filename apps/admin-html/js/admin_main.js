@@ -2474,12 +2474,49 @@ async function savePropertyConfigNode(nodeName, payload, statusElId, successMsg)
     }
 }
 
+function combineDateAndTimeLocal(dateStr, hhmm = '12:00') {
+    if (!dateStr) return NaN;
+    const parts = String(dateStr).split('-').map(Number);
+    const tParts = String(hhmm || '12:00').split(':').map(Number);
+    if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return Date.parse(dateStr);
+    const hh = Number.isFinite(tParts[0]) ? tParts[0] : 12;
+    const mm = Number.isFinite(tParts[1]) ? tParts[1] : 0;
+    return new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0).getTime();
+}
+
 function getManualStayRange() {
-    const checkInTime = Date.parse(document.getElementById('mb-check-in')?.value || '');
-    const checkOutTime = Date.parse(document.getElementById('mb-check-out')?.value || '');
+    const ciVal = document.getElementById('mb-check-in')?.value || '';
+    const coVal = document.getElementById('mb-check-out')?.value || '';
+    const ciTime = document.getElementById('mb-check-in-time')?.value || '12:00';
+    const coTime = document.getElementById('mb-check-out-time')?.value || '12:00';
+    const checkInTime = combineDateAndTimeLocal(ciVal, ciTime);
+    const checkOutTime = combineDateAndTimeLocal(coVal, coTime);
     return Number.isFinite(checkInTime) && Number.isFinite(checkOutTime) && checkOutTime > checkInTime
         ? { checkInTime, checkOutTime }
         : null;
+}
+
+function resetManualBookingForm() {
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setVal('mb-guest-name', '');
+    setVal('mb-guest-contact', '');
+    setVal('mb-id-number', '');
+    setVal('mb-discount', '0');
+    setVal('mb-advance', '0');
+    setVal('mb-remaining', '0');
+    setVal('mb-commission', '0%');
+    setVal('mb-check-in-time', '12:00');
+    setVal('mb-check-out-time', '12:00');
+    const fullPay = document.getElementById('mb-full-pay');
+    if (fullPay) fullPay.checked = false;
+    mbRentManuallyEdited = false;
+    const topBtn = document.getElementById('mb-confirm-booking-top');
+    const bottomBtn = document.getElementById('mb-confirm-booking');
+    if (topBtn) topBtn.disabled = false;
+    if (bottomBtn) bottomBtn.disabled = false;
 }
 
 function getRoomCategoryId(room) {
@@ -3471,13 +3508,7 @@ function bindGlobalFunctions() {
             const h12 = h % 12 === 0 ? 12 : h % 12;
             return `${h12}:${String(m).padStart(2, '0')} ${period}`;
         };
-        const combineDateAndTime = (dateStr, hhmm) => {
-            if (!dateStr) return NaN;
-            const [y, mo, da] = String(dateStr).split('-').map(Number);
-            const [hh, mm] = String(hhmm || '12:00').split(':').map(Number);
-            if ([y, mo, da].some(n => !Number.isFinite(n))) return Date.parse(dateStr);
-            return new Date(y, mo - 1, da, Number.isFinite(hh) ? hh : 12, Number.isFinite(mm) ? mm : 0, 0, 0).getTime();
-        };
+        const combineDateAndTime = combineDateAndTimeLocal;
 
         const idType = document.getElementById('mb-id-type')?.value || 'Aadhaar Card';
         const idNumber = document.getElementById('mb-id-number')?.value.trim() || '';
@@ -3505,9 +3536,11 @@ function bindGlobalFunctions() {
 
         const hotelId = getHotelId();
         const confirmButton = document.getElementById('mb-confirm-booking');
+        const confirmButtonTop = document.getElementById('mb-confirm-booking-top');
         if (confirmButton) confirmButton.disabled = true;
+        if (confirmButtonTop) confirmButtonTop.disabled = true;
         try {
-            await loadCurrentTaxSettings();
+            await loadCurrentTaxSettings().catch(err => console.warn('Tax reload skipped:', err));
             const amounts = calculateBookingTotal();
             if (!amounts) throw new Error('Review the room rent and discount before saving.');
 
@@ -3570,26 +3603,30 @@ function bindGlobalFunctions() {
                 throw new Error('This room category is no longer available.');
             }
             const bookingsRef = db.ref(`hotels/${hotelId}/bookings`);
-            const transaction = await bookingsRef.transaction(current => {
-                const availableUnits = getRoomAvailableUnits(
-                    currentRoom,
-                    bookingsFromValue(current),
-                    checkInTimestamp,
-                    checkOutTimestamp
-                );
-                if (availableUnits < roomQuantity) return;
-                return { ...(current || {}), [bookingId]: newBooking };
-            });
-            if (!transaction.committed) {
-                throw new Error('Not enough rooms are available for those dates. Please choose another quantity or date.');
+            const latestSnap = await bookingsRef.once('value');
+            const latestBookings = bookingsFromValue(latestSnap.val());
+            const availableUnits = getRoomAvailableUnits(
+                currentRoom,
+                latestBookings,
+                checkInTimestamp,
+                checkOutTimestamp
+            );
+            if (availableUnits < roomQuantity) {
+                throw new Error(`Only ${availableUnits} room(s) available for those dates & times. Please choose another quantity or date.`);
             }
+
+            // Write directly to bookings/{bookingId} to avoid parent-node transaction conflicts & match DB rules
+            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).set(newBooking);
+
             alert(`Booking Created Successfully! ID: ${bookingNum}`);
+            resetManualBookingForm();
             window.closeManualBooking();
         } catch (error) {
             console.error('Manual booking save failed:', error);
             alert(`Booking could not be saved: ${error.message}`);
         } finally {
             if (confirmButton) confirmButton.disabled = !taxSettingsLoaded;
+            if (confirmButtonTop) confirmButtonTop.disabled = false;
         }
     };
 
