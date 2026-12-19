@@ -44,11 +44,28 @@ export const signInWithEmail = async (email, password) => {
 
 export const signOut = () => auth.signOut();
 
-let activeHotelId = null;
+export { HOTEL_ID };
 
-export const setActiveHotelId = hotelId => {
+const ACTIVE_HOTEL_STORAGE_KEY = 'staydesk_active_hotel_id';
+let activeHotelId = (() => {
+    try {
+        return localStorage.getItem(ACTIVE_HOTEL_STORAGE_KEY)?.trim() || null;
+    } catch (_) {
+        return null;
+    }
+})();
+
+export const setActiveHotelId = (hotelId, persist = false) => {
     const clean = typeof hotelId === 'string' ? hotelId.trim() : '';
     activeHotelId = clean || null;
+    if (persist) {
+        try {
+            if (activeHotelId) localStorage.setItem(ACTIVE_HOTEL_STORAGE_KEY, activeHotelId);
+            else localStorage.removeItem(ACTIVE_HOTEL_STORAGE_KEY);
+        } catch (_) {
+            // ignore storage quota/privacy errors
+        }
+    }
 };
 
 export const resolveOrGenerateHotelId = (existingHotelId, uid = '', email = '') => {

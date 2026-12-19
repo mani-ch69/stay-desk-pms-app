@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-27">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-28">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -39,7 +39,7 @@
                 <div class="property-pill" title="Logged-in Admin & Hotel ID">
                     <div class="property-pill-text">
                         <span id="header-hotel-name">Admin</span>
-                        <span class="property-id" id="display-hotel-id">ID: —</span>
+                        <span class="property-id is-clickable" id="display-hotel-id" onclick="openChangeHotelIdModal()" title="Click to change Hotel ID" role="button" tabindex="0">ID: —</span>
                     </div>
                     <button type="button" class="property-eye-btn" onclick="viewLiveWebsite()" title="Open Guest Booking Website" aria-label="Open Guest Booking Website">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -80,7 +80,8 @@
                         <div class="profile-account">
                             <strong id="profile-display-name">Not signed in</strong>
                             <span id="profile-email">Sign in to connect your account</span>
-                            <small id="profile-hotel-id" class="profile-hotel-id-tag">ID: —</small>
+                            <small id="profile-hotel-id" class="profile-hotel-id-tag is-clickable" onclick="openChangeHotelIdModal()" title="Click to change Hotel ID">ID: —</small>
+                            <button type="button" class="ra-inline-link" style="font-size:0.75rem; margin-top:4px; text-align:left;" onclick="openChangeHotelIdModal()">Change Hotel ID</button>
                         </div>
                         <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
                         <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
@@ -1804,7 +1805,31 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-27"></script>
+    <!-- Change Hotel ID Modal -->
+    <div id="change-hotel-id-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="change-hotel-id-title">
+        <div class="modal-box" style="max-width:440px; width:92%;">
+            <div class="modal-head">
+                <h2 id="change-hotel-id-title">Change Hotel ID</h2>
+                <button type="button" class="close-btn" onclick="closeChangeHotelIdModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-content">
+                <p style="font-size:0.84rem; color:#475569; margin:0 0 12px;">
+                    Enter the Firebase Hotel ID you want to manage (letters, numbers, <code>_</code> or <code>-</code>). This saves automatically in your browser and switches live data immediately.
+                </p>
+                <div class="form-group">
+                    <label for="new-hotel-id-input">Hotel ID</label>
+                    <input id="new-hotel-id-input" type="text" class="form-input-text" placeholder="e.g. gh_69587157" onkeydown="if(event.key==='Enter'){event.preventDefault();saveNewHotelId();}">
+                </div>
+                <p id="change-hotel-id-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:8px;"></p>
+                <div class="ra-modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeChangeHotelIdModal()">Cancel</button>
+                    <button type="button" class="ra-blue-primary-btn" onclick="saveNewHotelId()">Switch Hotel ID</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="../js/admin_main.js?v=rates-suite-28"></script>
 </body>
 
 </html>
