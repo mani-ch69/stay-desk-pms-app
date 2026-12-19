@@ -9,7 +9,7 @@ import {
     signInWithEmail,
     signInWithGoogle,
     signOut
-} from './services/firebaseService.js?v=apk-redesign-11';
+} from './services/firebaseService.js?v=rates-suite-27';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -25,6 +25,7 @@ import {
 } from './utils/taxUtils.js?v=service-charge-label';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from './utils/roomAmenities.js?v=room-amenities';
 import { bookingsFromValue, getRoomAvailableUnits } from './utils/availabilityUtils.js?v=booking-actions-1';
+import { createRatesAvailabilityController } from './components/ratesAvailability.js?v=rates-suite-27';
 
 let allRooms = [];
 let allBookings = [];
@@ -39,6 +40,7 @@ let calBaseMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let calSelectedStart = '';
 let calSelectedEnd = '';
 let activeRatesTool = 'calendar';
+let ratesAvailabilityController = null;
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
@@ -330,6 +332,7 @@ function initializeDirectAdminAccess(user = null) {
     bottomNav?.classList.remove('hidden');
 
     document.body.classList.add('apk-shell-active', 'dashboard-theme-active');
+    setDashboardDateTime();
     updateHeaderIdentity(user, user?.displayName || 'Admin', hotelId, {});
     updateProfileMenu(user);
 
@@ -394,9 +397,6 @@ window.onload = () => {
 
     auth.onAuthStateChanged(user => {
         initializeDirectAdminAccess(user);
-    });
-};
-        showProfileAuthMessage(`Unable to check sign-in status: ${error.message}`);
     });
 };
 
@@ -831,7 +831,6 @@ function formatAuthErrorMessage(error) {
         default:
             return message.replace(/^Firebase:\s*/i, '').replace(/^Error:\s*/i, '');
     }
-}
 }
 
 function showProfileAuthMessage(message, isError = false) {
@@ -2439,6 +2438,7 @@ function syncRatesToolsUI() {
     renderRatePlansEditor();
     renderValueAddsEditor();
     renderAvailabilityPlannerTable();
+    ratesAvailabilityController?.refreshActiveTool(activeRatesTool);
 }
 
 async function savePropertyConfigNode(nodeName, payload, statusElId, successMsg) {
@@ -3116,7 +3116,9 @@ function bindGlobalFunctions() {
             btn.classList.toggle('active', btn.dataset.ratesTool === activeRatesTool);
         });
 
-        if (activeRatesTool === 'calendar') {
+        if (ratesAvailabilityController) {
+            ratesAvailabilityController.refreshActiveTool(activeRatesTool);
+        } else if (activeRatesTool === 'calendar') {
             renderMonthlyCalendar();
         } else {
             syncRatesToolsUI();
@@ -4179,8 +4181,6 @@ function bindGlobalFunctions() {
         const sellVal = document.getElementById('cal-edit-rooms-to-sell')?.value;
         const roomsToSell = sellVal !== '' && sellVal !== undefined ? Number(sellVal) : null;
 
-        const saveBtn = document.getElementById('cal-save-btn');
-        const statusEl = document.getElementById('cal-save-status');
         if (saveBtn) saveBtn.disabled = true;
         if (statusEl) statusEl.textContent = 'Saving calendar updates…';
 
@@ -4246,6 +4246,24 @@ function bindGlobalFunctions() {
         if (panel) panel.classList.toggle('hidden');
     };
 }
+
+// Initialize modular Rates & Availability controller
+ratesAvailabilityController = createRatesAvailabilityController({
+    getRooms: () => allRooms,
+    getBookings: () => allBookings,
+    getPropertyConfig: () => propertyConfigData,
+    getCalendarDates: () => calendarDatesConfig,
+    getHotelId: () => getHotelId(),
+    getDb: () => db,
+    getDefaultRoomBasePrice: () => getDefaultRoomBasePrice(),
+    renderMonthlyCalendar: () => renderMonthlyCalendar(),
+    jumpToMonthlyDate: (dateObj, dateKey) => {
+        calBaseMonth = new Date(dateObj.getFullYear(), dateObj.getMonth(), 1);
+        calSelectedStart = dateKey;
+        calSelectedEnd = dateKey;
+        renderMonthlyCalendar();
+    }
+});
 
 // Bind all global window functions immediately at top-level module load
 bindGlobalFunctions();

@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=apk-redesign-26">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-27">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -561,173 +561,315 @@
             </div>
         </section>
 
-        <!-- SECTION: RATES & AVAILABILITY (ON-SCREEN SUB-TABS + LIVE CALENDAR) -->
+        <!-- SECTION: RATES & AVAILABILITY (CALENDAR, OPEN/CLOSE, RATE PLANS, PRICING PER GUEST) -->
         <section id="tab-pms-grid" class="tab-pane hidden">
-            <div class="page-header apk-glass-card">
-                <span class="ledger-eyebrow">RATES &amp; AVAILABILITY</span>
-                <h1>Rates &amp; Availability</h1>
-                <p>Manage your calendar, rate plans, and pricing per guest.</p>
-                <div class="sub-tabs rates-sub-tabs">
-                    <button type="button" class="sub-tab active" data-rates-tool="calendar" onclick="switchRatesTool('calendar')">Calendar</button>
-                    <button type="button" class="sub-tab" data-rates-tool="rate-plans" onclick="switchRatesTool('rate-plans')">Rate plans</button>
-                    <button type="button" class="sub-tab" data-rates-tool="pricing-per-guest" onclick="switchRatesTool('pricing-per-guest')">Pricing per guest</button>
+            <div class="page-header apk-glass-card ra-module-header">
+                <div>
+                    <span class="ledger-eyebrow">RATES &amp; AVAILABILITY</span>
+                    <h1>Rates &amp; Availability</h1>
+                    <p>Manage your calendar, open/close rooms, rate plans, and pricing per guest.</p>
+                </div>
+                <div class="sub-tabs rates-sub-tabs" role="tablist" aria-label="Rates and Availability sections">
+                    <button type="button" class="sub-tab active" data-rates-tool="calendar" onclick="switchRatesTool('calendar')" role="tab">Calendar</button>
+                    <button type="button" class="sub-tab" data-rates-tool="open-close" onclick="switchRatesTool('open-close')" role="tab">Open/Close rooms</button>
+                    <button type="button" class="sub-tab" data-rates-tool="rate-plans" onclick="switchRatesTool('rate-plans')" role="tab">Rate plans</button>
+                    <button type="button" class="sub-tab" data-rates-tool="pricing-per-guest" onclick="switchRatesTool('pricing-per-guest')" role="tab">Pricing per guest</button>
                 </div>
             </div>
 
+            <!-- SUB-TAB 1: CALENDAR (LIST / MONTHLY / YEARLY) -->
             <div id="rates-sub-calendar" class="rates-sub-pane">
-                <div class="cal-toolbar apk-glass-card">
-                <div class="cal-toolbar-left">
-                    <label class="sr-only" for="cal-month-select">Select month</label>
-                    <select id="cal-month-select" class="cal-select" onchange="setCalendarMonth(this.value)"></select>
-                    <div class="cal-nav-arrows">
-                        <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(-1)" aria-label="Previous month">‹</button>
-                        <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(1)" aria-label="Next month">›</button>
+                <div class="ra-cal-top-bar">
+                    <div class="ra-cal-top-left">
+                        <h2 class="ra-page-title">Calendar</h2>
+                        <div id="ra-list-controls" class="ra-list-controls">
+                            <div class="ra-date-range-group">
+                                <button type="button" class="ra-range-nav-btn" onclick="raShiftListRange(-7)" aria-label="Previous week">‹</button>
+                                <div class="ra-range-display" id="ra-list-range-trigger" onclick="toggleRaRangePopover()">
+                                    <span id="ra-list-range-label">Loading dates…</span>
+                                </div>
+                                <button type="button" class="ra-range-nav-btn" onclick="raShiftListRange(7)" aria-label="Next week">›</button>
+                                <div id="ra-list-range-popover" class="ra-range-popover hidden" onclick="event.stopPropagation()">
+                                    <div class="ra-popover-row">
+                                        <label for="ra-list-start-input">From</label>
+                                        <input id="ra-list-start-input" type="date" class="form-input-text">
+                                    </div>
+                                    <div class="ra-popover-row">
+                                        <label for="ra-list-days-input">Span</label>
+                                        <select id="ra-list-days-input" class="form-select">
+                                            <option value="14">14 days</option>
+                                            <option value="31" selected>31 days</option>
+                                            <option value="60">60 days</option>
+                                        </select>
+                                    </div>
+                                    <div class="ra-popover-actions">
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="raResetListRangeToday()">Today</button>
+                                        <button type="button" class="btn btn-primary btn-sm" onclick="raApplyListRange()">Apply</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <label class="ra-checkbox-label">
+                                <input id="ra-toggle-ppg" type="checkbox" checked onchange="raToggleListOption('showPpg', this.checked)">
+                                <span>Pricing per guest</span>
+                            </label>
+                            <label class="ra-checkbox-label">
+                                <input id="ra-toggle-restrictions" type="checkbox" checked onchange="raToggleListOption('showRestrictions', this.checked)">
+                                <span>Restrictions</span>
+                            </label>
+                        </div>
+
+                        <div id="ra-monthly-controls" class="ra-monthly-controls hidden">
+                            <label class="sr-only" for="cal-month-select">Select month</label>
+                            <select id="cal-month-select" class="cal-select" onchange="setCalendarMonth(this.value)"></select>
+                            <div class="cal-nav-arrows">
+                                <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(-1)" aria-label="Previous month">‹</button>
+                                <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(1)" aria-label="Next month">›</button>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="calGoToday()">Today</button>
+                        </div>
+
+                        <div id="ra-yearly-controls" class="ra-yearly-controls hidden">
+                            <div class="ra-year-select-wrap">
+                                <label for="ra-year-select" class="ra-mini-label">Year</label>
+                                <select id="ra-year-select" class="cal-select" onchange="raSetYearlyMode(this.value)">
+                                    <option value="next12">Next 12 Months</option>
+                                    <option value="2026">2026</option>
+                                    <option value="2027">2027</option>
+                                    <option value="2028">2028</option>
+                                </select>
+                            </div>
+                            <div class="ra-segmented-pills" role="group" aria-label="Yearly calendar filter">
+                                <button type="button" class="ra-seg-pill active" data-yearly-filter="all" onclick="raSetYearlyFilter('all')">All dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="bookable" onclick="raSetYearlyFilter('bookable')">Bookable dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="soldout" onclick="raSetYearlyFilter('soldout')">Sold-out dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="closed" onclick="raSetYearlyFilter('closed')">Closed dates</button>
+                            </div>
+                        </div>
                     </div>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="calGoToday()">Today</button>
+
+                    <div class="ra-cal-top-right">
+                        <div class="ra-cal-actions-row">
+                            <select id="ra-calendar-view-select" class="ra-view-select" aria-label="Calendar view mode" onchange="raSetCalendarView(this.value)">
+                                <option value="list">List view</option>
+                                <option value="monthly">Monthly view</option>
+                                <option value="yearly">Yearly view</option>
+                            </select>
+                            <button type="button" class="ra-outline-blue-btn" onclick="openRaAvailabilitySettings()">Availability settings</button>
+                            <button type="button" class="ra-info-btn" onclick="toggleRaLegendPopover()" title="Calendar legend" aria-label="Calendar legend">i</button>
+                        </div>
+                        <button type="button" id="ra-manage-cal-btn" class="ra-manage-cal-btn hidden" onclick="openRaAvailabilitySettings()">Manage calendar settings ⌄</button>
+                        <div id="ra-legend-popover" class="ra-legend-popover hidden">
+                            <strong>Calendar status legend</strong>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-bookable"></span> Bookable (open &amp; rooms available)</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-soldout"></span> Sold out (all rooms booked)</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-noinv"></span> No inventory / Closed</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-booked"></span> Active bookings count</div>
+                            <small>Click any price or room count cell in List view to edit inline, or click a date in Monthly view to edit in the sidebar.</small>
+                        </div>
+                    </div>
                 </div>
-                <div class="cal-toolbar-right">
-                    <span class="cal-toolbar-badge">3-Month Live Calendar</span>
+
+                <!-- LIST VIEW -->
+                <div id="cal-list-workspace" class="ra-list-workspace">
+                    <div id="ra-list-container" class="ra-list-container">
+                        <!-- Room matrices injected by ratesAvailability.js -->
+                    </div>
+                </div>
+
+                <!-- MONTHLY VIEW -->
+                <div id="cal-monthly-workspace" class="cal-workspace hidden">
+                    <div id="cal-monthly-container" class="cal-months-pane">
+                        <!-- 3-month calendar grid injected by JS -->
+                    </div>
+
+                    <aside class="cal-editor-sidebar apk-glass-panel" aria-label="Edit selected dates and rates">
+                        <div class="cal-editor-head">
+                            <strong id="cal-selected-count">1 date selected</strong>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-start">Start date</label>
+                            <input id="cal-edit-start" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
+                        </div>
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-end">End date</label>
+                            <input id="cal-edit-end" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-label">Open or close for bookings</span>
+                            <div class="cal-radio-row">
+                                <label><input type="radio" name="cal-open-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                                <label><input type="radio" name="cal-open-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-rooms-to-sell">Select amount to sell</label>
+                            <select id="cal-edit-rooms-to-sell" class="form-select" onchange="onCalendarEditorInput()">
+                                <option value="">All available rooms</option>
+                            </select>
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-section-title">Rates</span>
+                            <span class="cal-editor-sub">Standard rate</span>
+                            <div class="cal-radio-row" style="margin: 6px 0 8px;">
+                                <label><input type="radio" name="cal-rate-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                                <label><input type="radio" name="cal-rate-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                            </div>
+                            <div class="cal-rate-input-wrap">
+                                <span class="cal-currency-prefix">₹</span>
+                                <input id="cal-edit-price" type="number" min="0" step="1" value="1500" aria-label="Standard rate price in rupees" oninput="onCalendarEditorInput()">
+                                <span class="cal-person-badge" title="Base 1 guest rate">👤 1</span>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-sub">Early booker rate plan (15+ days)</span>
+                            <div class="cal-rate-input-wrap is-readonly">
+                                <span class="cal-currency-prefix">₹</span>
+                                <input id="cal-edit-early-price" type="text" readonly value="1350">
+                                <span class="cal-person-badge">10% off</span>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <p id="cal-edit-summary" class="cal-edit-summary">Changes will be made to the selected date.</p>
+                        <p id="cal-save-status" class="cal-save-status" role="status" aria-live="polite"></p>
+                        <div class="cal-editor-actions">
+                            <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="cancelCalendarSelection()">Cancel</button>
+                            <button id="cal-save-btn" type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveCalendarDateChanges()">Save</button>
+                        </div>
+
+                        <div class="cal-last-updated">
+                            <strong>Last updated</strong>
+                            <span id="cal-last-updated">Synced live with StayDesk</span>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- YEARLY VIEW -->
+                <div id="cal-yearly-workspace" class="ra-yearly-workspace hidden">
+                    <div id="ra-yearly-grid" class="ra-yearly-grid">
+                        <!-- 12 mini-month calendars injected by ratesAvailability.js -->
+                    </div>
                 </div>
             </div>
 
-            <div id="cal-monthly-workspace" class="cal-workspace">
-                <div id="cal-monthly-container" class="cal-months-pane">
-                    <!-- 3-month calendar grid injected by JS -->
+            <!-- SUB-TAB 2: OPEN / CLOSE ROOMS -->
+            <div id="rates-sub-open-close" class="rates-sub-pane hidden">
+                <div class="ra-ocr-shell">
+                    <h2 class="ra-page-title">Open/Close Rooms</h2>
+
+                    <div class="ra-ocr-card">
+                        <h3>Which dates do you want to make changes to?</h3>
+                        <div class="ra-ocr-date-grid">
+                            <div class="form-group">
+                                <label for="ocr-from-date">From Date:</label>
+                                <input id="ocr-from-date" type="date" class="form-input-text ra-plain-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="ocr-to-date">To Date:</label>
+                                <input id="ocr-to-date" type="date" class="form-input-text ra-plain-input">
+                            </div>
+                        </div>
+                        <div id="ocr-weekdays-row" class="ra-ocr-weekdays">
+                            <label><input type="checkbox" value="0" checked> Sun</label>
+                            <label><input type="checkbox" value="1" checked> Mon</label>
+                            <label><input type="checkbox" value="2" checked> Tue</label>
+                            <label><input type="checkbox" value="3" checked> Wed</label>
+                            <label><input type="checkbox" value="4" checked> Thu</label>
+                            <label><input type="checkbox" value="5" checked> Fri</label>
+                            <label><input type="checkbox" value="6" checked> Sat</label>
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-card">
+                        <h3>Which room types and rate plans do you want to open or close?</h3>
+                        <div id="ocr-rooms-selection" class="ra-ocr-rooms-list">
+                            <!-- Populated dynamically from allRooms + ratePlans -->
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-card">
+                        <h3>Set the selected rooms and rates as:</h3>
+                        <div class="ra-ocr-status-radios">
+                            <label><input type="radio" name="ocr-target-status" value="open"> Open</label>
+                            <label><input type="radio" name="ocr-target-status" value="closed"> Closed</label>
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-footer">
+                        <button type="button" id="ocr-save-btn" class="ra-blue-primary-btn" onclick="raSaveOpenCloseRooms()">Save changes</button>
+                        <span id="ocr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                    </div>
                 </div>
-
-                <aside class="cal-editor-sidebar apk-glass-panel" aria-label="Edit selected dates and rates">
-                    <div class="cal-editor-head">
-                        <strong id="cal-selected-count">1 date selected</strong>
-                    </div>
-
-                    <div class="cal-editor-field">
-                        <label for="cal-edit-start">Start date</label>
-                        <input id="cal-edit-start" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
-                    </div>
-                    <div class="cal-editor-field">
-                        <label for="cal-edit-end">End date</label>
-                        <input id="cal-edit-end" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
-                    </div>
-
-                    <div class="cal-editor-divider"></div>
-
-                    <div class="cal-editor-field">
-                        <span class="cal-editor-label">Open or close for bookings</span>
-                        <div class="cal-radio-row">
-                            <label><input type="radio" name="cal-open-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
-                            <label><input type="radio" name="cal-open-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
-                        </div>
-                    </div>
-
-                    <div class="cal-editor-field">
-                        <label for="cal-edit-rooms-to-sell">Select amount to sell</label>
-                        <select id="cal-edit-rooms-to-sell" class="form-select" onchange="onCalendarEditorInput()">
-                            <option value="">All available rooms</option>
-                        </select>
-                    </div>
-
-                    <div class="cal-editor-divider"></div>
-
-                    <div class="cal-editor-field">
-                        <span class="cal-editor-section-title">Rates</span>
-                        <span class="cal-editor-sub">Standard rate</span>
-                        <div class="cal-radio-row" style="margin: 6px 0 8px;">
-                            <label><input type="radio" name="cal-rate-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
-                            <label><input type="radio" name="cal-rate-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
-                        </div>
-                        <div class="cal-rate-input-wrap">
-                            <span class="cal-currency-prefix">₹</span>
-                            <input id="cal-edit-price" type="number" min="0" step="1" value="1500" aria-label="Standard rate price in rupees" oninput="onCalendarEditorInput()">
-                            <span class="cal-person-badge" title="Base 1 guest rate">👤 1</span>
-                        </div>
-                    </div>
-
-                    <div class="cal-editor-field">
-                        <span class="cal-editor-sub">Early booker rate plan (15+ days)</span>
-                        <div class="cal-rate-input-wrap is-readonly">
-                            <span class="cal-currency-prefix">₹</span>
-                            <input id="cal-edit-early-price" type="text" readonly value="1350">
-                            <span class="cal-person-badge">10% off</span>
-                        </div>
-                    </div>
-
-                    <div class="cal-editor-divider"></div>
-
-                    <p id="cal-edit-summary" class="cal-edit-summary">Changes will be made to the selected date.</p>
-                    <p id="cal-save-status" class="cal-save-status" role="status" aria-live="polite"></p>
-                    <div class="cal-editor-actions">
-                        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="cancelCalendarSelection()">Cancel</button>
-                        <button id="cal-save-btn" type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveCalendarDateChanges()">Save</button>
-                    </div>
-
-                    <div class="cal-last-updated">
-                        <strong>Last updated</strong>
-                        <span id="cal-last-updated">Synced live with StayDesk</span>
-                    </div>
-                </aside>
-            </div>
             </div>
 
-            <!-- Rate plans -->
+            <!-- SUB-TAB 3: RATE PLANS -->
             <div id="rates-sub-rate-plans" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Rate plans</h2>
-                            <p>Standard rate plan is active by default. You can create and manage additional rate plans below.</p>
+                <div class="ra-rp-shell">
+                    <div class="ra-rp-header">
+                        <h2 class="ra-page-title">Rate Plans</h2>
+                        <p class="ra-page-subtitle">
+                            Create and review different types of rate plans for your customers. You can manage availability and pricing in your
+                            <button type="button" class="ra-inline-link" onclick="switchRatesTool('calendar')">Calendar</button>.
+                        </p>
+                    </div>
+
+                    <div class="ra-rp-panel">
+                        <div class="ra-rp-toolbar">
+                            <button type="button" class="ra-blue-primary-btn" onclick="openRaRatePlanModal(-1)">Add new rate plan</button>
+                            <div class="ra-rp-period-wrap">
+                                <span>Show cancellations and net revenue for last:</span>
+                                <div class="ra-segmented-pills" role="group" aria-label="Revenue stats timeframe">
+                                    <button type="button" class="ra-seg-pill active" data-rp-period="30" onclick="raSetRatePlanPeriod(30)">30 days</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="90" onclick="raSetRatePlanPeriod(90)">3 months</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="180" onclick="raSetRatePlanPeriod(180)">6 months</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="365" onclick="raSetRatePlanPeriod(365)">12 months</button>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div id="rate-plans-list" class="rates-plan-grid"></div>
 
-                    <!-- Add New Rate Plan Inline -->
-                    <div class="rates-add-inline" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.22);">
-                        <input id="rp-new-name" type="text" class="form-input-text" placeholder="Plan name (e.g. Non-refundable Rate)" aria-label="New rate plan name" style="flex: 1; min-width: 180px;">
-                        <input id="rp-new-discount" type="number" min="0" max="80" class="form-input-text" placeholder="Discount %" aria-label="Discount percentage" style="width: 100px;">
-                        <input id="rp-new-min-nights" type="number" min="1" class="form-input-text" placeholder="Min nights" value="1" aria-label="Minimum nights" style="width: 100px;">
-                        <select id="rp-new-refundable" class="form-input-text" aria-label="Cancellation Policy" style="width: 140px;">
-                            <option value="true">Flexible</option>
-                            <option value="false">Non-refundable</option>
-                        </select>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="addRatePlanItem()">+ Add Rate Plan</button>
-                    </div>
-
-                    <div class="rates-tool-actions">
-                        <span id="rp-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveRatePlansConfig()">Save Rate Plans</button>
+                        <div id="ra-rp-table-wrap" class="ra-rp-table-wrap">
+                            <!-- Accordion table injected by ratesAvailability.js -->
+                        </div>
+                        <p id="rp-save-status" class="rates-save-status" role="status" aria-live="polite" style="padding: 8px 18px;"></p>
                     </div>
                 </div>
             </div>
 
-            <!-- Pricing per guest -->
+            <!-- SUB-TAB 4: PRICING PER GUEST -->
             <div id="rates-sub-pricing-per-guest" class="rates-sub-pane hidden">
-                <div class="apk-glass-panel rates-tool-card">
-                    <div class="rates-tool-head">
-                        <div>
-                            <h2>Pricing per guest</h2>
-                            <p>Adjust occupancy-based pricing multipliers relative to the 1-guest base rate.</p>
+                <div class="ra-ppg-shell">
+                    <div class="ra-ppg-header">
+                        <h2 class="ra-page-title">Pricing per guest</h2>
+                        <div class="ra-helpful-widget">
+                            <span>Was this page helpful?</span>
+                            <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(true)" title="Helpful" aria-label="Yes, helpful">👍</button>
+                            <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(false)" title="Needs work" aria-label="Not helpful">👎</button>
                         </div>
                     </div>
-                    <div class="rates-form-grid">
-                        <div class="form-group">
-                            <label for="ppg-two-guests">2 Guests adjustment (%)</label>
-                            <input id="ppg-two-guests" type="number" min="0" max="200" step="1" class="form-input-text" value="25">
+
+                    <div class="ra-ppg-layout">
+                        <aside class="ra-ppg-room-sidebar" aria-label="Room types">
+                            <div id="ra-ppg-room-list" class="ra-ppg-room-list">
+                                <!-- Room list injected by ratesAvailability.js -->
+                            </div>
+                        </aside>
+                        <div class="ra-ppg-main">
+                            <h3 id="ra-ppg-active-room-title" class="ra-ppg-room-heading">Rooms</h3>
+                            <div id="ra-ppg-cards-container" class="ra-ppg-cards">
+                                <!-- Per-rate-plan accordion cards injected by ratesAvailability.js -->
+                            </div>
+                            <span id="ppg-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
                         </div>
-                        <div class="form-group">
-                            <label for="ppg-three-guests">3 Guests adjustment (%)</label>
-                            <input id="ppg-three-guests" type="number" min="0" max="300" step="1" class="form-input-text" value="50">
-                        </div>
-                        <div class="form-group">
-                            <label for="ppg-four-guests">4 Guests adjustment (%)</label>
-                            <input id="ppg-four-guests" type="number" min="0" max="400" step="1" class="form-input-text" value="75">
-                        </div>
-                        <div class="form-group">
-                            <label for="ppg-extra-bed">Extra adult charge (₹ / night)</label>
-                            <input id="ppg-extra-bed" type="number" min="0" step="50" class="form-input-text" value="500">
-                        </div>
-                    </div>
-                    <div class="rates-tool-actions">
-                        <span id="ppg-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="savePricingPerGuest()">Save Guest Pricing</button>
                     </div>
                 </div>
             </div>
@@ -1464,7 +1606,205 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=apk-redesign-26"></script>
+    <!-- RATES & AVAILABILITY MODALS -->
+    <!-- Bulk Edit Modal -->
+    <div id="ra-bulk-edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-bulk-title">
+        <div class="modal-box ra-modal-box">
+            <div class="modal-head">
+                <h2 id="ra-bulk-title">Bulk Edit Rates &amp; Availability</h2>
+                <button type="button" class="close-btn" onclick="closeRaBulkEdit()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-content">
+                <div class="rates-form-grid">
+                    <div class="form-group">
+                        <label for="ra-bulk-room">Room type</label>
+                        <select id="ra-bulk-room" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-rate-plan">Rate plan</label>
+                        <select id="ra-bulk-rate-plan" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-from">From date</label>
+                        <input id="ra-bulk-from" type="date" class="form-input-text">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-to">To date</label>
+                        <input id="ra-bulk-to" type="date" class="form-input-text">
+                    </div>
+                </div>
+                <div id="ra-bulk-weekdays" class="ra-ocr-weekdays" style="margin: 12px 0;">
+                    <label><input type="checkbox" value="0" checked> Sun</label>
+                    <label><input type="checkbox" value="1" checked> Mon</label>
+                    <label><input type="checkbox" value="2" checked> Tue</label>
+                    <label><input type="checkbox" value="3" checked> Wed</label>
+                    <label><input type="checkbox" value="4" checked> Thu</label>
+                    <label><input type="checkbox" value="5" checked> Fri</label>
+                    <label><input type="checkbox" value="6" checked> Sat</label>
+                </div>
+                <div class="rates-form-grid">
+                    <div class="form-group">
+                        <label for="ra-bulk-status">Room status</label>
+                        <select id="ra-bulk-status" class="form-select">
+                            <option value="keep">Keep unchanged</option>
+                            <option value="open">Open</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-rooms-to-sell">Rooms to sell (blank = keep)</label>
+                        <input id="ra-bulk-rooms-to-sell" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 2">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-price">Price ₹ (blank = keep)</label>
+                        <input id="ra-bulk-price" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 795">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-min-stay">Min length of stay (nights)</label>
+                        <input id="ra-bulk-min-stay" type="number" min="1" step="1" class="form-input-text" placeholder="e.g. 1">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-bulk-min-adv">Min advance reservation (days)</label>
+                        <input id="ra-bulk-min-adv" type="number" min="0" step="1" class="form-input-text" placeholder="e.g. 15">
+                    </div>
+                </div>
+                <p id="ra-bulk-status-msg" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+                <div class="ra-modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaBulkEdit()">Cancel</button>
+                    <button type="button" class="ra-blue-primary-btn" onclick="raApplyBulkEdit()">Apply bulk edit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add / Edit Rate Plan Modal -->
+    <div id="ra-rate-plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-rp-modal-title">
+        <div class="modal-box ra-modal-box">
+            <div class="modal-head">
+                <h2 id="ra-rp-modal-title">Add new rate plan</h2>
+                <button type="button" class="close-btn" onclick="closeRaRatePlanModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-content">
+                <input id="ra-rp-edit-idx" type="hidden" value="-1">
+                <div class="rates-form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label for="ra-rp-name">Rate plan name</label>
+                        <input id="ra-rp-name" type="text" class="form-input-text" placeholder="e.g. Early booker rate plan (15+ days)">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-cancellation">Cancellation policy</label>
+                        <select id="ra-rp-cancellation" class="form-select">
+                            <option value="Flexible - 5 days">Flexible - 5 days</option>
+                            <option value="Flexible - 7 days">Flexible - 7 days</option>
+                            <option value="Flexible - 1 day">Flexible - 1 day</option>
+                            <option value="Non-refundable">Non-refundable</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-badge">Badge label</label>
+                        <select id="ra-rp-badge" class="form-select">
+                            <option value="Flexible">Flexible</option>
+                            <option value="Early booker">Early booker</option>
+                            <option value="Non-refundable">Non-refundable</option>
+                            <option value="Weekly stay">Weekly stay</option>
+                            <option value="Promo">Promo</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-price-mode">Pricing rule</label>
+                        <select id="ra-rp-price-mode" class="form-select" onchange="raToggleRpDiscountInput()">
+                            <option value="derived">Cheaper than Standard rate (%)</option>
+                            <option value="calendar">Managed by your Calendar</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="ra-rp-discount-wrap">
+                        <label for="ra-rp-discount">Discount vs Standard (%)</label>
+                        <input id="ra-rp-discount" type="number" min="0" max="80" step="1" class="form-input-text" value="10">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-meal-plan">Meal plan</label>
+                        <select id="ra-rp-meal-plan" class="form-select">
+                            <option value="No meals">No meals</option>
+                            <option value="Breakfast included">Breakfast included</option>
+                            <option value="Half board (Breakfast & Dinner)">Half board</option>
+                            <option value="Full board (All meals)">Full board</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-value-adds">Value adds</label>
+                        <input id="ra-rp-value-adds" type="text" class="form-input-text" placeholder="No value adds" value="No value adds">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-min-nights">Minimum length of stay (nights)</label>
+                        <input id="ra-rp-min-nights" type="number" min="1" step="1" class="form-input-text" value="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-rp-min-adv">Bookable advance days (0 = Any time)</label>
+                        <input id="ra-rp-min-adv" type="number" min="0" step="1" class="form-input-text" value="0">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label>Applicable room types</label>
+                    <div id="ra-rp-rooms-checks" class="ra-ocr-weekdays" style="margin-top:6px;"></div>
+                </div>
+                <p id="ra-rp-modal-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+                <div class="ra-modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaRatePlanModal()">Cancel</button>
+                    <button type="button" class="ra-blue-primary-btn" onclick="raSaveRatePlanModal()">Save rate plan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Availability Settings Modal -->
+    <div id="ra-availability-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ra-avail-settings-title">
+        <div class="modal-box ra-modal-box">
+            <div class="modal-head">
+                <h2 id="ra-avail-settings-title">Availability Settings</h2>
+                <button type="button" class="close-btn" onclick="closeRaAvailabilitySettings()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-content">
+                <div class="rates-form-grid">
+                    <div class="form-group">
+                        <label for="ra-set-min-stay">Default minimum stay (nights)</label>
+                        <input id="ra-set-min-stay" type="number" min="1" max="365" class="form-input-text" value="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-max-stay">Default maximum stay (nights)</label>
+                        <input id="ra-set-max-stay" type="number" min="1" max="365" class="form-input-text" value="30">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-cutoff">Same-day booking cutoff (hours before 12 PM)</label>
+                        <input id="ra-set-cutoff" type="number" min="0" max="48" class="form-input-text" value="2">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-lead-days">Default advance notice (days)</label>
+                        <input id="ra-set-lead-days" type="number" min="0" max="365" class="form-input-text" value="0">
+                    </div>
+                </div>
+                <div class="ra-settings-checks">
+                    <label class="ra-checkbox-label">
+                        <input id="ra-set-auto-close" type="checkbox" checked>
+                        <span>Automatically mark date as Sold out when inventory reaches 0</span>
+                    </label>
+                    <label class="ra-checkbox-label">
+                        <input id="ra-set-show-bookings" type="checkbox" checked>
+                        <span>Display booking bars on Monthly calendar</span>
+                    </label>
+                </div>
+                <p id="ra-set-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+                <div class="ra-modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaAvailabilitySettings()">Cancel</button>
+                    <button type="button" class="ra-blue-primary-btn" onclick="raSaveAvailabilitySettings()">Save settings</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Inline Quick Toast -->
+    <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="../js/admin_main.js?v=rates-suite-27"></script>
 </body>
 
 </html>
