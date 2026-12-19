@@ -3656,6 +3656,68 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     border-top: 1px solid rgba(148, 163, 184, 0.2);
 }
 
+/* iCal Export Card (Channel Manager) */
+.cm-ical-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 6px;
+}
+
+.cm-ical-link-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cm-ical-url-input {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.cm-ical-url-input-sm {
+    width: 100%;
+    min-width: 180px;
+    padding: 6px 8px;
+    font-size: 0.72rem;
+}
+
+.cm-ical-status {
+    display: block;
+    min-height: 16px;
+    margin-top: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #15803d;
+}
+
+.cm-ical-status.is-error {
+    color: #b91c1c;
+}
+
+.cm-ical-note {
+    margin: 12px 0 0;
+    font-size: 0.76rem;
+    color: #475569;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+    .cm-ical-link-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
 /* MONTHLY CALENDAR WORKSPACE + RIGHT EDITOR SIDEBAR */
 .cal-toolbar {
     display: flex;

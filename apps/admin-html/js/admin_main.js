@@ -1518,7 +1518,205 @@ const OTA_CHANNELS = [
     { key: 'expedia', name: 'Expedia', badge: 'Ex', color: '#1E3A8A', desc: 'Global hotel distribution network' }
 ];
 
+const ICAL_EXPORT_ENDPOINT = 'https://asia-southeast1-stay-desk-pms-app.cloudfunctions.net/exportIcal';
+let icalTokenInitInProgress = false;
+
+function generateIcalToken() {
+    const bytes = new Uint8Array(16);
+    if (window.crypto?.getRandomValues) {
+        window.crypto.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function ensureIcalExportToken(forceRegenerate = false) {
+    const hotelId = getHotelId();
+    if (!hotelId) return '';
+    if (!forceRegenerate && channelManagerConfig?.icalExportToken) {
+        return String(channelManagerConfig.icalExportToken);
+    }
+    if (icalTokenInitInProgress && !forceRegenerate) return String(channelManagerConfig?.icalExportToken || '');
+    icalTokenInitInProgress = true;
+    try {
+        const newToken = generateIcalToken();
+        await db.ref(`hotels/${hotelId}/channel_manager/icalExportToken`).set(newToken);
+        channelManagerConfig = { ...(channelManagerConfig || {}), icalExportToken: newToken };
+        return newToken;
+    } catch (err) {
+        console.warn('Could not persist iCal export token:', err);
+        return String(channelManagerConfig?.icalExportToken || '');
+    } finally {
+        icalTokenInitInProgress = false;
+    }
+}
+
+function getIcalExportUrl(roomCategoryId = '') {
+    const hotelId = getHotelId();
+    const token = String(channelManagerConfig?.icalExportToken || '').trim();
+    if (!hotelId || !token) return '';
+    const params = new URLSearchParams({ hotel: hotelId, token });
+    if (roomCategoryId) params.set('room', roomCategoryId);
+    return `${ICAL_EXPORT_ENDPOINT}?${params.toString()}`;
+}
+
+function escapeIcalText(value) {
+    return String(value ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\r?\n/g, '\\n')
+        .replace(/,/g, '\\,')
+        .replace(/;/g, '\\;');
+}
+
+function addDaysToDateKey(dateKey, days) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days);
+    return formatDateKeyLocal(d);
+}
+
+function getIcalEventsForRoom(roomFilterId = '') {
+    const norm = v => String(v ?? '').trim().toLowerCase().replace(/^room\s*#?\s*/i, '').replace(/\s+/g, ' ');
+    const normFilter = norm(roomFilterId);
+    const matchingRoom = normFilter
+        ? allRooms.find(r => norm(getRoomCategoryId(r)) === normFilter || norm(r.roomType) === normFilter)
+        : null;
+    const calDates = calendarDatesConfig || {};
+    const events = [];
+    let bookingCount = 0;
+    let closedCount = 0;
+
+    (allBookings || []).forEach(b => {
+        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return;
+        const st = String(b?.status || 'BOOKED').trim().toUpperCase();
+        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st)) return;
+
+        if (normFilter) {
+            const catMatch = norm(b.roomCategoryId) === normFilter;
+            const numMatch = norm(b.roomNumber) === normFilter;
+            const typeMatch = matchingRoom && norm(b.roomType) === norm(matchingRoom.roomType);
+            if (!catMatch && !numMatch && !typeMatch) return;
+        }
+        const ciMs = Number(b.checkInDate);
+        const coMs = Number(b.checkOutDate);
+        if (!Number.isFinite(ciMs) || !Number.isFinite(coMs) || coMs <= ciMs) return;
+
+        const startKey = formatDateKeyLocal(new Date(ciMs));
+        let endKey = formatDateKeyLocal(new Date(coMs));
+        if (endKey <= startKey) endKey = addDaysToDateKey(startKey, 1);
+        bookingCount += 1;
+        events.push({
+            uid: `${b.id || b.bookingNumber || Date.now()}@staydesk.local`,
+            start: startKey.replace(/-/g, ''),
+            end: endKey.replace(/-/g, ''),
+            summary: normFilter ? 'Reserved' : `Reserved - ${b.roomType || b.roomCategoryId || 'Room'}`,
+            description: `StayDesk Reservation${b.bookingNumber ? ` #${b.bookingNumber}` : ''}`
+        });
+    });
+
+    Object.entries(calDates).forEach(([dateKey, dayEntry]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !dayEntry || typeof dayEntry !== 'object') return;
+        const roomKeys = normFilter
+            ? Object.keys(dayEntry).filter(k => norm(k) === normFilter)
+            : Object.keys(dayEntry);
+        roomKeys.forEach(rk => {
+            const state = dayEntry[rk];
+            const isClosed = state && (state.isClosed === true || state.open === false || state.status === 'closed' || (state.roomsToSell !== undefined && Number(state.roomsToSell) <= 0));
+            if (!isClosed) return;
+            const nextKey = addDaysToDateKey(dateKey, 1);
+            closedCount += 1;
+            events.push({
+                uid: `closed-${getHotelId()}-${rk}-${dateKey}@staydesk.local`,
+                start: dateKey.replace(/-/g, ''),
+                end: nextKey.replace(/-/g, ''),
+                summary: 'Not available (Closed)',
+                description: 'Blocked in StayDesk Calendar'
+            });
+        });
+    });
+
+    return { events, bookingCount, closedCount, matchingRoom };
+}
+
+function buildIcalString(roomFilterId = '') {
+    const { events, matchingRoom } = getIcalEventsForRoom(roomFilterId);
+    const hotelName = hotelSetupDetails?.hotelName || 'StayDesk Property';
+    const calName = matchingRoom ? `${hotelName} - ${matchingRoom.roomType || roomFilterId}` : `${hotelName} - Availability`;
+    const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//StayDesk PMS//iCal Export//EN',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        `X-WR-CALNAME:${escapeIcalText(calName)}`,
+        'X-WR-TIMEZONE:Asia/Kolkata'
+    ];
+    events.forEach(ev => {
+        lines.push(
+            'BEGIN:VEVENT',
+            `UID:${escapeIcalText(ev.uid)}`,
+            `DTSTAMP:${dtStamp}`,
+            `DTSTART;VALUE=DATE:${ev.start}`,
+            `DTEND;VALUE=DATE:${ev.end}`,
+            `SUMMARY:${escapeIcalText(ev.summary)}`,
+            `DESCRIPTION:${escapeIcalText(ev.description)}`,
+            'STATUS:CONFIRMED',
+            'TRANSP:OPAQUE',
+            'END:VEVENT'
+        );
+    });
+    lines.push('END:VCALENDAR', '');
+    return lines.join('\r\n');
+}
+
+function renderIcalExportSection() {
+    const allInput = document.getElementById('cm-ical-export-all');
+    const tbody = document.getElementById('cm-ical-export-rooms-body');
+    const hotelId = getHotelId();
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    if (hotelId && !channelManagerConfig?.icalExportToken && auth.currentUser) {
+        void ensureIcalExportToken(false).then(tok => {
+            if (tok) renderIcalExportSection();
+        });
+    }
+
+    const allUrl = getIcalExportUrl('');
+    if (allInput) {
+        allInput.value = allUrl || (hotelId ? 'Sign in to generate your private iCal link' : '—');
+    }
+
+    if (tbody) {
+        if (allRooms.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="ledger-empty-state">Add rooms to generate per-room iCal export links.</td></tr>`;
+        } else {
+            tbody.innerHTML = allRooms.map(r => {
+                const catId = getRoomCategoryId(r);
+                const catEsc = esc(catId);
+                const url = getIcalExportUrl(catId);
+                const { bookingCount, closedCount } = getIcalEventsForRoom(catId);
+                return `
+                    <tr>
+                        <td><strong>${esc(r.roomType || 'Standard Room')}</strong></td>
+                        <td><small style="color:#475569;">${bookingCount} booking${bookingCount === 1 ? '' : 's'} · ${closedCount} blocked</small></td>
+                        <td><input type="text" class="form-input-text cm-ical-url-input cm-ical-url-input-sm" readonly value="${esc(url || 'Generating...')}"></td>
+                        <td>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="copyIcalExportUrl('${catEsc}')">Copy</button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="downloadIcalExport('${catEsc}')">Download .ics</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
 function renderChannelManager() {
+    renderIcalExportSection();
     const grid = document.getElementById('channel-manager-grid');
     const connectedEl = document.getElementById('cm-connected-count');
     const roomsCountEl = document.getElementById('cm-rooms-count');
@@ -1563,7 +1761,7 @@ function renderChannelManager() {
                             <input id="cm-id-${ch.key}" type="text" class="form-input-text" value="${extId}" placeholder="Enter OTA Property ID">
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="cm-ical-${ch.key}">iCal Sync URL (optional)</label>
+                            <label for="cm-ical-${ch.key}">Import iCal URL (from ${esc(ch.name)})</label>
                             <input id="cm-ical-${ch.key}" type="url" class="form-input-text" value="${icalUrl}" placeholder="https://...">
                         </div>
                     </div>
@@ -3711,6 +3909,15 @@ function bindGlobalFunctions() {
             document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
             return;
         }
+        if (tabId === 'channel-manager') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-channel-manager')?.classList.remove('hidden');
+            document.body.classList.remove('dashboard-theme-active');
+            renderChannelManager();
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="channel-manager"]').forEach(i => i.classList.add('active'));
+            return;
+        }
         if (tabId === 'agents') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
             document.getElementById('tab-agents')?.classList.remove('hidden');
@@ -3833,6 +4040,71 @@ function bindGlobalFunctions() {
         financeRange = range || 'This Month';
         renderFinanceTab();
     };
+
+    window.copyIcalExportUrl = async (roomCategoryId = '') => {
+        const statusEl = document.getElementById('cm-ical-export-status');
+        let url = getIcalExportUrl(roomCategoryId);
+        if (!url) {
+            await ensureIcalExportToken(false);
+            renderIcalExportSection();
+            url = getIcalExportUrl(roomCategoryId);
+        }
+        if (!url) {
+            if (statusEl) {
+                statusEl.textContent = 'Sign in to copy your iCal export link.';
+                statusEl.classList.add('is-error');
+            }
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            if (statusEl) {
+                statusEl.textContent = roomCategoryId ? 'Room iCal export link copied!' : 'All-rooms iCal export link copied!';
+                statusEl.classList.remove('is-error');
+            }
+        } catch (_) {
+            prompt('Copy this iCal export link:', url);
+        }
+    };
+
+    window.regenerateIcalExportToken = async () => {
+        const statusEl = document.getElementById('cm-ical-export-status');
+        if (!confirm('Regenerate your private iCal export link? Old links shared with OTAs will stop working.')) return;
+        const token = await ensureIcalExportToken(true);
+        renderIcalExportSection();
+        if (statusEl) {
+            if (token) {
+                statusEl.textContent = 'New iCal export link generated. Update it in your connected OTAs.';
+                statusEl.classList.remove('is-error');
+            } else {
+                statusEl.textContent = 'Could not generate a new token. Please try again.';
+                statusEl.classList.add('is-error');
+            }
+        }
+    };
+
+    window.downloadIcalExport = (roomCategoryId = '') => {
+        const statusEl = document.getElementById('cm-ical-export-status');
+        const icsContent = buildIcalString(roomFilterOrEmpty(roomCategoryId));
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const safeName = `${getHotelId() || 'staydesk'}${roomCategoryId ? `-${roomCategoryId}` : '-all-rooms'}.ics`.replace(/[^A-Za-z0-9._-]/g, '_');
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        if (statusEl) {
+            statusEl.textContent = `Downloaded ${safeName}`;
+            statusEl.classList.remove('is-error');
+        }
+    };
+
+    function roomFilterOrEmpty(v) {
+        return String(v || '').trim();
+    }
 
     window.saveChannelConfig = async (channelKey) => {
         const hotelId = getHotelId();

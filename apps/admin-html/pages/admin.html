@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-49">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-50">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -485,6 +485,46 @@
                 <div class="ledger-summary-card">
                     <span class="ledger-summary-icon ledger-icon-amber">🌐</span>
                     <div><label>Hotel Sync ID</label><strong id="cm-hotel-id">—</strong></div>
+                </div>
+            </div>
+
+            <div class="card-ui ledger-card cm-ical-export-card" style="margin-bottom: 20px;">
+                <div class="ledger-toolbar" style="flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <h2>iCal Calendar Export</h2>
+                        <p>Export your StayDesk bookings &amp; closed dates as an <code>.ics</code> link for Airbnb, Booking.com, Agoda, MakeMyTrip, or Google Calendar.</p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="regenerateIcalExportToken()">Regenerate Link</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="downloadIcalExport('')">Download All (.ics)</button>
+                    </div>
+                </div>
+                <div style="padding: 14px 18px 18px;">
+                    <label for="cm-ical-export-all" class="cm-ical-label">All Rooms Export Link (.ics)</label>
+                    <div class="cm-ical-link-row">
+                        <input id="cm-ical-export-all" type="text" class="form-input-text cm-ical-url-input" readonly value="Generating link...">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="copyIcalExportUrl('')">Copy Link</button>
+                    </div>
+                    <small id="cm-ical-export-status" class="cm-ical-status" role="status" aria-live="polite"></small>
+
+                    <div class="ledger-table-wrap" style="margin-top: 14px;">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Room Category</th>
+                                    <th>Active / Blocked</th>
+                                    <th>Room iCal Export Link</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cm-ical-export-rooms-body">
+                                <tr><td colspan="4" class="ledger-empty-state">Add rooms to generate per-room iCal export links.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="cm-ical-note">
+                        <strong>How to use:</strong> Click <strong>Copy Link</strong> and paste into your OTA → <em>Calendar Sync / Import Calendar</em>. Active reservations and closed calendar dates are included automatically (guest phone/email/price are kept private). For instant offline backup, click <strong>Download .ics</strong>.
+                    </p>
                 </div>
             </div>
 
@@ -2278,7 +2318,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-49"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-50"></script>
 </body>
 
 </html>

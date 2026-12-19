@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
-const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { HttpsError, onCall, onRequest } = require('firebase-functions/v2/https');
 const {
     bookingsFromValue,
     getRoomAvailableUnits,
@@ -778,4 +778,167 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
         priceIncludesTax: amounts.priceIncludesTax,
         otherChargeAmount: amounts.otherChargeAmount
     };
+});
+
+function formatIcalDateValue(ms) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).formatToParts(new Date(ms));
+    const y = parts.find(p => p.type === 'year')?.value || '1970';
+    const m = parts.find(p => p.type === 'month')?.value || '01';
+    const d = parts.find(p => p.type === 'day')?.value || '01';
+    return `${y}${m}${d}`;
+}
+
+function addDaysToYmdKey(ymd, days) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+    if (!m) return '';
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function escapeIcalText(value) {
+    return String(value ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\r?\n/g, '\\n')
+        .replace(/,/g, '\\,')
+        .replace(/;/g, '\\;');
+}
+
+function safeTokenEquals(a, b) {
+    const bufA = Buffer.from(String(a || ''), 'utf8');
+    const bufB = Buffer.from(String(b || ''), 'utf8');
+    if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+exports.exportIcal = onRequest({ region: REGION, cors: true }, async (req, res) => {
+    try {
+        const hotelId = typeof req.query.hotel === 'string' ? req.query.hotel.trim() : '';
+        const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+        const roomFilter = typeof req.query.room === 'string' ? req.query.room.trim() : '';
+
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(hotelId) || !token) {
+            res.status(400).send('Invalid hotel or token parameter.');
+            return;
+        }
+
+        const tokenSnap = await database.ref(`hotels/${hotelId}/channel_manager/icalExportToken`).once('value');
+        const savedToken = tokenSnap.val();
+        if (!savedToken || !safeTokenEquals(token, savedToken)) {
+            res.status(403).send('Invalid or expired iCal export token.');
+            return;
+        }
+
+        const [detailsSnap, roomsSnap, bookingsSnap, calSnap] = await Promise.all([
+            database.ref(`hotels/${hotelId}/business_details`).once('value'),
+            database.ref(`hotels/${hotelId}/rooms`).once('value'),
+            database.ref(`hotels/${hotelId}/bookings`).once('value'),
+            database.ref(`hotels/${hotelId}/property_config/calendarDates`).once('value')
+        ]);
+
+        const details = detailsSnap.val() || {};
+        const roomsObj = roomsSnap.val() || {};
+        const bookings = bookingsFromValue(bookingsSnap.val());
+        const calDates = calSnap.val() || {};
+
+        const normFilter = normalizeRoomIdentifier(roomFilter);
+        const matchingRoom = roomFilter
+            ? Object.entries(roomsObj).map(([k, v]) => ({ ...(v || {}), roomCategoryId: v?.roomCategoryId || k }))
+                .find(r => normalizeRoomIdentifier(r.roomCategoryId) === normFilter || normalizeRoomIdentifier(r.roomType) === normFilter)
+            : null;
+        const calName = matchingRoom
+            ? `${details.hotelName || 'StayDesk'} - ${matchingRoom.roomType || roomFilter}`
+            : `${details.hotelName || 'StayDesk'} - Availability`;
+
+        const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//StayDesk PMS//iCal Export//EN',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+            `X-WR-CALNAME:${escapeIcalText(calName)}`,
+            'X-WR-TIMEZONE:Asia/Kolkata'
+        ];
+
+        const inactiveStatuses = new Set(['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED']);
+
+        bookings.forEach(b => {
+            if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return;
+            const status = String(b?.status || 'BOOKED').trim().toUpperCase();
+            if (inactiveStatuses.has(status)) return;
+
+            if (normFilter) {
+                const catMatch = normalizeRoomIdentifier(b.roomCategoryId) === normFilter;
+                const numMatch = normalizeRoomIdentifier(b.roomNumber) === normFilter;
+                const typeMatch = matchingRoom && normalizeRoomIdentifier(b.roomType) === normalizeRoomIdentifier(matchingRoom.roomType);
+                if (!catMatch && !numMatch && !typeMatch) return;
+            }
+
+            const ciMs = Number(b.checkInDate);
+            const coMs = Number(b.checkOutDate);
+            if (!Number.isFinite(ciMs) || !Number.isFinite(coMs) || coMs <= ciMs) return;
+
+            const startYmd = formatIcalDateValue(ciMs);
+            let endYmd = formatIcalDateValue(coMs);
+            if (endYmd <= startYmd) {
+                endYmd = addDaysToYmdKey(`${startYmd.slice(0, 4)}-${startYmd.slice(4, 6)}-${startYmd.slice(6, 8)}`, 1).replace(/-/g, '');
+            }
+
+            const uid = `${String(b.id || b.bookingNumber || crypto.randomUUID())}@staydesk.local`;
+            const roomLabel = b.roomType || b.roomCategoryId || 'Room';
+            lines.push(
+                'BEGIN:VEVENT',
+                `UID:${escapeIcalText(uid)}`,
+                `DTSTAMP:${dtStamp}`,
+                `DTSTART;VALUE=DATE:${startYmd}`,
+                `DTEND;VALUE=DATE:${endYmd}`,
+                `SUMMARY:${escapeIcalText(normFilter ? 'Reserved' : `Reserved - ${roomLabel}`)}`,
+                'DESCRIPTION:StayDesk Reservation',
+                'STATUS:CONFIRMED',
+                'TRANSP:OPAQUE',
+                'END:VEVENT'
+            );
+        });
+
+        // Include manually closed calendar dates
+        Object.entries(calDates).forEach(([dateKey, dayEntry]) => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !dayEntry || typeof dayEntry !== 'object') return;
+            const roomKeys = normFilter
+                ? Object.keys(dayEntry).filter(k => normalizeRoomIdentifier(k) === normFilter)
+                : Object.keys(dayEntry);
+            roomKeys.forEach(rk => {
+                const state = dayEntry[rk];
+                const isClosed = state && (state.isClosed === true || state.open === false || state.status === 'closed' || (state.roomsToSell !== undefined && Number(state.roomsToSell) <= 0));
+                if (!isClosed) return;
+                const nextKey = addDaysToYmdKey(dateKey, 1);
+                lines.push(
+                    'BEGIN:VEVENT',
+                    `UID:${escapeIcalText(`closed-${hotelId}-${rk}-${dateKey}@staydesk.local`)}`,
+                    `DTSTAMP:${dtStamp}`,
+                    `DTSTART;VALUE=DATE:${dateKey.replace(/-/g, '')}`,
+                    `DTEND;VALUE=DATE:${nextKey.replace(/-/g, '')}`,
+                    `SUMMARY:${escapeIcalText('Not available (Closed)')}`,
+                    'DESCRIPTION:Blocked in StayDesk Calendar',
+                    'STATUS:CONFIRMED',
+                    'TRANSP:OPAQUE',
+                    'END:VEVENT'
+                );
+            });
+        });
+
+        lines.push('END:VCALENDAR', '');
+        const safeFile = (matchingRoom ? `${hotelId}-${matchingRoom.roomCategoryId}` : hotelId).replace(/[^A-Za-z0-9_-]/g, '_');
+        res.set('Content-Type', 'text/calendar; charset=utf-8');
+        res.set('Content-Disposition', `inline; filename="${safeFile}.ics"`);
+        res.set('Cache-Control', 'no-cache, max-age=300');
+        res.status(200).send(lines.join('\r\n'));
+    } catch (err) {
+        console.error('exportIcal failed:', err);
+        res.status(500).send('Failed to generate iCal calendar.');
+    }
 });
