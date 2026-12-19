@@ -1871,12 +1871,12 @@ body {
     flex-direction: column;
     align-items: center;
     padding: 30px 34px;
-    border: 1px solid rgba(255, 255, 255, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.9);
     border-radius: 20px;
-    background: rgba(255, 255, 255, 0.58);
-    box-shadow: 0 12px 36px rgba(12, 20, 35, 0.18);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 18px 46px rgba(12, 20, 35, 0.24);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     text-align: center;
 }
 
@@ -5305,6 +5305,49 @@ body.apk-shell-active .calendar-header-v2.apk-glass-card {
     background: #DBEAFE;
     color: #1D4ED8;
 }
+
+.auth-password-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+}
+
+.auth-forgot-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #1D4ED8;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.auth-forgot-link:hover { text-decoration: underline; }
+
+.auth-password-wrap {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
+.auth-password-wrap input {
+    width: 100%;
+    padding-right: 54px !important;
+}
+.auth-pw-toggle {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+}
+.auth-pw-toggle:hover { color: #0F172A; }
 
 
 

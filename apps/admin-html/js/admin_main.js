@@ -9,8 +9,10 @@ import {
     createEmailAccount,
     signInWithEmail,
     signInWithGoogle,
+    signInAnonymously,
+    sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-28';
+} from './services/firebaseService.js?v=rates-suite-29';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -316,39 +318,28 @@ async function resolveAdminSession(user) {
     return { profile: currentAdminProfile, hotelId, loginName };
 }
 
+function showAuthRequiredView(message = '', isError = false) {
+    stopRealtimeSync();
+    activeFirebaseUserId = null;
+    resetHotelSetupState();
+    document.querySelector('.header-main')?.classList.add('hidden');
+    document.querySelector('main.container')?.classList.add('hidden');
+    document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
+    document.getElementById('hotel-setup-view')?.classList.add('hidden');
+    document.getElementById('auth-required-view')?.classList.remove('hidden');
+    document.body.classList.remove('apk-shell-active', 'dashboard-theme-active');
+    updateProfileMenu(null);
+    if (message) {
+        showProfileAuthMessage(message, isError);
+    }
+}
+
 function initializeDirectAdminAccess(user = null) {
-    const hotelId = getHotelId() || HOTEL_ID || 'gh_69587157';
-    setActiveHotelId(hotelId);
-
-    const header = document.querySelector('.header-main');
-    const main = document.querySelector('main.container');
-    const bottomNav = document.getElementById('mobile-bottom-nav');
-    const authRequiredView = document.getElementById('auth-required-view');
-    const hotelSetupView = document.getElementById('hotel-setup-view');
-
-    authRequiredView?.classList.add('hidden');
-    hotelSetupView?.classList.add('hidden');
-    header?.classList.remove('hidden');
-    main?.classList.remove('hidden');
-    bottomNav?.classList.remove('hidden');
-
-    document.body.classList.add('apk-shell-active', 'dashboard-theme-active');
-    setDashboardDateTime();
-    updateHeaderIdentity(user, user?.displayName || 'Admin', hotelId, {});
-    updateProfileMenu(user);
-
-    const activeTab = document.querySelector('.nav-item.active')?.dataset?.nav || 'dashboard';
-    if (typeof window.switchTab === 'function') {
-        window.switchTab(activeTab === 'pms-grid' ? 'pms-grid' : (activeTab || 'dashboard'));
-    } else {
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
-        document.getElementById('tab-dashboard')?.classList.remove('hidden');
+    if (!user) {
+        showAuthRequiredView();
+        return;
     }
-
-    if (!activeFirebaseUserId) {
-        activeFirebaseUserId = user?.uid || 'admin_direct';
-        startRealtimeSync();
-    }
+    void continueAfterPhoneVerification(user);
 }
 
 window.onload = () => {
@@ -393,11 +384,12 @@ window.onload = () => {
 
     bindGlobalFunctions();
 
-    // Directly open Admin Dashboard for everyone without blocking on login screen
-    initializeDirectAdminAccess(auth.currentUser);
-
     auth.onAuthStateChanged(user => {
-        initializeDirectAdminAccess(user);
+        if (user) {
+            void continueAfterPhoneVerification(user);
+        } else {
+            showAuthRequiredView();
+        }
     });
 };
 
@@ -783,9 +775,11 @@ function updateProfileMenu(user) {
 
     const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : '';
     const resolvedEmail = user ? getVisibleAdminEmail(user, currentAdminProfile) : 'Sign in to connect your account';
+    const signInButton = document.getElementById('profile-sign-in');
     if (nameElement) nameElement.textContent = user ? resolvedName : 'Not signed in';
     if (emailElement) emailElement.textContent = resolvedEmail;
     if (signOutButton) signOutButton.classList.toggle('hidden', !user);
+    if (signInButton) signInButton.classList.toggle('hidden', Boolean(user));
 
     if (avatarElement) {
         avatarElement.textContent = '';
@@ -818,13 +812,24 @@ function formatAuthErrorMessage(error) {
         case 'auth/invalid-credential':
         case 'auth/user-not-found':
         case 'auth/wrong-password':
-            return 'Invalid email or password. If you do not have an account yet, click "Create account" below.';
+            return 'Invalid email or password. Please check your credentials or click "Create account" below.';
         case 'auth/email-already-in-use':
-            return 'An account with this email address already exists. Click "Log in" below to sign in.';
+            return 'An account with this email address already exists. Click "Log in" to sign in.';
         case 'auth/invalid-email':
             return 'Please enter a valid email address.';
         case 'auth/weak-password':
             return 'Password is too weak. Please enter at least 6 characters.';
+        case 'auth/popup-closed-by-user':
+            return 'Google sign-in popup was closed before completing. Please try again.';
+        case 'auth/popup-blocked':
+            return 'Browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+        case 'auth/unauthorized-domain':
+            return 'This website domain is not authorized in Firebase Auth → Settings → Authorized domains.';
+        case 'auth/operation-not-allowed':
+            return 'This sign-in method is disabled in Firebase Console → Authentication → Sign-in method.';
+        case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+        case 'auth/invalid-api-key':
+            return 'Firebase API key is invalid. Please check your web config.';
         case 'auth/network-request-failed':
             return 'Network connection error. Please check your internet connection.';
         case 'auth/too-many-requests':
@@ -2709,35 +2714,45 @@ function bindGlobalFunctions() {
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Sign-In Error:', error);
-            const code = String(error.code || '');
-            if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
-                try {
-                    showProfileAuthMessage('Account not found. Creating your admin account…', false);
-                    const cred = await createEmailAccount(email, password);
-                    if (cred?.user) {
-                        const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
-                        const defaultName = email.split('@')[0] || 'Admin';
-                        await db.ref(`admins/${cred.user.uid}`).update({
-                            id: cred.user.uid,
-                            name: defaultName,
-                            email,
-                            hotelId: resolvedId,
-                            role: 'ADMIN',
-                            createdAt: Date.now()
-                        });
-                    }
-                    showProfileAuthMessage('');
-                    return;
-                } catch (createErr) {
-                    console.error('Auto Account Creation Error:', createErr);
-                    showProfileAuthMessage(formatAuthErrorMessage(error), true);
-                }
-            } else {
-                showProfileAuthMessage(formatAuthErrorMessage(error), true);
-            }
+            showProfileAuthMessage(formatAuthErrorMessage(error), true);
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
+    };
+
+    window.sendForgotPassword = async () => {
+        const email = document.getElementById('login-email')?.value.trim() || '';
+        if (!email) {
+            showProfileAuthMessage('Please enter your email address first, then click "Forgot password?".', true);
+            document.getElementById('login-email')?.focus();
+            return;
+        }
+        try {
+            showProfileAuthMessage('Sending password reset email…', false);
+            await sendPasswordReset(email);
+            showProfileAuthMessage(`Password reset link sent to ${email}. Check your inbox (and spam folder).`, false);
+        } catch (error) {
+            console.error('Password reset error:', error);
+            showProfileAuthMessage(formatAuthErrorMessage(error), true);
+        }
+    };
+
+    window.togglePasswordVisibility = (inputId, btn) => {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        if (btn) {
+            btn.textContent = isHidden ? 'Hide' : 'Show';
+            btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+        }
+    };
+
+    window.openLoginView = () => {
+        document.getElementById('profile-dropdown')?.classList.add('hidden');
+        document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+        showAuthRequiredView();
+        window.switchAuthMode?.('login');
     };
 
     window.createAccountWithEmail = async event => {
@@ -2848,12 +2863,13 @@ function bindGlobalFunctions() {
             } else {
                 await signOut();
             }
-            showProfileAuthMessage('');
             document.getElementById('profile-dropdown')?.classList.add('hidden');
             document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+            showAuthRequiredView();
+            window.switchAuthMode?.('login');
         } catch (error) {
             console.error("Firebase Sign-Out Error:", error);
-            showProfileAuthMessage(`Sign out failed: ${error.message}`);
+            showProfileAuthMessage(`Sign out failed: ${error.message}`, true);
         }
     };
 

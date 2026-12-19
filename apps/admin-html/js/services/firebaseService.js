@@ -43,6 +43,7 @@ export const signInWithEmail = async (email, password) => {
 };
 
 export const signOut = () => auth.signOut();
+export const sendPasswordReset = email => auth.sendPasswordResetEmail(email);
 
 export { HOTEL_ID };
 

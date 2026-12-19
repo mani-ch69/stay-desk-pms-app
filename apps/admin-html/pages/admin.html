@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-28">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-29">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -25,7 +25,7 @@
 
 <body>
     <!-- HEADER & NAVIGATION (ADMIN APK GLASS TOP BAR) -->
-    <header class="header-main">
+    <header class="header-main hidden">
         <!-- TOP ROW: Brand, Dynamic Login Name & ID, Live Pill, Search, Utilities -->
         <div class="header-top-row">
             <div class="brand-section">
@@ -84,6 +84,7 @@
                             <button type="button" class="ra-inline-link" style="font-size:0.75rem; margin-top:4px; text-align:left;" onclick="openChangeHotelIdModal()">Change Hotel ID</button>
                         </div>
                         <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
+                        <button id="profile-sign-in" class="btn btn-primary btn-sm hidden" type="button" style="width:100%; margin-top:6px;" onclick="openLoginView()">Sign in</button>
                         <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
                     </div>
                 </div>
@@ -131,7 +132,7 @@
     </header>
 
     <!-- AUTH REQUIRED VIEW -->
-    <section id="auth-required-view" class="auth-required-view hidden" aria-labelledby="auth-required-title">
+    <section id="auth-required-view" class="auth-required-view" aria-labelledby="auth-required-title">
         <div class="auth-login-shell">
             <div class="auth-brand" aria-label="StayDesk">
                 <svg class="auth-brand-logo" viewBox="0 0 24 24" aria-hidden="true">
@@ -168,8 +169,14 @@
                     <form class="auth-form" onsubmit="loginWithEmail(event)">
                         <label for="login-email">Email</label>
                         <input id="login-email" type="email" autocomplete="username" placeholder="Enter your email" required>
-                        <label for="login-password">Password</label>
-                        <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                        <div class="auth-password-label-row">
+                            <label for="login-password">Password</label>
+                            <button type="button" class="auth-forgot-link" onclick="sendForgotPassword()">Forgot password?</button>
+                        </div>
+                        <div class="auth-password-wrap">
+                            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                            <button type="button" class="auth-pw-toggle" onclick="togglePasswordVisibility('login-password', this)" aria-label="Show password">Show</button>
+                        </div>
                         <button class="btn btn-primary auth-submit-button" type="submit">Log in</button>
                     </form>
                     <p class="auth-mode-switch">Don’t have an account? <button type="button" onclick="switchAuthMode('signup')">Create account</button></p>
@@ -283,7 +290,7 @@
         </div>
     </section>
 
-    <main class="container">
+    <main class="container hidden">
         <!-- SECTION: HOME DASHBOARD (ADMIN APK GLASS DESIGN) -->
         <section id="tab-dashboard" class="tab-pane">
             <div class="dashboard-date-bar">
@@ -1829,7 +1836,7 @@
         </div>
     </div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-28"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-29"></script>
 </body>
 
 </html>
