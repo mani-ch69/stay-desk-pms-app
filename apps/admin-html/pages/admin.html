@@ -13,7 +13,7 @@
     <title>StayDesk | Hotel Admin Portal</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-47">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-48">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -82,6 +82,17 @@
                             <span id="profile-email">Sign in to connect your account</span>
                             <small id="profile-hotel-id" class="profile-hotel-id-tag">ID: —</small>
                         </div>
+                        <div id="profile-menu-links" class="profile-menu-links hidden">
+                            <button type="button" class="profile-menu-item" onclick="openProfileSection()">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                                <span>Profile</span>
+                            </button>
+                            <button type="button" class="profile-menu-item" onclick="openSettingsSection()">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                <span>Settings</span>
+                            </button>
+                        </div>
+                        <div class="profile-menu-divider"></div>
                         <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
                         <button id="profile-sign-in" class="btn btn-primary btn-sm hidden" type="button" style="width:100%; margin-top:6px;" onclick="openLoginView()">Sign in</button>
                         <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
@@ -1470,6 +1481,220 @@
 
 
 
+        <!-- SECTION: PROFILE (FROM PROFILE ICON) -->
+        <section id="tab-profile" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">ACCOUNT</span>
+                <h1>My Profile</h1>
+                <p>Manage your admin account details, locked Hotel ID, and login security.</p>
+            </div>
+
+            <div class="ps-grid">
+                <div class="card-ui ps-card">
+                    <div class="card-head">Account Overview</div>
+                    <div class="card-body">
+                        <div class="ps-profile-hero">
+                            <div id="pf-avatar" class="ps-avatar-lg" aria-hidden="true">A</div>
+                            <div class="ps-profile-hero-text">
+                                <h2 id="pf-summary-name">Admin</h2>
+                                <p id="pf-summary-email">—</p>
+                                <div class="ps-badges-row">
+                                    <span class="ps-role-badge">Property Admin</span>
+                                    <span class="ps-id-copy-row">
+                                        <span id="pf-summary-hotel-id">ID: —</span>
+                                        <button type="button" id="pf-copy-id-btn" class="ps-mini-btn" onclick="copyProfileHotelId()">Copy</button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="account-profile-form" class="ps-form" onsubmit="saveAccountProfile(event)">
+                            <div class="ps-form-grid">
+                                <div class="form-group">
+                                    <label for="pf-display-name">Full / Display Name</label>
+                                    <input type="text" id="pf-display-name" class="form-input-text" placeholder="Enter your name" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-phone">Phone Number</label>
+                                    <input type="tel" id="pf-phone" class="form-input-text" placeholder="e.g. +91 9876543210">
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-email">Email / Login ID</label>
+                                    <input type="text" id="pf-email" class="form-input-text" readonly>
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-hotel-id">Hotel ID (Locked)</label>
+                                    <input type="text" id="pf-hotel-id" class="form-input-text" readonly>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label for="pf-property-name">Property Name</label>
+                                    <input type="text" id="pf-property-name" class="form-input-text" readonly>
+                                </div>
+                            </div>
+                            <div class="ps-actions-row">
+                                <button type="submit" id="pf-save-btn" class="btn btn-primary btn-sm">Save Profile</button>
+                                <span id="pf-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card-ui ps-card">
+                    <div class="card-head">Security &amp; Actions</div>
+                    <div class="card-body ps-stack">
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Password Reset</strong>
+                                <p>Send a password reset link to your registered email address.</p>
+                            </div>
+                            <button type="button" id="pf-reset-pw-btn" class="btn btn-outline btn-sm" onclick="sendProfilePasswordReset()">Send Reset Link</button>
+                        </div>
+                        <p id="pf-security-status" class="ps-status-text" role="status" aria-live="polite"></p>
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Property Setup</strong>
+                                <p>Edit hotel name, address, contact info, and listing details.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openHotelSetupFromProperty()">Edit Property Setup</button>
+                        </div>
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Portal Settings</strong>
+                                <p>Configure default check-in/out times, country code, and alerts.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openSettingsSection()">Open Settings</button>
+                        </div>
+                        <div class="ps-action-item ps-danger-row">
+                            <div>
+                                <strong>Sign Out</strong>
+                                <p>Log out of your StayDesk admin account on this browser.</p>
+                            </div>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="logoutFromApp()">Sign Out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: SETTINGS (FROM PROFILE ICON) -->
+        <section id="tab-settings" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PREFERENCES &amp; CONFIGURATION</span>
+                <h1>Settings</h1>
+                <p>Customize New Booking defaults, notifications, property status, and quick links.</p>
+            </div>
+
+            <div class="ps-grid">
+                <div class="card-ui ps-card">
+                    <div class="card-head">Booking Defaults &amp; Alerts</div>
+                    <div class="card-body">
+                        <form id="portal-settings-form" class="ps-form" onsubmit="savePortalSettings(event)">
+                            <div class="ps-form-grid">
+                                <div class="form-group">
+                                    <label for="set-default-checkin">Default Check-in Time</label>
+                                    <input type="time" id="set-default-checkin" class="form-input-text" value="13:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-checkout">Default Check-out Time</label>
+                                    <input type="time" id="set-default-checkout" class="form-input-text" value="11:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-country-code">Default Country Code</label>
+                                    <select id="set-default-country-code" class="form-select">
+                                        <option value="+91" selected>IN +91</option>
+                                        <option value="+1">US +1</option>
+                                        <option value="+44">UK +44</option>
+                                        <option value="+971">AE +971</option>
+                                        <option value="+65">SG +65</option>
+                                        <option value="+61">AU +61</option>
+                                        <option value="+49">DE +49</option>
+                                        <option value="+33">FR +33</option>
+                                        <option value="+81">JP +81</option>
+                                        <option value="+977">NP +977</option>
+                                        <option value="+880">BD +880</option>
+                                        <option value="+94">LK +94</option>
+                                        <option value="+66">TH +66</option>
+                                        <option value="+60">MY +60</option>
+                                        <option value="+966">SA +966</option>
+                                        <option value="+974">QA +974</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-booking-source">Default Booking Source</label>
+                                    <select id="set-default-booking-source" class="form-select">
+                                        <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
+                                        <option value="Website">Website</option>
+                                        <option value="Agoda">Agoda</option>
+                                        <option value="Booking.com">Booking.com</option>
+                                        <option value="MakeMyTrip">MakeMyTrip</option>
+                                        <option value="Goibibo">Goibibo</option>
+                                        <option value="Expedia">Expedia</option>
+                                        <option value="Travel Agent">Travel Agent</option>
+                                        <option value="Phone Booking">Phone Booking</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label>GST / Tax Mode</label>
+                                    <input type="text" class="form-input-text" readonly value="Tax included in total bill amount (India GST slabs: 5% / 18%)">
+                                </div>
+                            </div>
+
+                            <div class="ps-toggles-box">
+                                <label class="ps-toggle-row">
+                                    <input type="checkbox" id="set-notif-bookings" checked>
+                                    <span><strong>New Booking Alerts</strong><small>Show unread badge alerts for newly created bookings.</small></span>
+                                </label>
+                                <label class="ps-toggle-row">
+                                    <input type="checkbox" id="set-notif-cancels" checked>
+                                    <span><strong>Cancellation Alerts</strong><small>Keep cancellation notifications highlighted in the alert bell.</small></span>
+                                </label>
+                            </div>
+
+                            <div class="ps-actions-row">
+                                <button type="submit" id="set-save-btn" class="btn btn-primary btn-sm">Save Settings</button>
+                                <span id="set-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card-ui ps-card">
+                    <div class="card-head">Property Status &amp; Quick Links</div>
+                    <div class="card-body ps-stack">
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Property Booking Status</strong>
+                                <div style="margin-top:6px;">
+                                    <span id="set-property-status-badge" class="status-badge-v2 status-green">Open/Bookable</span>
+                                </div>
+                            </div>
+                            <button type="button" id="set-toggle-status-btn" class="btn btn-outline btn-sm" onclick="togglePropertyOpenStatus()">Close temporarily</button>
+                        </div>
+
+                        <div class="ps-quick-links">
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('vat-tax');">
+                                <strong>Tax &amp; GST Settings</strong>
+                                <small>Update GSTIN, service charge &amp; slab info</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('general-info');">
+                                <strong>General Property Info</strong>
+                                <small>View address, phone, Hotel ID &amp; setup</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('amenities');">
+                                <strong>Room Amenities</strong>
+                                <small>Manage amenities shown on guest site</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('messaging');">
+                                <strong>Messaging Preferences</strong>
+                                <small>Manage guest communication details</small>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- SECTION: FINANCE -->
         <section id="tab-finance" class="tab-pane hidden">
             <div class="page-header apk-glass-card">
@@ -1959,7 +2184,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-47"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-48"></script>
 </body>
 
 </html>

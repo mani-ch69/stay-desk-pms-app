@@ -260,6 +260,19 @@ function updateHeaderIdentity(user, loginName = currentLoginName, hotelId = getH
     if (profileTabNameEl) profileTabNameEl.textContent = user ? currentLoginName : 'Admin';
     if (profileTabEmailEl) profileTabEmailEl.textContent = resolvedEmail;
     if (profileTabHotelEl) profileTabHotelEl.textContent = safeHotelId;
+
+    const pfSummaryName = document.getElementById('pf-summary-name');
+    const pfSummaryEmail = document.getElementById('pf-summary-email');
+    const pfSummaryHotel = document.getElementById('pf-summary-hotel-id');
+    const pfHotelInput = document.getElementById('pf-hotel-id');
+    const pfEmailInput = document.getElementById('pf-email');
+    const pfPropertyInput = document.getElementById('pf-property-name');
+    if (pfSummaryName) pfSummaryName.textContent = user ? currentLoginName : 'Admin';
+    if (pfSummaryEmail) pfSummaryEmail.textContent = resolvedEmail;
+    if (pfSummaryHotel) pfSummaryHotel.textContent = `ID: ${safeHotelId}`;
+    if (pfHotelInput) pfHotelInput.value = safeHotelId;
+    if (pfEmailInput) pfEmailInput.value = resolvedEmail;
+    if (pfPropertyInput) pfPropertyInput.value = hotelLabel || 'Not set';
 }
 
 async function resolveAdminSession(user) {
@@ -794,6 +807,7 @@ function updateProfileMenu(user) {
     const emailElement = document.getElementById('profile-email');
     const avatarElement = document.getElementById('profile-avatar');
     const signOutButton = document.getElementById('google-sign-out');
+    const menuLinks = document.getElementById('profile-menu-links');
 
     const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : '';
     const resolvedEmail = user ? getVisibleAdminEmail(user, currentAdminProfile) : 'Sign in to connect your account';
@@ -802,14 +816,16 @@ function updateProfileMenu(user) {
     if (emailElement) emailElement.textContent = resolvedEmail;
     if (signOutButton) signOutButton.classList.toggle('hidden', !user);
     if (signInButton) signInButton.classList.toggle('hidden', Boolean(user));
+    if (menuLinks) menuLinks.classList.toggle('hidden', !user);
 
-    if (avatarElement) {
-        avatarElement.textContent = '';
+    const fillAvatar = el => {
+        if (!el) return;
+        el.textContent = '';
         if (user?.photoURL) {
             const image = document.createElement('img');
             image.src = user.photoURL;
             image.alt = '';
-            avatarElement.appendChild(image);
+            el.appendChild(image);
         } else if (user) {
             const initials = (resolvedName || resolvedEmail || 'G')
                 .trim()
@@ -818,11 +834,13 @@ function updateProfileMenu(user) {
                 .map(part => part.charAt(0))
                 .join('')
                 .toUpperCase();
-            avatarElement.textContent = initials || 'G';
+            el.textContent = initials || 'G';
         } else {
-            avatarElement.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>';
+            el.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>';
         }
-    }
+    };
+    fillAvatar(avatarElement);
+    fillAvatar(document.getElementById('pf-avatar'));
 }
 
 function formatAuthErrorMessage(error) {
@@ -981,6 +999,16 @@ function updateGeneralInfoPanel(d, hotelId) {
     }
     if (giToggleBtn) {
         giToggleBtn.textContent = isOpen ? 'Close temporarily' : 'Reopen property';
+    }
+    const setBadge = document.getElementById('set-property-status-badge');
+    const setToggleBtn = document.getElementById('set-toggle-status-btn');
+    if (setBadge) {
+        setBadge.textContent = isOpen ? 'Open/Bookable' : 'Closed Temporarily';
+        setBadge.classList.toggle('status-green', isOpen);
+        setBadge.classList.toggle('status-red', !isOpen);
+    }
+    if (setToggleBtn) {
+        setToggleBtn.textContent = isOpen ? 'Close temporarily' : 'Reopen property';
     }
 }
 
@@ -1768,6 +1796,7 @@ function startRealtimeSync() {
         calendarDatesConfig = propertyConfigData.calendarDates || {};
         renderMonthlyCalendar();
         syncRatesToolsUI();
+        renderSettingsSection();
         populateRoomSelectModal(mbRentManuallyEdited);
         calculateBookingTotal();
     });
@@ -2567,7 +2596,82 @@ function setManualBookingModeUI(booking = null) {
     }
 }
 
+const DEFAULT_PORTAL_SETTINGS = {
+    defaultCheckInTime: '13:00',
+    defaultCheckOutTime: '11:00',
+    defaultCountryCode: '+91',
+    defaultBookingSource: 'Direct / Walk-in',
+    notifyNewBookings: true,
+    notifyCancellations: true
+};
+
+function getPortalSettings() {
+    const saved = propertyConfigData?.portalSettings || {};
+    return {
+        defaultCheckInTime: /^\d{2}:\d{2}$/.test(saved.defaultCheckInTime || '') ? saved.defaultCheckInTime : DEFAULT_PORTAL_SETTINGS.defaultCheckInTime,
+        defaultCheckOutTime: /^\d{2}:\d{2}$/.test(saved.defaultCheckOutTime || '') ? saved.defaultCheckOutTime : DEFAULT_PORTAL_SETTINGS.defaultCheckOutTime,
+        defaultCountryCode: saved.defaultCountryCode || DEFAULT_PORTAL_SETTINGS.defaultCountryCode,
+        defaultBookingSource: saved.defaultBookingSource || DEFAULT_PORTAL_SETTINGS.defaultBookingSource,
+        notifyNewBookings: saved.notifyNewBookings !== false,
+        notifyCancellations: saved.notifyCancellations !== false
+    };
+}
+
+function renderProfileSection() {
+    const user = auth.currentUser;
+    const hotelId = getHotelId();
+    const resolvedName = user ? resolveLoginName(user, currentAdminProfile, hotelSetupDetails) : 'Admin';
+    const resolvedEmail = user ? getVisibleAdminEmail(user, currentAdminProfile) : '—';
+    const phone = currentAdminProfile?.phone || hotelSetupDetails?.phone || '';
+    const propertyName = hotelSetupDetails?.hotelName || 'Not set';
+
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    setText('pf-summary-name', resolvedName);
+    setText('pf-summary-email', resolvedEmail);
+    setText('pf-summary-hotel-id', `ID: ${hotelId || '—'}`);
+    setVal('pf-display-name', resolvedName === 'Admin' ? '' : resolvedName);
+    setVal('pf-phone', phone);
+    setVal('pf-email', resolvedEmail);
+    setVal('pf-hotel-id', hotelId || '—');
+    setVal('pf-property-name', propertyName);
+    updateProfileMenu(user);
+}
+
+function renderSettingsSection() {
+    const settings = getPortalSettings();
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setVal('set-default-checkin', settings.defaultCheckInTime);
+    setVal('set-default-checkout', settings.defaultCheckOutTime);
+    setVal('set-default-country-code', settings.defaultCountryCode);
+    setVal('set-default-booking-source', settings.defaultBookingSource);
+
+    const nb = document.getElementById('set-notif-bookings');
+    const nc = document.getElementById('set-notif-cancels');
+    if (nb) nb.checked = settings.notifyNewBookings;
+    if (nc) nc.checked = settings.notifyCancellations;
+
+    const nbTabHidden = document.getElementById('tab-new-booking')?.classList.contains('hidden');
+    if (nbTabHidden && !editingBookingId) {
+        setVal('mb-check-in-time', settings.defaultCheckInTime);
+        setVal('mb-check-out-time', settings.defaultCheckOutTime);
+        setVal('mb-country-code', settings.defaultCountryCode);
+        setVal('mb-booking-source', settings.defaultBookingSource);
+    }
+}
+
 function resetManualBookingForm() {
+    const settings = getPortalSettings();
     const setVal = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.value = val;
@@ -2585,15 +2689,16 @@ function resetManualBookingForm() {
         setVal('mb-date-range', `${ciKey} to ${coKey}`);
     }
     setVal('mb-guest-name', '');
-    setVal('mb-country-code', '+91');
+    setVal('mb-country-code', settings.defaultCountryCode);
     setVal('mb-guest-contact', '');
     setVal('mb-id-number', '');
+    setVal('mb-booking-source', settings.defaultBookingSource);
     setVal('mb-discount', '0');
     setVal('mb-advance', '0');
     setVal('mb-remaining', '0');
     setVal('mb-commission', '0%');
-    setVal('mb-check-in-time', '13:00');
-    setVal('mb-check-out-time', '11:00');
+    setVal('mb-check-in-time', settings.defaultCheckInTime);
+    setVal('mb-check-out-time', settings.defaultCheckOutTime);
     const fullPay = document.getElementById('mb-full-pay');
     if (fullPay) fullPay.checked = false;
     mbRentManuallyEdited = false;
@@ -3113,6 +3218,166 @@ function bindGlobalFunctions() {
         trigger.setAttribute('aria-expanded', String(isOpening));
     };
 
+    const closeProfileMenu = () => {
+        document.getElementById('profile-dropdown')?.classList.add('hidden');
+        document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
+    };
+
+    window.openProfileSection = () => {
+        closeProfileMenu();
+        renderProfileSection();
+        window.switchTab('profile');
+    };
+
+    window.openSettingsSection = () => {
+        closeProfileMenu();
+        renderSettingsSection();
+        window.switchTab('settings');
+    };
+
+    window.copyProfileHotelId = async () => {
+        const hotelId = getHotelId();
+        const btn = document.getElementById('pf-copy-id-btn');
+        if (!hotelId) return;
+        try {
+            await navigator.clipboard.writeText(hotelId);
+            if (btn) {
+                const orig = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = orig; }, 1600);
+            }
+        } catch (_) {
+            alert(`Hotel ID: ${hotelId}`);
+        }
+    };
+
+    window.saveAccountProfile = async event => {
+        event?.preventDefault();
+        const user = auth.currentUser;
+        const statusEl = document.getElementById('pf-save-status');
+        const saveBtn = document.getElementById('pf-save-btn');
+        if (!user) {
+            if (statusEl) {
+                statusEl.textContent = 'Please sign in first.';
+                statusEl.classList.add('is-error');
+            }
+            return;
+        }
+        const displayName = document.getElementById('pf-display-name')?.value.trim();
+        const phone = document.getElementById('pf-phone')?.value.trim() || '';
+        if (!displayName) {
+            if (statusEl) {
+                statusEl.textContent = 'Display name is required.';
+                statusEl.classList.add('is-error');
+            }
+            return;
+        }
+        if (saveBtn) saveBtn.disabled = true;
+        if (statusEl) {
+            statusEl.textContent = 'Saving...';
+            statusEl.classList.remove('is-error');
+        }
+        try {
+            const updates = {
+                name: displayName,
+                displayName,
+                phone,
+                updatedAt: Date.now()
+            };
+            await db.ref(`admins/${user.uid}`).update(updates);
+            currentAdminProfile = { ...(currentAdminProfile || {}), ...updates };
+            updateHeaderIdentity(user, displayName, getHotelId(), hotelSetupDetails);
+            updateProfileMenu(user);
+            renderProfileSection();
+            if (statusEl) statusEl.textContent = 'Profile saved successfully.';
+        } catch (err) {
+            console.error('Profile save failed:', err);
+            if (statusEl) {
+                statusEl.textContent = `Could not save profile: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    };
+
+    window.sendProfilePasswordReset = async () => {
+        const user = auth.currentUser;
+        const statusEl = document.getElementById('pf-security-status');
+        const btn = document.getElementById('pf-reset-pw-btn');
+        const email = user ? getVisibleAdminEmail(user, currentAdminProfile) : '';
+        if (!email || email === '—' || !email.includes('@')) {
+            if (statusEl) {
+                statusEl.textContent = 'No email address found for this account.';
+                statusEl.classList.add('is-error');
+            }
+            return;
+        }
+        if (btn) btn.disabled = true;
+        if (statusEl) {
+            statusEl.textContent = 'Sending reset email...';
+            statusEl.classList.remove('is-error');
+        }
+        try {
+            await sendPasswordReset(email);
+            if (statusEl) statusEl.textContent = `Password reset link sent to ${email}.`;
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = `Could not send reset email: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+
+    window.savePortalSettings = async event => {
+        event?.preventDefault();
+        const hotelId = getHotelId();
+        const statusEl = document.getElementById('set-save-status');
+        const saveBtn = document.getElementById('set-save-btn');
+        if (!hotelId) return;
+
+        const payload = {
+            defaultCheckInTime: document.getElementById('set-default-checkin')?.value || '13:00',
+            defaultCheckOutTime: document.getElementById('set-default-checkout')?.value || '11:00',
+            defaultCountryCode: document.getElementById('set-default-country-code')?.value || '+91',
+            defaultBookingSource: document.getElementById('set-default-booking-source')?.value || 'Direct / Walk-in',
+            notifyNewBookings: Boolean(document.getElementById('set-notif-bookings')?.checked),
+            notifyCancellations: Boolean(document.getElementById('set-notif-cancels')?.checked),
+            updatedAt: Date.now()
+        };
+
+        if (saveBtn) saveBtn.disabled = true;
+        if (statusEl) {
+            statusEl.textContent = 'Saving...';
+            statusEl.classList.remove('is-error');
+        }
+        try {
+            await db.ref(`hotels/${hotelId}/property_config/portalSettings`).set(payload);
+            propertyConfigData = { ...(propertyConfigData || {}), portalSettings: payload };
+            if (!editingBookingId) {
+                const ciTimeEl = document.getElementById('mb-check-in-time');
+                const coTimeEl = document.getElementById('mb-check-out-time');
+                const codeEl = document.getElementById('mb-country-code');
+                const srcEl = document.getElementById('mb-booking-source');
+                if (ciTimeEl) ciTimeEl.value = payload.defaultCheckInTime;
+                if (coTimeEl) coTimeEl.value = payload.defaultCheckOutTime;
+                if (codeEl) codeEl.value = payload.defaultCountryCode;
+                if (srcEl) srcEl.value = payload.defaultBookingSource;
+            }
+            if (statusEl) statusEl.textContent = 'Settings saved and applied to New Booking defaults.';
+        } catch (err) {
+            console.error('Portal settings save failed:', err);
+            if (statusEl) {
+                statusEl.textContent = `Could not save settings: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    };
+
     window.logoutFromApp = async () => {
         try {
             stopQrLoginListener();
@@ -3170,6 +3435,24 @@ function bindGlobalFunctions() {
         }
         if (tabId === 'pms-grid') {
             window.switchRatesTool(activeRatesTool || 'calendar');
+            return;
+        }
+        if (tabId === 'profile') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-profile')?.classList.remove('hidden');
+            document.body.classList.remove('dashboard-theme-active');
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            renderProfileSection();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (tabId === 'settings') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-settings')?.classList.remove('hidden');
+            document.body.classList.remove('dashboard-theme-active');
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            renderSettingsSection();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
         if (tabId === 'new-booking') {
