@@ -44,6 +44,7 @@ let calSelectedStart = '';
 let calSelectedEnd = '';
 let activeRatesTool = 'calendar';
 let ratesAvailabilityController = null;
+let mbRentManuallyEdited = false;
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
@@ -353,6 +354,7 @@ window.onload = () => {
             minDate: "today",
             defaultDate: "today",
             onChange: () => {
+                mbRentManuallyEdited = false;
                 refreshManualRoomAvailability();
                 calculateBookingTotal();
             }
@@ -362,6 +364,7 @@ window.onload = () => {
             minDate: "today",
             defaultDate: new Date().setDate(new Date().getDate() + 1),
             onChange: () => {
+                mbRentManuallyEdited = false;
                 refreshManualRoomAvailability();
                 calculateBookingTotal();
             }
@@ -1735,6 +1738,8 @@ function startRealtimeSync() {
         calendarDatesConfig = propertyConfigData.calendarDates || {};
         renderMonthlyCalendar();
         syncRatesToolsUI();
+        populateRoomSelectModal(mbRentManuallyEdited);
+        calculateBookingTotal();
     });
 }
 
@@ -2481,28 +2486,112 @@ function getRoomCategoryId(room) {
     return String(room.roomCategoryId || room.roomNumber || '');
 }
 
-function populateRoomSelectModal() {
+function getEffectiveRoomCalendarRate(room, stayRange = null, adults = 1) {
+    const roomKey = getRoomCategoryId(room);
+    const rawFallback = room.basePrice ?? room.price;
+    const fallbackNum = Number(rawFallback);
+    const hasFallback = rawFallback !== undefined && rawFallback !== null && rawFallback !== '' &&
+        Number.isFinite(fallbackNum) && fallbackNum >= 0;
+
+    // Build stay dates list (checkIn inclusive -> checkOut exclusive)
+    const dates = [];
+    if (stayRange && stayRange.checkOutTime > stayRange.checkInTime) {
+        const ciDate = new Date(stayRange.checkInTime);
+        ciDate.setHours(0, 0, 0, 0);
+        const coDate = new Date(stayRange.checkOutTime);
+        coDate.setHours(0, 0, 0, 0);
+        const iter = new Date(ciDate.getTime());
+        let guard = 0;
+        while (iter.getTime() < coDate.getTime() && guard < 365) {
+            dates.push(formatDateKeyLocal(iter));
+            iter.setDate(iter.getDate() + 1);
+            guard++;
+        }
+    }
+    if (dates.length === 0) {
+        dates.push(formatDateKeyLocal(new Date()));
+    }
+
+    // Read Pricing per Guest rule for Standard rate of this room (optional adjustment)
+    const gpRule = propertyConfigData?.guestPricing?.byRoomRate?.[roomKey]?.['standard'];
+    const applyGuestPricing = (base) => {
+        if (!gpRule || !Number.isFinite(base)) return base;
+        const baseOcc = Math.max(1, Number(gpRule.baseOccupancy) || 1);
+        const guestCount = Math.max(1, Number(adults) || 1);
+        if (guestCount <= baseOcc) return base;
+        const tier = gpRule.tiers?.[guestCount];
+        if (!tier || tier.enabled === false) return base;
+        const val = Number(tier.value) || 0;
+        return tier.unit === '₹' ? base + val : base * (1 + val / 100);
+    };
+
+    let sumPrice = 0;
+    let validNights = 0;
+    let isClosedAnyNight = false;
+    let minConfiguredLimit = null;
+
+    dates.forEach(dateKey => {
+        const cfg = calendarDatesConfig?.[dateKey] || {};
+        if (cfg.isOpen === false || cfg.closedRooms?.[roomKey] === true) {
+            isClosedAnyNight = true;
+        }
+        const limitRaw = cfg.roomsToSellByRoom?.[roomKey] ?? cfg.roomsToSell;
+        if (limitRaw !== undefined && limitRaw !== null && limitRaw !== '' && Number.isFinite(Number(limitRaw))) {
+            const lim = Math.max(0, Number(limitRaw));
+            minConfiguredLimit = minConfiguredLimit === null ? lim : Math.min(minConfiguredLimit, lim);
+        }
+
+        const calPriceCandidates = [
+            cfg.ratePlanPricesByRoom?.[roomKey]?.['standard'],
+            cfg.ratePlanPrices?.['Standard Rate'],
+            cfg.ratePlanPrices?.['Standard rate'],
+            cfg.basePrice
+        ];
+        const foundCalPrice = calPriceCandidates.find(v => v !== undefined && v !== null && v !== '' && Number(v) > 0);
+        const nightlyBase = foundCalPrice !== undefined ? Number(foundCalPrice) : (hasFallback ? fallbackNum : NaN);
+        if (Number.isFinite(nightlyBase) && nightlyBase >= 0) {
+            sumPrice += applyGuestPricing(nightlyBase);
+            validNights++;
+        }
+    });
+
+    const avgPrice = validNights > 0
+        ? Math.round((sumPrice / validNights) * 100) / 100
+        : (hasFallback ? fallbackNum : null);
+
+    return {
+        price: avgPrice,
+        hasPrice: avgPrice !== null && Number.isFinite(avgPrice) && avgPrice >= 0,
+        isClosedAnyNight,
+        minConfiguredLimit,
+        nightsChecked: dates.length
+    };
+}
+
+function populateRoomSelectModal(preserveManualRent = false) {
     const select = document.getElementById('mb-room-type');
     if (!select) return;
 
     const selectedCategoryId = select.value;
-    select.replaceChildren(new Option('Select room category', ''));
     const stay = getManualStayRange();
+    const adults = Number(document.getElementById('mb-adults')?.value) || 1;
+    select.replaceChildren(new Option('Select room category', ''));
+
     allRooms.forEach(r => {
         const categoryId = getRoomCategoryId(r);
         const name = r.roomType || 'Standard Room';
-        const priceValue = r.basePrice ?? r.price;
-        const price = Number(priceValue);
-        const hasPrice = priceValue !== undefined && priceValue !== null && priceValue !== '' &&
-            Number.isFinite(price) && price >= 0;
-        const availableUnits = stay
+        const effective = getEffectiveRoomCalendarRate(r, stay, adults);
+        const totalUnits = Math.max(0, Number(r.totalUnits) || 1);
+        const baseAvail = stay
             ? getRoomAvailableUnits(r, allBookings, stay.checkInTime, stay.checkOutTime)
-            : Math.max(0, Number(r.totalUnits) || 1);
-        const option = new Option(
-            `${name} · ${availableUnits} of ${Number(r.totalUnits) || 1} available${hasPrice ? ` · ₹${price}/night` : ' · Price not set'}`,
-            categoryId
-        );
-        option.dataset.rent = hasPrice ? String(price) : '';
+            : totalUnits;
+        const limitUnits = effective.minConfiguredLimit !== null ? Math.min(totalUnits, effective.minConfiguredLimit) : totalUnits;
+        const availableUnits = effective.isClosedAnyNight ? 0 : Math.min(baseAvail, limitUnits);
+        const priceLabel = effective.hasPrice ? ` · ₹${effective.price.toLocaleString('en-IN')}/night` : ' · Price not set';
+        const availLabel = effective.isClosedAnyNight ? 'Closed on selected dates' : `${availableUnits} of ${totalUnits} available`;
+
+        const option = new Option(`${name} · ${availLabel}${priceLabel}`, categoryId);
+        option.dataset.rent = effective.hasPrice ? String(effective.price) : '';
         option.dataset.available = String(availableUnits);
         option.disabled = availableUnits < 1;
         select.add(option);
@@ -2512,19 +2601,44 @@ function populateRoomSelectModal() {
         select.value = selectedCategoryId;
     }
 
+    // Keep #mb-rent synced with the selected room's live Calendar rate unless manually overridden
+    const rentInput = document.getElementById('mb-rent');
+    const activeOption = select.options[select.selectedIndex];
+    if (rentInput && !preserveManualRent && activeOption?.dataset.rent) {
+        rentInput.value = activeOption.dataset.rent;
+    }
+
     select.onchange = () => {
+        mbRentManuallyEdited = false;
         const selected = select.options[select.selectedIndex];
-        if (selected?.dataset.rent) {
-            document.getElementById('mb-rent').value = selected.dataset.rent;
+        if (selected?.dataset.rent && rentInput) {
+            rentInput.value = selected.dataset.rent;
         }
         updateManualRoomQuantityOptions();
         calculateBookingTotal();
     };
+
+    const adultsEl = document.getElementById('mb-adults');
+    if (adultsEl && !adultsEl.dataset.raBound) {
+        adultsEl.dataset.raBound = '1';
+        adultsEl.addEventListener('change', () => {
+            mbRentManuallyEdited = false;
+            populateRoomSelectModal(false);
+            calculateBookingTotal();
+        });
+    }
+    if (rentInput && !rentInput.dataset.raBound) {
+        rentInput.dataset.raBound = '1';
+        rentInput.addEventListener('input', () => {
+            mbRentManuallyEdited = true;
+        });
+    }
+
     updateManualRoomQuantityOptions();
 }
 
 function refreshManualRoomAvailability() {
-    populateRoomSelectModal();
+    populateRoomSelectModal(mbRentManuallyEdited);
 }
 
 function updateManualRoomQuantityOptions() {
@@ -3320,7 +3434,8 @@ function bindGlobalFunctions() {
     };
 
     window.openManualBooking = () => {
-        populateRoomSelectModal();
+        mbRentManuallyEdited = false;
+        populateRoomSelectModal(false);
         calculateBookingTotal();
         window.switchTab('new-booking');
     };
