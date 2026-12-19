@@ -12,7 +12,7 @@ import {
     signInAnonymously,
     sendPasswordReset,
     signOut
-} from './services/firebaseService.js?v=rates-suite-30';
+} from './services/firebaseService.js?v=rates-suite-31';
 import {
     renderDashboardStats,
     renderDashBookings,
@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-30';
+} from './components/adminUI.js?v=rates-suite-31';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -271,23 +271,24 @@ async function resolveAdminSession(user) {
     const urlHotel = new URLSearchParams(window.location.search).get('hotel')?.trim();
     const visibleEmail = getVisibleAdminEmail(user, profile, qrSession);
 
-    let hotelId = urlHotel || qrSession?.hotelId || profile?.hotelId || HOTEL_ID;
-    if (!hotelId || hotelId === 'hotel_default') {
-        hotelId = HOTEL_ID || 'gh_69587157';
-    }
+    let hotelId = urlHotel || qrSession?.hotelId || resolveOrGenerateHotelId(profile?.hotelId, user.uid, visibleEmail);
 
-    if (hotelId !== HOTEL_ID && hotelId.startsWith('hotel_')) {
+    // If an account was previously given the shared default gh_69587157 by the old bug,
+    // keep gh_69587157 only for its original owner and give other accounts their own unique ID.
+    if (!urlHotel && !qrSession?.hotelId && hotelId === HOTEL_ID) {
         try {
-            const snap = await db.ref(`hotels/${hotelId}/rooms`).once('value');
-            if (!snap.exists()) {
-                hotelId = HOTEL_ID;
+            const emailLower = String(visibleEmail || user.email || '').trim().toLowerCase();
+            const ownerSnap = await db.ref(`hotels/${HOTEL_ID}/business_details/email`).once('value');
+            const ownerEmail = String(ownerSnap.val() || '').trim().toLowerCase();
+            if (ownerEmail && emailLower && emailLower !== 'qr linked' && ownerEmail !== emailLower && !profile?.hotelIdManuallySet) {
+                hotelId = resolveOrGenerateHotelId(null, user.uid, emailLower);
             }
         } catch (_) {
-            hotelId = HOTEL_ID;
+            // keep resolved hotelId if lookup fails
         }
     }
 
-    setActiveHotelId(hotelId);
+    setActiveHotelId(hotelId, false);
     const loginName = resolveLoginName(user, profile);
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     updateProfileMenu(user);
@@ -308,7 +309,6 @@ async function resolveAdminSession(user) {
         }
         await db.ref(`hotels/${hotelId}`).update({
             hotelId,
-            adminUid: user.uid,
             updatedAt: Date.now()
         }).catch(() => {});
     } catch (err) {
@@ -321,7 +321,9 @@ async function resolveAdminSession(user) {
 function showAuthRequiredView(message = '', isError = false) {
     stopRealtimeSync();
     activeFirebaseUserId = null;
+    currentAdminProfile = null;
     resetHotelSetupState();
+    setActiveHotelId(null, true);
     document.querySelector('.header-main')?.classList.add('hidden');
     document.querySelector('main.container')?.classList.add('hidden');
     document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
@@ -1589,20 +1591,24 @@ async function seedDefaultHotelDataIfEmpty(hotelId) {
                 }
             };
 
+            const activeUser = auth.currentUser;
+            const isPrimaryDefaultHotel = hotelId === HOTEL_ID;
+            const userLabel = activeUser?.displayName || currentLoginName || 'Admin';
+            const userEmail = activeUser?.email || (isPrimaryDefaultHotel ? 'gangahomestays0@gmail.com' : '');
             const defaultDetails = {
                 hotelId,
-                hotelName: 'Ganga Homestays',
-                ownerName: 'Admin',
+                hotelName: isPrimaryDefaultHotel ? 'Ganga Homestays' : `${userLabel} Property`,
+                ownerName: userLabel,
                 hotelType: 'Hotel',
-                address: 'Main Road, Varanasi',
-                city: 'Varanasi',
-                state: 'Uttar Pradesh',
-                pinCode: '221001',
-                phone: '+91 9876543210',
-                email: 'gangahomestays0@gmail.com',
+                address: isPrimaryDefaultHotel ? 'Main Road, Varanasi' : '',
+                city: isPrimaryDefaultHotel ? 'Varanasi' : '',
+                state: isPrimaryDefaultHotel ? 'Uttar Pradesh' : '',
+                pinCode: isPrimaryDefaultHotel ? '221001' : '',
+                phone: '',
+                email: userEmail,
                 isSetupComplete: true,
                 isPropertyOpen: true,
-                gstNumber: '09AAACG1234A1Z5',
+                gstNumber: '',
                 updatedAt: Date.now()
             };
 
@@ -2671,7 +2677,12 @@ function bindGlobalFunctions() {
             const result = await signInWithGoogle();
             const user = result?.user;
             if (user) {
-                const resolvedId = resolveOrGenerateHotelId(null, user.uid, user.email || '');
+                let existingHotelId = null;
+                try {
+                    const snap = await db.ref(`admins/${user.uid}/hotelId`).once('value');
+                    existingHotelId = snap.val() || null;
+                } catch (_) { /* ignore */ }
+                const resolvedId = resolveOrGenerateHotelId(existingHotelId, user.uid, user.email || '');
                 const name = user.displayName || user.email?.split('@')[0] || 'Admin';
                 await db.ref(`admins/${user.uid}`).update({
                     id: user.uid,
@@ -2857,6 +2868,14 @@ function bindGlobalFunctions() {
         try {
             stopQrLoginListener();
             setStoredQrSession(null);
+            setActiveHotelId(null, true);
+            try {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('hotel')) {
+                    url.searchParams.delete('hotel');
+                    window.history.replaceState({}, '', url.toString());
+                }
+            } catch (_) { /* ignore */ }
             const current = auth.currentUser;
             if (current && isQrBridgeEmail(current.email)) {
                 await current.delete().catch(() => signOut());
@@ -4317,11 +4336,15 @@ window.saveNewHotelId = async () => {
         // ignore URL update issues
     }
 
-    // If user is signed in, update their profile hotelId reference as well
+    // If user is signed in, update their profile hotelId reference and mark as manually chosen
     const user = auth.currentUser;
     if (user) {
         try {
-            await db.ref(`admins/${user.uid}/hotelId`).set(cleaned);
+            await db.ref(`admins/${user.uid}`).update({
+                hotelId: cleaned,
+                hotelIdManuallySet: true
+            });
+            currentAdminProfile = { ...(currentAdminProfile || {}), hotelId: cleaned, hotelIdManuallySet: true };
         } catch (err) {
             console.warn('Could not update profile hotelId:', err);
         }

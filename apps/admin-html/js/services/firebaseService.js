@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js?v=rates-suite-30';
+import { FIREBASE_CONFIG, HOTEL_ID } from '../utils/config.js?v=rates-suite-31';
 
 // Initialize Firebase Realtime Database and Auth
 try {
@@ -72,6 +72,10 @@ export const setActiveHotelId = (hotelId, persist = false) => {
 export const resolveOrGenerateHotelId = (existingHotelId, uid = '', email = '') => {
     const cleanExisting = typeof existingHotelId === 'string' ? existingHotelId.trim() : '';
     if (cleanExisting && cleanExisting !== 'hotel_default') return cleanExisting;
+    const cleanUid = String(uid || '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+    if (cleanUid) return `hotel_${cleanUid.slice(0, 16)}`;
+    const cleanEmail = String(email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/^_+|_+$/g, '');
+    if (cleanEmail) return `hotel_${cleanEmail.slice(0, 24)}`;
     return HOTEL_ID || 'gh_69587157';
 };
 
