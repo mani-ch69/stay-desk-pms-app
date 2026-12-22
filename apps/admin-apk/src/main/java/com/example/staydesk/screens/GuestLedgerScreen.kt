@@ -61,13 +61,19 @@ fun GuestLedgerScreen(
 
     // Web-parity KPI calculations
     val activeCount = remember(bookings) {
-        bookings.count { it.status == BookingStatus.BOOKED || it.status == BookingStatus.CHECKED_IN }
+        bookings.count { b -> 
+            val eff = b.effectiveStatus
+            eff == "CONFIRMED" || eff == "CHECK_IN_DUE" || eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE" 
+        }
     }
     val checkedInCount = remember(bookings) {
-        bookings.count { it.status == BookingStatus.CHECKED_IN }
+        bookings.count { b -> 
+            val eff = b.effectiveStatus
+            eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE" 
+        }
     }
     val outstandingBalance = remember(bookings) {
-        bookings.filter { it.status != BookingStatus.CANCELLED }.sumOf { b ->
+        bookings.filter { b -> b.effectiveStatus != "CANCELLED" }.sumOf { b ->
             val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
             val fallbackTotal = b.roomRent * nights * b.roomQuantity + b.extraServices.sumOf { it.amount }
             val total = (if (b.totalAmount > 0.0) b.totalAmount + b.extraServices.sumOf { it.amount } else fallbackTotal)
@@ -77,12 +83,13 @@ fun GuestLedgerScreen(
 
     val filteredBookings = remember(bookings, searchQuery, selectedStatusFilter) {
         bookings.filter { b ->
+            val eff = b.effectiveStatus
             val statusMatches = when (selectedStatusFilter) {
                 "ALL" -> true
-                "BOOKED" -> b.status == BookingStatus.BOOKED
-                "CHECKED_IN" -> b.status == BookingStatus.CHECKED_IN
-                "CHECKED_OUT" -> b.status == BookingStatus.COMPLETED
-                "CANCELLED" -> b.status == BookingStatus.CANCELLED
+                "BOOKED" -> eff == "CONFIRMED" || eff == "CHECK_IN_DUE"
+                "CHECKED_IN" -> eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE"
+                "CHECKED_OUT" -> eff == "CHECKED_OUT" || eff == "AUTO_CHECKED_OUT"
+                "CANCELLED" -> eff == "CANCELLED"
                 else -> true
             }
             val query = searchQuery.trim()
@@ -227,12 +234,16 @@ fun GuestLedgerScreen(
                 val totalGuestCharges = baseTotal + extraServicesTotal
                 val remBalance = (totalGuestCharges - booking.advancePaid).coerceAtLeast(0.0)
 
-                val (statusLabel, statusBg, statusFg) = when (booking.status) {
-                    BookingStatus.BOOKED -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
-                    BookingStatus.CHECKED_IN -> Triple("Checked in", Color(0xFFD1FAE5), Color(0xFF047857))
-                    BookingStatus.COMPLETED -> Triple("Checked out", Color(0xFFE2E8F0), Color(0xFF334155))
-                    BookingStatus.CANCELLED -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C))
-                    BookingStatus.BLOCKED -> Triple("Blocked", Color(0xFFFEF3C7), Color(0xFFB45309))
+                val (statusLabel, statusBg, statusFg) = when (booking.effectiveStatus) {
+                    "CONFIRMED" -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
+                    "CHECK_IN_DUE" -> Triple("Check-In Due", Color(0xFFFEF3C7), Color(0xFFB45309))
+                    "CHECKED_IN" -> Triple("Checked in", Color(0xFFD1FAE5), Color(0xFF047857))
+                    "STAYOVER" -> Triple("Stayover", Color(0xFFE0E7FF), Color(0xFF4338CA))
+                    "CHECK_OUT_DUE" -> Triple("Check-Out Due", Color(0xFFF3E8FF), Color(0xFF7E22CE))
+                    "CHECKED_OUT", "AUTO_CHECKED_OUT" -> Triple(if(booking.effectiveStatus == "AUTO_CHECKED_OUT") "Auto Checked-Out" else "Checked out", Color(0xFFE2E8F0), Color(0xFF334155))
+                    "CANCELLED" -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C))
+                    "NO_SHOW" -> Triple("No-show", Color(0xFFFEE2E2), Color(0xFFB91C1C))
+                    else -> Triple(booking.effectiveStatus, Color(0xFFFEF3C7), Color(0xFFB45309))
                 }
                 val bkRef = booking.bookingNumber.ifBlank { booking.id.take(8) }
                 val invRef = booking.invoiceNumber.ifBlank { "INV-${bkRef.takeLast(6).uppercase(Locale.ROOT)}" }
@@ -346,6 +357,35 @@ fun GuestLedgerScreen(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = "Edit booking", modifier = Modifier.size(16.dp))
+                            }
+
+                            val eff = booking.effectiveStatus
+                            if (eff == "CONFIRMED" || eff == "CHECK_IN_DUE") {
+                                Button(
+                                    onClick = {
+                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.CHECKED_IN)
+                                        Toast.makeText(context, "${booking.guestName} checked in", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Check in", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else if (eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE") {
+                                Button(
+                                    onClick = {
+                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.COMPLETED)
+                                        Toast.makeText(context, "${booking.guestName} checked out", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Check out", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
 
                             Button(

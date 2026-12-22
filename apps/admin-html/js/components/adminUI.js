@@ -1,5 +1,6 @@
 import { db, getHotelId } from '../services/firebaseService.js?v=rates-suite-39';
 import { ROOM_AMENITIES, normalizeRoomAmenities } from '../utils/roomAmenities.js?v=room-amenities';
+import { getEffectiveBookingStatus } from '../utils/availabilityUtils.js?v=effective-status';
 
 const EDIT_PENCIL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>`;
 
@@ -12,7 +13,17 @@ const escapeRoomField = value => String(value ?? '').replace(/[&<>"']/g, char =>
 })[char]);
 
 export const UI = {
-    badge: (text) => {
+    badge: (bookingOrText) => {
+        let text = typeof bookingOrText === 'string' ? bookingOrText : '';
+        let isUnpaid = false;
+
+        if (bookingOrText && typeof bookingOrText === 'object') {
+            text = getEffectiveBookingStatus(bookingOrText);
+            const total = Number(bookingOrText.totalAmount) || 0;
+            const paid = Number(bookingOrText.advancePaid) || 0;
+            if (total - paid > 0) isUnpaid = true;
+        }
+
         const normalized = String(text ?? '').trim().toUpperCase();
         let colorClass = 'status-gray';
         let displayText = text || 'Unknown';
@@ -23,18 +34,31 @@ export const UI = {
         } else if (normalized === 'CHECKED_IN') {
             colorClass = 'status-blue';
             displayText = 'Checked In';
-        } else if (normalized === 'COMPLETED' || normalized === 'CHECKED_OUT') {
+        } else if (normalized === 'CHECK_IN_DUE') {
+            colorClass = 'status-orange';
+            displayText = 'Check-In Due';
+        } else if (normalized === 'STAYOVER') {
+            colorClass = 'status-indigo';
+            displayText = 'Stayover';
+        } else if (normalized === 'CHECK_OUT_DUE') {
+            colorClass = 'status-purple';
+            displayText = 'Check-Out Due';
+        } else if (normalized === 'AUTO_CHECKED_OUT' || normalized === 'CHECKED_OUT' || normalized === 'COMPLETED') {
             colorClass = 'status-gray';
-            displayText = 'Checked Out';
+            displayText = normalized === 'AUTO_CHECKED_OUT' ? 'Auto Checked-Out' : 'Checked Out';
         } else if (normalized === 'CANCELLED' || normalized === 'CANCELED' || normalized === 'CANCEL') {
             colorClass = 'status-red';
             displayText = 'Cancelled';
         } else if (normalized === 'NO_SHOW' || normalized === 'NOSHOW') {
-            colorClass = 'status-orange';
+            colorClass = 'status-red';
             displayText = 'No-show';
         }
 
-        return `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;
+        let badgeHtml = `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;
+        if (isUnpaid && (normalized === 'AUTO_CHECKED_OUT' || normalized === 'CHECKED_OUT' || normalized === 'CHECK_OUT_DUE')) {
+            badgeHtml += ` <span class="status-badge-v2 status-red">Unpaid</span>`;
+        }
+        return badgeHtml;
     },
     sourceBadge: (booking) => {
         const raw = String(booking?.externalChannel || booking?.source || booking?.bookingSource || booking?.bookingAgent || '').trim();
@@ -253,7 +277,7 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                     </div>
                     <div class="apk-card-top-right">
                         <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" onclick="window.openEditBooking('${id}')">${EDIT_PENCIL_SVG}</button>
-                        ${UI.badge(status)}
+                        ${UI.badge(b)}
                     </div>
                 </div>
                 <div class="apk-booking-card-main">
@@ -273,8 +297,8 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                         <span>Due: <strong class="${balance > 0 ? 'is-due' : 'is-paid'}">₹${balance.toLocaleString('en-IN')}</strong></span>
                     </div>
                     <div class="apk-booking-actions">
-                        ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
-                        ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
+                        ${(effStatus === 'CONFIRMED' || effStatus === 'CHECK_IN_DUE') ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN', true)">Check In</button>` : ''}
+                        ${(effStatus === 'CHECKED_IN' || effStatus === 'STAYOVER' || effStatus === 'CHECK_OUT_DUE') ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED', true)">Check Out</button>` : ''}
                     </div>
                 </div>
                 <div class="apk-card-reservation-actions">
@@ -331,6 +355,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
 
     container.innerHTML = filtered.map(b => {
         const id = escapeRoomField(b.id || '');
+        const effStatus = getEffectiveBookingStatus(b);
         const status = (b.status || 'BOOKED').toUpperCase();
 
         const bookingNo = String(b.bookingNumber || (id ? id.slice(-8) : '—')).trim();
@@ -345,7 +370,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                 <td>${b.checkOutDate ? new Date(b.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}${b.checkOutTimeLabel ? `<br><small style="color:#64748B;">${escapeRoomField(b.checkOutTimeLabel)}</small>` : ''}</td>
                 <td>${escapeRoomField(b.roomType || b.roomCategoryId || 'Deluxe Room')}</td>
                 <td>${b.timestamp ? new Date(b.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</td>
-                <td>${UI.badge(status)}</td>
+                <td>${UI.badge(b)}</td>
                 <td><strong>₹${(b.totalAmount || 0).toLocaleString('en-IN')}</strong><br><small style="color:${b.advancePaid >= b.totalAmount ? 'green' : 'red'}">${b.advancePaid >= b.totalAmount ? 'Paid' : 'Due: ₹' + ((b.totalAmount || 0) - (b.advancePaid || 0))}</small></td>
                 <td>₹${Math.round((b.totalAmount || 0) * 0.1)}</td>
                 <td>
@@ -357,8 +382,8 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
                         <div><small style="color:#64748B;">INV# ${escapeRoomField(invoiceNo)}</small></div>
                     </div>
                     <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
-                        ${status === 'BOOKED' || status === 'CONFIRMED' ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN')">Check In</button>` : ''}
-                        ${status === 'CHECKED_IN' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED')">Check Out</button>` : ''}
+                        ${(effStatus === 'CONFIRMED' || effStatus === 'CHECK_IN_DUE') ? `<button class="btn btn-primary btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'CHECKED_IN', true)">Check In</button>` : ''}
+                        ${(effStatus === 'CHECKED_IN' || effStatus === 'STAYOVER' || effStatus === 'CHECK_OUT_DUE') ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.updateBookingStatus('${id}', 'COMPLETED', true)">Check Out</button>` : ''}
                         ${status !== 'CANCELLED' && status !== 'CANCELED' && status !== 'COMPLETED' && status !== 'CHECKED_OUT' && status !== 'NO_SHOW' ? `<button class="btn btn-outline btn-sm" type="button" onclick="window.openBookingActionsModal('${id}')">Booking actions</button>` : ''}
                     </div>
                 </td>
@@ -447,8 +472,22 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
     }
 
     container.innerHTML = filtered.map(booking => {
+        const effStatus = getEffectiveBookingStatus(booking);
         const status = getStatus(booking);
-        const [statusLabel, statusClass] = statusLabels[status] || [status.replace(/_/g, ' '), 'pending'];
+
+        let statusLabel = 'Confirmed';
+        let statusClass = 'pending';
+
+        if (effStatus === 'CONFIRMED') { statusLabel = 'Confirmed'; statusClass = 'confirmed'; }
+        else if (effStatus === 'CHECK_IN_DUE') { statusLabel = 'Check-In Due'; statusClass = 'pending'; }
+        else if (effStatus === 'CHECKED_IN') { statusLabel = 'Checked In'; statusClass = 'active'; }
+        else if (effStatus === 'STAYOVER') { statusLabel = 'Stayover'; statusClass = 'active'; }
+        else if (effStatus === 'CHECK_OUT_DUE') { statusLabel = 'Check-Out Due'; statusClass = 'pending'; }
+        else if (effStatus === 'AUTO_CHECKED_OUT' || effStatus === 'CHECKED_OUT') { statusLabel = 'Checked Out'; statusClass = 'confirmed'; }
+        else if (effStatus === 'CANCELLED') { statusLabel = 'Cancelled'; statusClass = 'cancelled'; }
+        else if (effStatus === 'NO_SHOW') { statusLabel = 'No-show'; statusClass = 'cancelled'; }
+        else { statusLabel = effStatus; statusClass = 'pending'; }
+
         const total = Number(booking.totalAmount) || 0;
         const paid = Number(booking.advancePaid) || 0;
         const due = Math.max(total - paid, 0);
@@ -456,9 +495,8 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
             ? Math.max(1, Math.round((Number(booking.checkOutDate) - Number(booking.checkInDate)) / 86400000))
             : null;
         const bookingId = escapeHtml(booking.id || '');
-        const canCheckIn = status === 'BOOKED' || status === 'CONFIRMED';
-        const canCheckOut = status === 'CHECKED_IN';
-        const canCancel = !isCancelled(status) && !isCheckedOut(status) && status !== 'NO_SHOW';
+        const canCheckIn = effStatus === 'CONFIRMED' || effStatus === 'CHECK_IN_DUE';
+        const canCheckOut = effStatus === 'CHECKED_IN' || effStatus === 'STAYOVER' || effStatus === 'CHECK_OUT_DUE';
 
         return `
             <tr>
@@ -472,7 +510,7 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                     <div class="ledger-stay-dates">${formatDate(booking.checkInDate)} – ${formatDate(booking.checkOutDate)}</div>
                     <small class="ledger-muted">${nights ? `${nights} night${nights === 1 ? '' : 's'}` : 'Dates not set'}${booking.checkInTimeLabel || booking.checkOutTimeLabel ? ` · ${escapeHtml(booking.checkInTimeLabel || '12:00 PM')} → ${escapeHtml(booking.checkOutTimeLabel || '12:00 PM')}` : ''}</small>
                 </td>
-                <td><span class="ledger-status ledger-status-${statusClass}">${escapeHtml(statusLabel)}</span></td>
+                <td><span class="ledger-status ledger-status-${statusClass}">${escapeHtml(statusLabel)}${due > 0 && (effStatus === 'AUTO_CHECKED_OUT' || effStatus === 'CHECKED_OUT' || effStatus === 'CHECK_OUT_DUE') ? ' <span style="color:#DC2626;">(Unpaid)</span>' : ''}</span></td>
                 <td>${formatCurrency(total)}</td>
                 <td>${formatCurrency(paid)}</td>
                 <td class="${due > 0 ? 'ledger-due' : 'ledger-paid'}">${formatCurrency(due)}</td>

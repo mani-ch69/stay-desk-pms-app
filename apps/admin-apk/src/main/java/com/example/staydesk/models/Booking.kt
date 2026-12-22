@@ -58,10 +58,39 @@ data class Booking(
     val externalUid: String = "",
     val externalChannel: String = "",
     val isExternalSync: Boolean = false,
+    val isManualStatus: Boolean = false,
     val startDate: String = "",
     val endDate: String = "",
     val source: String = "Direct"
-)
+) {
+    val effectiveStatus: String
+        get() {
+            val raw = status.name
+            if (isManualStatus || raw == "CANCELLED" || raw == "COMPLETED" || raw == "CHECKED_OUT" || raw == "NO_SHOW") {
+                return if (raw == "COMPLETED") "CHECKED_OUT" else raw
+            }
+            if (checkInDate == 0L || checkOutDate == 0L) return raw
+            
+            val nowMs = System.currentTimeMillis()
+            val calCi = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
+            val calCo = java.util.Calendar.getInstance().apply { timeInMillis = checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
+            
+            val ci12PM = calCi.timeInMillis
+            val co12PM = calCo.timeInMillis
+            val co10AM = co12PM - (2 * 60 * 60 * 1000)
+            
+            return when {
+                nowMs >= co12PM -> "AUTO_CHECKED_OUT"
+                nowMs in co10AM until co12PM -> "CHECK_OUT_DUE"
+                nowMs in ci12PM until co10AM -> {
+                    val calToday = java.util.Calendar.getInstance().apply { timeInMillis = nowMs; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    val calCiStart = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    if (calToday.timeInMillis > calCiStart.timeInMillis) "STAYOVER" else "CHECK_IN_DUE"
+                }
+                else -> "CONFIRMED"
+            }
+        }
+}
 
 data class FolioServiceCharge(
     val id: String = UUID.randomUUID().toString(),

@@ -24,6 +24,41 @@ export function bookingsFromValue(value) {
     }));
 }
 
+export function getEffectiveBookingStatus(booking, nowMs = Date.now()) {
+    const rawStatus = String(booking.status || 'BOOKED').trim().toUpperCase();
+    if (booking.isManualStatus === true || ['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(rawStatus)) {
+        if (rawStatus === 'COMPLETED') return 'CHECKED_OUT';
+        if (rawStatus === 'CANCELED' || rawStatus === 'CANCEL') return 'CANCELLED';
+        return rawStatus;
+    }
+
+    const ciDate = new Date(Number(booking.checkInDate) || 0);
+    const coDate = new Date(Number(booking.checkOutDate) || 0);
+    if (Number.isNaN(ciDate.getTime()) || Number.isNaN(coDate.getTime()) || ciDate.getTime() <= 0) return rawStatus;
+
+    // Standard 12:00 PM cutoff based on local time
+    ciDate.setHours(12, 0, 0, 0);
+    coDate.setHours(12, 0, 0, 0);
+
+    const ci12PM = ciDate.getTime();
+    const co12PM = coDate.getTime();
+    const co10AM = co12PM - (2 * 60 * 60 * 1000);
+
+    if (nowMs >= co12PM) {
+        return 'AUTO_CHECKED_OUT';
+    } else if (nowMs >= co10AM && nowMs < co12PM) {
+        return 'CHECK_OUT_DUE';
+    } else if (nowMs >= ci12PM && nowMs < co10AM) {
+        const todayStart = new Date(nowMs); todayStart.setHours(0, 0, 0, 0);
+        const ciStart = new Date(ci12PM); ciStart.setHours(0, 0, 0, 0);
+        if (todayStart.getTime() > ciStart.getTime()) {
+            return 'STAYOVER';
+        }
+        return rawStatus === 'CHECKED_IN' ? 'CHECKED_IN' : 'CHECK_IN_DUE';
+    }
+    return 'CONFIRMED';
+}
+
 export function isBookingInactive(booking) {
     if (!booking || typeof booking !== 'object') return true;
     if (booking.isCancelled === true || booking.isCanceled === true) return true;
