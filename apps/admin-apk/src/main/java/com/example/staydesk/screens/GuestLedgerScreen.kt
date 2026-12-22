@@ -364,13 +364,32 @@ fun GuestLedgerScreen(
                             }
 
                             Button(
-                                onClick = { selectedBookingForPayment = booking },
+                                onClick = { selectedBookingForService = booking },
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8), contentColor = Color.White),
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text("+ Service / Pay", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("+ Service", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+
+                            Button(
+                                onClick = { selectedBookingForPayment = booking },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8), contentColor = Color.White),
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text("Pay", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+
+                            OutlinedButton(
+                                onClick = { ReceiptHelper.printBookingReceipt(context, booking, businessDetails, roomType) },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

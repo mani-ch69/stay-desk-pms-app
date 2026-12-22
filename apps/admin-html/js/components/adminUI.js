@@ -480,7 +480,9 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                     <div class="ledger-actions">
                         <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" data-ledger-action="edit" data-booking-id="${bookingId}">${EDIT_PENCIL_SVG}</button>
                         ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
-                        <button type="button" class="ledger-action-primary" style="background:#2E7D32; border-color:#2E7D32;" data-ledger-action="service-pay" data-booking-id="${bookingId}">+ Service / Pay</button>
+                        <button type="button" class="ledger-action-primary" style="background:#1D4ED8; color:#ffffff; border-color:#1D4ED8;" data-ledger-action="add-service" data-booking-id="${bookingId}">+ Service</button>
+                        <button type="button" class="ledger-action-primary" style="background:#1D4ED8; color:#ffffff; border-color:#1D4ED8;" data-ledger-action="pay" data-booking-id="${bookingId}">Pay</button>
+                        <button type="button" class="ledger-action-secondary" data-ledger-action="print-bill" data-booking-id="${bookingId}">Print Bill</button>
                     </div>
                 </td>
             </tr>
