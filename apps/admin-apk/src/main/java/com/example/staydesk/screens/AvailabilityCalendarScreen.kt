@@ -189,9 +189,20 @@ fun TypeAvailabilityCalendar(
                                     derivedStateOf {
                                         rooms.count { room ->
                                             bookings.any { b ->
-                                                val checkIn = Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                                                val checkOut = Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }.timeInMillis
-                                                b.roomNumber == room.roomNumber && cal.timeInMillis >= checkIn && cal.timeInMillis <= checkOut && b.status != BookingStatus.CANCELLED
+                                                if (b.status == BookingStatus.CANCELLED) return@any false
+                                                
+                                                val bCi = Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                                                val bCoRaw = Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                                                
+                                                // Ensure at least 1 night for logic
+                                                val bCo = maxOf(bCoRaw, bCi + 86400000L)
+                                                
+                                                val nCi = Calendar.getInstance().apply { timeInMillis = cal.timeInMillis; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                                                val nCo = nCi + 86400000L
+                                                
+                                                // Overlap logic: (nCi < bCo) && (nCo > bCi)
+                                                val hasOverlap = (nCi < bCo) && (nCo > bCi)
+                                                b.roomNumber == room.roomNumber && hasOverlap
                                             }
                                         }
                                     }

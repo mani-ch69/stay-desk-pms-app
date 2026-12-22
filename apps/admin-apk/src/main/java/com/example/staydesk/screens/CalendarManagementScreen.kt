@@ -279,12 +279,15 @@ fun CalendarMonthView(
                                     val startOfToday = startOfDay(System.currentTimeMillis())
                                     val isPastDate = calDayStart < startOfToday
 
-                                    // Active bookings on this day
                                     val activeBookingsOnDate = bookings.filter { b ->
                                         if (b.status == BookingStatus.CANCELLED) return@filter false
-                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
-                                        val cOut = endOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
-                                        calDayEnd >= cIn && calDayStart <= cOut
+                                        val bCi = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
+                                        val bCo = maxOf(startOfDay(b.checkOutDate), bCi + 86400000L)
+                                        val nCi = calDayStart
+                                        val nCo = nCi + 86400000L
+                                        
+                                        // Overlap logic: (nCi < bCo) && (nCo > bCi)
+                                        (nCi < bCo) && (nCo > bCi)
                                     }
 
                                     val hasCheckIn = activeBookingsOnDate.any { b ->
@@ -1084,9 +1087,13 @@ fun CalendarRoomMatrixView(
 
                         val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
                         val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-                        val bStart = startOfDay(checkInTime)
-                        val bEnd = endOfDay(checkOutTime)
-                        dayEnd >= bStart && dayStart <= bEnd
+                        
+                        val bCi = startOfDay(checkInTime)
+                        val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
+                        val nCi = dayStart
+                        val nCo = nCi + 86400000L
+
+                        (nCi < bCo) && (nCo > bCi)
                     }
                 }
                 if (bookedCount >= totalAvailableRooms) dayNum else null
@@ -1265,9 +1272,11 @@ fun CalendarRoomMatrixView(
                                 if (b.status == BookingStatus.CANCELLED) return@filter false
                                 val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
                                 val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-                                val bStart = startOfDay(checkInTime)
-                                val bEnd = endOfDay(checkOutTime)
-                                dayEnd >= bStart && dayStart <= bEnd
+                                val bCi = startOfDay(checkInTime)
+                                val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
+                                val nCi = dayStart
+                                val nCo = nCi + 86400000L
+                                (nCi < bCo) && (nCo > bCi)
                             }
 
                             Row(modifier = Modifier.height(dateRowHeight)) {
