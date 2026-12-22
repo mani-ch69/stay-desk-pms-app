@@ -479,10 +479,10 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                 <td>
                     <div class="ledger-actions">
                         <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" data-ledger-action="edit" data-booking-id="${bookingId}">${EDIT_PENCIL_SVG}</button>
-                        ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
-                        <button type="button" class="ledger-action-primary" style="background:#1D4ED8; color:#ffffff; border-color:#1D4ED8;" data-ledger-action="add-service" data-booking-id="${bookingId}">+ Service</button>
-                        <button type="button" class="ledger-action-primary" style="background:#1D4ED8; color:#ffffff; border-color:#1D4ED8;" data-ledger-action="pay" data-booking-id="${bookingId}">Pay</button>
-                        <button type="button" class="ledger-action-secondary" data-ledger-action="print-bill" data-booking-id="${bookingId}">Print Bill</button>
+                        ${canCheckOut ? `<button type="button" class="ledger-action-primary" style="background:#1E3A8A; color:#ffffff; border-color:#1E3A8A; border-radius:8px; font-weight:700;" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
+                        <button type="button" class="ledger-action-primary" style="background:#1E3A8A; color:#ffffff; border-color:#1E3A8A; border-radius:8px; font-weight:700;" data-ledger-action="add-service" data-booking-id="${bookingId}">+ Service</button>
+                        <button type="button" class="ledger-action-primary" style="background:#1E3A8A; color:#ffffff; border-color:#1E3A8A; border-radius:8px; font-weight:700;" data-ledger-action="pay" data-booking-id="${bookingId}">Pay</button>
+                        <button type="button" class="ledger-action-secondary" style="border:1.5px solid #1E3A8A; color:#1E3A8A; background:#ffffff; border-radius:8px; font-weight:600;" data-ledger-action="print-bill" data-booking-id="${bookingId}">Print Bill</button>
                     </div>
                 </td>
             </tr>

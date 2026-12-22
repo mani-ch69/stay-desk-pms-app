@@ -366,7 +366,7 @@ fun GuestLedgerScreen(
                             Button(
                                 onClick = { selectedBookingForService = booking },
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A), contentColor = Color.White),
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
@@ -376,7 +376,7 @@ fun GuestLedgerScreen(
                             Button(
                                 onClick = { selectedBookingForPayment = booking },
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A), contentColor = Color.White),
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
@@ -386,10 +386,11 @@ fun GuestLedgerScreen(
                             OutlinedButton(
                                 onClick = { ReceiptHelper.printBookingReceipt(context, booking, businessDetails, roomType) },
                                 shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color(0xFF1E3A8A)),
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E3A8A))
                             }
                         }
                     }
