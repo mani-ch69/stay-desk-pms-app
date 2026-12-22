@@ -4421,7 +4421,7 @@ function bindGlobalFunctions() {
         const bookingId = button.dataset.bookingId;
         if (!bookingId) return;
 
-        if (button.dataset.ledgerAction === 'edit') {
+        if (button.dataset.ledgerAction === 'edit' || button.dataset.ledgerAction === 'service-pay') {
             window.openEditBooking(bookingId);
         } else if (button.dataset.ledgerAction === 'check-in') {
             window.updateBookingStatus(bookingId, 'CHECKED_IN');

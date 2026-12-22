@@ -479,9 +479,8 @@ export function renderGuestLedger(bookings, searchFilter = '', statusFilter = 'A
                 <td>
                     <div class="ledger-actions">
                         <button type="button" class="booking-edit-icon-btn" title="Edit booking" aria-label="Edit booking" data-ledger-action="edit" data-booking-id="${bookingId}">${EDIT_PENCIL_SVG}</button>
-                        ${canCheckIn ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-in" data-booking-id="${bookingId}">Check in</button>` : ''}
                         ${canCheckOut ? `<button type="button" class="ledger-action-primary" data-ledger-action="check-out" data-booking-id="${bookingId}">Check out</button>` : ''}
-                        ${canCancel ? `<button type="button" class="ledger-action-secondary" data-ledger-action="actions" data-booking-id="${bookingId}">Actions</button>` : ''}
+                        <button type="button" class="ledger-action-primary" style="background:#2E7D32; border-color:#2E7D32;" data-ledger-action="service-pay" data-booking-id="${bookingId}">+ Service / Pay</button>
                     </div>
                 </td>
             </tr>

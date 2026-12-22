@@ -348,20 +348,7 @@ fun GuestLedgerScreen(
                                 Icon(Icons.Default.Edit, contentDescription = "Edit booking", modifier = Modifier.size(16.dp))
                             }
 
-                            if (booking.status == BookingStatus.BOOKED) {
-                                Button(
-                                    onClick = {
-                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.CHECKED_IN)
-                                        Toast.makeText(context, "${booking.guestName} checked in", Toast.LENGTH_SHORT).show()
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
-                                    modifier = Modifier.weight(1f).height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                ) {
-                                    Text("Check in", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            } else if (booking.status == BookingStatus.CHECKED_IN) {
+                            if (booking.status == BookingStatus.CHECKED_IN) {
                                 Button(
                                     onClick = {
                                         com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.COMPLETED)
@@ -376,25 +363,14 @@ fun GuestLedgerScreen(
                                 }
                             }
 
-                            if (remBalance > 0 && booking.status != BookingStatus.CANCELLED) {
-                                Button(
-                                    onClick = { selectedBookingForPayment = booking },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
-                                    modifier = Modifier.weight(1f).height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                ) {
-                                    Text("Pay ₹${remBalance.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { selectedBookingForService = booking },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f).height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                ) {
-                                    Text("+ Service", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
+                            Button(
+                                onClick = { selectedBookingForPayment = booking },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text("+ Service / Pay", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
