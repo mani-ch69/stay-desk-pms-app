@@ -1916,6 +1916,89 @@
         </div>
     </div>
 
+    <!-- MODAL: ADD FOOD / SERVICE -->
+    <div id="add-food-service-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="max-width: 480px; border-radius: 14px;">
+            <div class="modal-header">
+                <h2>Add Food / Service</h2>
+                <button type="button" class="modal-close" onclick="closeAddFoodServiceModal()" aria-label="Close modal">×</button>
+            </div>
+            <div class="modal-content" style="padding: 20px;">
+                <input type="hidden" id="afs-booking-id" value="">
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="afs-category" style="font-weight:600; font-size:0.88rem; display:block; margin-bottom:6px;">Food and Service Category *</label>
+                    <select id="afs-category" class="form-select" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #CBD5E1; font-size:0.95rem;">
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Lunch">Lunch</option>
+                        <option value="Dinner">Dinner</option>
+                        <option value="Beverage">Beverage</option>
+                        <option value="Room Service">Room Service</option>
+                        <option value="Laundry">Laundry</option>
+                        <option value="Cleaning">Cleaning</option>
+                        <option value="Extra Bed">Extra Bed</option>
+                        <option value="Custom">Custom</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="afs-description" style="font-weight:600; font-size:0.88rem; display:block; margin-bottom:6px;">Item Description / Note</label>
+                    <input type="text" id="afs-description" class="form-input-text" placeholder="e.g. 2x Tea &amp; Omelette, Ironing 2 Shirts" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #CBD5E1; font-size:0.95rem;">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="afs-amount" style="font-weight:600; font-size:0.88rem; display:block; margin-bottom:6px;">Charge Amount (₹) *</label>
+                    <input type="number" id="afs-amount" class="form-input-text" placeholder="0" min="0" step="1" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #CBD5E1; font-size:0.95rem;">
+                </div>
+
+                <p id="afs-save-status" class="rates-save-status" role="status" aria-live="polite" style="margin: 0;"></p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:16px 20px;">
+                <button type="button" class="btn btn-outline" onclick="closeAddFoodServiceModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" style="background:#1E3A8A; color:#ffffff; border-color:#1E3A8A;" onclick="submitAddFoodServiceCharge()">Add Charge</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: COLLECT FOLIO PAYMENT -->
+    <div id="collect-folio-payment-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="max-width: 480px; border-radius: 14px;">
+            <div class="modal-header">
+                <h2>Collect Folio Payment</h2>
+                <button type="button" class="modal-close" onclick="closeCollectFolioPaymentModal()" aria-label="Close modal">×</button>
+            </div>
+            <div class="modal-content" style="padding: 20px;">
+                <input type="hidden" id="cfp-booking-id" value="">
+
+                <div style="margin-bottom: 16px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+                    <div style="font-weight:700; font-size:0.95rem; color:#1E3A8A;" id="cfp-guest-info">Guest Name · BK# 00000</div>
+                    <div style="font-size:0.85rem; color:#EF4444; margin-top:4px; font-weight:600;" id="cfp-due-info">Outstanding Balance Due: ₹ 0</div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="cfp-amount" style="font-weight:600; font-size:0.88rem; display:block; margin-bottom:6px;">Payment Amount Received (₹) *</label>
+                    <input type="number" id="cfp-amount" class="form-input-text" placeholder="0" min="0" step="1" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #CBD5E1; font-size:0.95rem;">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="cfp-payment-mode" style="font-weight:600; font-size:0.88rem; display:block; margin-bottom:6px;">Payment Mode *</label>
+                    <select id="cfp-payment-mode" class="form-select" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #CBD5E1; font-size:0.95rem;">
+                        <option value="UPI">UPI</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <p id="cfp-save-status" class="rates-save-status" role="status" aria-live="polite" style="margin: 0;"></p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:16px 20px;">
+                <button type="button" class="btn btn-outline" onclick="closeCollectFolioPaymentModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" style="background:#1E3A8A; color:#ffffff; border-color:#1E3A8A;" onclick="submitCollectFolioPayment()">Record Payment</button>
+            </div>
+        </div>
+    </div>
+
 
 
     <!-- MODAL: BOOKING / RESERVATION ACTIONS -->

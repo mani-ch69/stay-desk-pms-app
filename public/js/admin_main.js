@@ -4422,7 +4422,11 @@ function bindGlobalFunctions() {
         const bookingId = button.dataset.bookingId;
         if (!bookingId) return;
 
-        if (button.dataset.ledgerAction === 'edit' || button.dataset.ledgerAction === 'add-service' || button.dataset.ledgerAction === 'pay') {
+        if (button.dataset.ledgerAction === 'add-service') {
+            window.openAddFoodServiceModal(bookingId);
+        } else if (button.dataset.ledgerAction === 'pay') {
+            window.openCollectFolioPaymentModal(bookingId);
+        } else if (button.dataset.ledgerAction === 'edit') {
             window.openEditBooking(bookingId);
         } else if (button.dataset.ledgerAction === 'check-in') {
             window.updateBookingStatus(bookingId, 'CHECKED_IN');
@@ -4436,6 +4440,172 @@ function bindGlobalFunctions() {
             window.deleteBooking(bookingId);
         }
     });
+
+    // Add Food / Service Charge Modal Controller
+    window.openAddFoodServiceModal = (bookingId) => {
+        const idInput = document.getElementById('afs-booking-id');
+        const catSelect = document.getElementById('afs-category');
+        const descInput = document.getElementById('afs-description');
+        const amtInput = document.getElementById('afs-amount');
+        const statusEl = document.getElementById('afs-save-status');
+
+        if (idInput) idInput.value = bookingId || '';
+        if (catSelect) catSelect.value = 'Breakfast';
+        if (descInput) descInput.value = '';
+        if (amtInput) amtInput.value = '';
+        if (statusEl) { statusEl.textContent = ''; statusEl.classList.remove('is-error'); }
+
+        document.getElementById('add-food-service-modal')?.classList.remove('hidden');
+    };
+
+    window.closeAddFoodServiceModal = () => {
+        document.getElementById('add-food-service-modal')?.classList.add('hidden');
+    };
+
+    window.submitAddFoodServiceCharge = async () => {
+        const bookingId = document.getElementById('afs-booking-id')?.value;
+        const category = document.getElementById('afs-category')?.value || 'Custom';
+        const description = document.getElementById('afs-description')?.value?.trim() || '';
+        const amountStr = document.getElementById('afs-amount')?.value;
+        const statusEl = document.getElementById('afs-save-status');
+        const amount = Number(amountStr) || 0;
+
+        if (!bookingId) {
+            if (statusEl) { statusEl.textContent = 'Invalid booking selected.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+        if (amount <= 0) {
+            if (statusEl) { statusEl.textContent = 'Please enter a valid charge amount greater than ₹0.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+
+        const b = (allBookings || []).find(item => item.id === bookingId);
+        if (!b) {
+            if (statusEl) { statusEl.textContent = 'Booking not found.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+
+        try {
+            if (statusEl) { statusEl.textContent = 'Adding charge…'; statusEl.classList.remove('is-error'); }
+
+            const currentOther = Number(b.otherChargeAmount) || 0;
+            const currentTotal = Number(b.totalAmount) || 0;
+            const existingServices = Array.isArray(b.extraServices) ? b.extraServices : [];
+
+            const newServiceItem = {
+                id: 'svc_' + Date.now(),
+                category: category,
+                title: description || category,
+                amount: amount,
+                timestamp: Date.now()
+            };
+
+            const updatedOther = currentOther + amount;
+            const updatedTotal = currentTotal + amount;
+            const updatedServices = [...existingServices, newServiceItem];
+
+            const hotelId = getHotelId();
+            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).update({
+                otherChargeAmount: updatedOther,
+                totalAmount: updatedTotal,
+                extraServices: updatedServices
+            });
+
+            if (statusEl) statusEl.textContent = 'Charge added successfully!';
+            showToast(`₹${amount} ${category} charge added.`);
+            setTimeout(() => {
+                window.closeAddFoodServiceModal();
+            }, 600);
+        } catch (err) {
+            console.error('Error adding food/service charge:', err);
+            if (statusEl) {
+                statusEl.textContent = `Failed to add charge: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        }
+    };
+
+    // Collect Folio Payment Modal Controller
+    window.openCollectFolioPaymentModal = (bookingId) => {
+        const idInput = document.getElementById('cfp-booking-id');
+        const infoEl = document.getElementById('cfp-guest-info');
+        const dueEl = document.getElementById('cfp-due-info');
+        const amtInput = document.getElementById('cfp-amount');
+        const modeSelect = document.getElementById('cfp-payment-mode');
+        const statusEl = document.getElementById('cfp-save-status');
+
+        const b = (allBookings || []).find(item => item.id === bookingId);
+        if (!b) return;
+
+        const total = Number(b.totalAmount) || 0;
+        const paid = Number(b.advancePaid) || 0;
+        const due = Math.max(0, total - paid);
+
+        if (idInput) idInput.value = bookingId || '';
+        if (infoEl) infoEl.textContent = `Guest: ${b.guestName || 'Guest'} · BK# ${b.bookingNumber || (b.id ? b.id.slice(-8) : '—')}`;
+        if (dueEl) dueEl.textContent = `Outstanding Balance Due: ₹ ${Math.round(due).toLocaleString('en-IN')}`;
+        if (amtInput) amtInput.value = due > 0 ? due : '';
+        if (modeSelect) modeSelect.value = 'UPI';
+        if (statusEl) { statusEl.textContent = ''; statusEl.classList.remove('is-error'); }
+
+        document.getElementById('collect-folio-payment-modal')?.classList.remove('hidden');
+    };
+
+    window.closeCollectFolioPaymentModal = () => {
+        document.getElementById('collect-folio-payment-modal')?.classList.add('hidden');
+    };
+
+    window.submitCollectFolioPayment = async () => {
+        const bookingId = document.getElementById('cfp-booking-id')?.value;
+        const amountStr = document.getElementById('cfp-amount')?.value;
+        const mode = document.getElementById('cfp-payment-mode')?.value || 'UPI';
+        const statusEl = document.getElementById('cfp-save-status');
+        const amount = Number(amountStr) || 0;
+
+        if (!bookingId) {
+            if (statusEl) { statusEl.textContent = 'Invalid booking selected.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+        if (amount <= 0) {
+            if (statusEl) { statusEl.textContent = 'Please enter a valid payment amount greater than ₹0.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+
+        const b = (allBookings || []).find(item => item.id === bookingId);
+        if (!b) {
+            if (statusEl) { statusEl.textContent = 'Booking not found.'; statusEl.classList.add('is-error'); }
+            return;
+        }
+
+        try {
+            if (statusEl) { statusEl.textContent = 'Recording payment…'; statusEl.classList.remove('is-error'); }
+
+            const currentPaid = Number(b.advancePaid) || 0;
+            const updatedPaid = currentPaid + amount;
+            const total = Number(b.totalAmount) || 0;
+            const isFull = updatedPaid >= total;
+
+            const hotelId = getHotelId();
+            await db.ref(`hotels/${hotelId}/bookings/${bookingId}`).update({
+                advancePaid: updatedPaid,
+                paymentMode: mode,
+                isFullPay: isFull,
+                paymentDate: Date.now()
+            });
+
+            if (statusEl) statusEl.textContent = 'Payment recorded successfully!';
+            showToast(`₹${amount} (${mode}) payment recorded.`);
+            setTimeout(() => {
+                window.closeCollectFolioPaymentModal();
+            }, 600);
+        } catch (err) {
+            console.error('Error recording folio payment:', err);
+            if (statusEl) {
+                statusEl.textContent = `Failed to record payment: ${err.message}`;
+                statusEl.classList.add('is-error');
+            }
+        }
+    };
 
     // Printable Tax Invoice (GST strictly INCLUDED in Total Amount — never added separately)
     window.printBookingBill = (bookingId) => {

@@ -57,7 +57,7 @@ fun GuestLedgerScreen(
     var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
 
     // Service Categories
-    val serviceCategories = listOf("Breakfast", "Lunch", "Dinner", "Beverages", "Room Service", "Laundry", "Cleaning", "Extra Bed", "Custom")
+    val serviceCategories = listOf("Breakfast", "Lunch", "Dinner", "Beverage", "Room Service", "Laundry", "Cleaning", "Extra Bed", "Custom")
 
     // Web-parity KPI calculations
     val activeCount = remember(bookings) {
