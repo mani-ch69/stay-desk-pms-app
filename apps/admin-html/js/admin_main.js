@@ -1237,7 +1237,304 @@ function renderFinanceTab() {
             </tr>
         `;
     }).join('');
+    safeRun('renderReportsTab', () => renderReportsTab());
 }
+
+// ==========================================
+// REPORTS & ANALYTICS TAB CONTROLLER
+// ==========================================
+let reportsRange = 'This Month';
+let activeReportsSubTab = 'sales';
+
+window.setReportsRange = (range) => {
+    reportsRange = range || 'This Month';
+    renderReportsTab();
+};
+
+window.switchReportsSubTab = (subTabId = 'sales') => {
+    activeReportsSubTab = subTabId || 'sales';
+    document.querySelectorAll('.reports-sub-pane').forEach(p => p.classList.add('hidden'));
+    document.getElementById(`sub-reports-${activeReportsSubTab}`)?.classList.remove('hidden');
+    document.querySelectorAll('.reports-nav-tabs .sub-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.reportsSubtab === activeReportsSubTab);
+    });
+    renderReportsTab();
+};
+
+function renderReportsTab() {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const start30Days = startOfToday - (30 * 86400000);
+
+    const filtered = (allBookings || []).filter(b => {
+        const status = String(b.status || 'BOOKED').toUpperCase();
+        if (status === 'CANCELLED' || status === 'CANCELED' || status === 'NO_SHOW') return false;
+        const ts = Number(b.checkInDate) || Number(b.timestamp) || 0;
+        if (reportsRange === 'Today') return ts >= startOfToday;
+        if (reportsRange === 'This Month') return ts >= startOfMonth;
+        if (reportsRange === 'Last 30 Days') return ts >= start30Days;
+        return true;
+    }).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+    let totalRevenue = 0;
+    let totalCollected = 0;
+    let totalPending = 0;
+    let totalGst = 0;
+    let totalNightsBooked = 0;
+
+    let gst5Count = 0, gst5Turnover = 0, gst5Amount = 0;
+    let gst18Count = 0, gst18Turnover = 0, gst18Amount = 0;
+
+    const paymentCounts = {};
+    const paymentTotals = {};
+    const roomPerformance = {};
+
+    filtered.forEach(b => {
+        const nights = b.checkInDate && b.checkOutDate
+            ? Math.max(1, Math.round((Number(b.checkOutDate) - Number(b.checkInDate)) / 86400000))
+            : 1;
+        const rent = Number(b.roomRent) || 0;
+        const qty = Math.max(1, Number(b.roomQuantity) || 1);
+        const subtotal = rent * nights * qty;
+        const total = Number(b.totalAmount) > 0 ? Number(b.totalAmount) : Math.max(0, subtotal - (Number(b.discount) || 0));
+        const perNightRent = rent > 0 ? rent : (total / Math.max(1, nights * qty));
+        const gstRatePct = perNightRent <= 7500 ? 5 : 18;
+        const gstVal = Number(b.gstAmount) > 0
+            ? Number(b.gstAmount)
+            : (total * gstRatePct) / (100 + gstRatePct);
+        const paid = Number(b.advancePaid) || 0;
+
+        totalRevenue += total;
+        totalCollected += paid;
+        totalPending += Math.max(0, total - paid);
+        totalGst += gstVal;
+        totalNightsBooked += (nights * qty);
+
+        if (gstRatePct === 5) {
+            gst5Count++;
+            gst5Turnover += (total - gstVal);
+            gst5Amount += gstVal;
+        } else {
+            gst18Count++;
+            gst18Turnover += (total - gstVal);
+            gst18Amount += gstVal;
+        }
+
+        const mode = String(b.paymentMode || b.source || b.channel || 'Direct / Cash').trim();
+        paymentCounts[mode] = (paymentCounts[mode] || 0) + 1;
+        paymentTotals[mode] = (paymentTotals[mode] || 0) + paid;
+
+        const rmType = b.roomType || b.roomCategoryId || 'Standard Room';
+        if (!roomPerformance[rmType]) {
+            roomPerformance[rmType] = { count: 0, nights: 0, revenue: 0 };
+        }
+        roomPerformance[rmType].count += qty;
+        roomPerformance[rmType].nights += (nights * qty);
+        roomPerformance[rmType].revenue += total;
+    });
+
+    const fmt = v => `₹ ${Math.round(v).toLocaleString('en-IN')}`;
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+
+    const totalRoomsCount = (propertyConfigData?.rooms ? Object.keys(propertyConfigData.rooms).length : 0) || 5;
+    let daysInRange = 1;
+    if (reportsRange === 'This Month') daysInRange = now.getDate();
+    else if (reportsRange === 'Last 30 Days') daysInRange = 30;
+    else if (reportsRange === 'All Time') daysInRange = 90;
+
+    const availableRoomNights = totalRoomsCount * daysInRange;
+    const occupancyRate = availableRoomNights > 0 ? Math.min(100, Math.round((totalNightsBooked / availableRoomNights) * 100)) : 0;
+    const adr = totalNightsBooked > 0 ? totalRevenue / totalNightsBooked : 0;
+    const revPar = availableRoomNights > 0 ? totalRevenue / availableRoomNights : 0;
+
+    setText('rep-total-revenue', fmt(totalRevenue));
+    setText('rep-occupancy-rate', `${occupancyRate}%`);
+    setText('rep-booked-nights-label', `${totalNightsBooked} room-nights booked`);
+    setText('rep-adr', fmt(adr));
+    setText('rep-revpar', fmt(revPar));
+    setText('rep-total-gst', fmt(totalGst));
+    setText('rep-sales-count-label', `${filtered.length} Bookings (${reportsRange})`);
+
+    document.querySelectorAll('.reports-range-btn').forEach(btn => {
+        const active = btn.dataset.range === reportsRange;
+        btn.classList.toggle('btn-primary', active);
+        btn.classList.toggle('is-active', active);
+        btn.classList.toggle('btn-outline', !active);
+    });
+
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    const salesTbody = document.getElementById('reports-sales-tbody');
+    if (salesTbody) {
+        if (filtered.length === 0) {
+            salesTbody.innerHTML = `<tr><td colspan="11" class="ledger-empty-state">No sales transactions found for ${reportsRange}.</td></tr>`;
+        } else {
+            salesTbody.innerHTML = filtered.map(b => {
+                const total = Number(b.totalAmount) || 0;
+                const paid = Number(b.advancePaid) || 0;
+                const due = Math.max(0, total - paid);
+                const nights = b.checkInDate && b.checkOutDate
+                    ? Math.max(1, Math.round((Number(b.checkOutDate) - Number(b.checkInDate)) / 86400000))
+                    : 1;
+                const rent = Number(b.roomRent) || 0;
+                const perNightRent = rent > 0 ? rent : (total / Math.max(1, nights));
+                const gstRatePct = perNightRent <= 7500 ? 5 : 18;
+                const gstVal = Number(b.gstAmount) > 0 ? Number(b.gstAmount) : (total * gstRatePct) / (100 + gstRatePct);
+                const ciStr = b.checkInDate ? new Date(Number(b.checkInDate)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
+                const coStr = b.checkOutDate ? new Date(Number(b.checkOutDate)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
+
+                return `
+                    <tr>
+                        <td><b>#${esc(b.bookingNumber || (b.id ? b.id.slice(-8) : '—'))}</b></td>
+                        <td><strong>${esc(b.guestName || 'Guest')}</strong></td>
+                        <td>${esc(b.roomType || b.roomCategoryId || 'Room')}</td>
+                        <td>${esc(ciStr)}</td>
+                        <td>${esc(coStr)}</td>
+                        <td>${nights} night(s)</td>
+                        <td>₹${Math.round(total - gstVal).toLocaleString('en-IN')}</td>
+                        <td>₹${Math.round(gstVal).toLocaleString('en-IN')} (${gstRatePct}%)</td>
+                        <td><strong>₹${Math.round(total).toLocaleString('en-IN')}</strong></td>
+                        <td class="ledger-paid">₹${Math.round(paid).toLocaleString('en-IN')}</td>
+                        <td><span class="ledger-status ${due <= 0 ? 'ledger-status-confirmed' : 'ledger-status-pending'}">${due <= 0 ? 'Settled' : 'Pending'}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const occTbody = document.getElementById('reports-occupancy-tbody');
+    if (occTbody) {
+        const roomKeys = Object.keys(roomPerformance);
+        if (roomKeys.length === 0) {
+            occTbody.innerHTML = `<tr><td colspan="7" class="ledger-empty-state">No occupancy statistics recorded for ${reportsRange}.</td></tr>`;
+        } else {
+            occTbody.innerHTML = roomKeys.map(rk => {
+                const perf = roomPerformance[rk];
+                const catNightsAvail = daysInRange * Math.max(1, Math.round(totalRoomsCount / Math.max(1, roomKeys.length)));
+                const catOccPct = Math.min(100, Math.round((perf.nights / catNightsAvail) * 100));
+                const catAdr = perf.nights > 0 ? perf.revenue / perf.nights : 0;
+                return `
+                    <tr>
+                        <td><strong>${esc(rk)}</strong></td>
+                        <td>${perf.count} units</td>
+                        <td>${perf.nights} room-nights</td>
+                        <td>${catNightsAvail} room-nights</td>
+                        <td><strong style="color:${catOccPct >= 50 ? '#10B981' : '#F59E0B'}">${catOccPct}%</strong></td>
+                        <td>₹${Math.round(perf.revenue).toLocaleString('en-IN')}</td>
+                        <td>₹${Math.round(catAdr).toLocaleString('en-IN')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const gstTbody = document.getElementById('reports-gst-tbody');
+    if (gstTbody) {
+        gstTbody.innerHTML = `
+            <tr>
+                <td><strong>5% GST Slab</strong></td>
+                <td>Up to ₹ 7,500 / room / night</td>
+                <td>${gst5Count} bookings</td>
+                <td>₹ ${Math.round(gst5Turnover).toLocaleString('en-IN')}</td>
+                <td><strong>₹ ${Math.round(gst5Amount).toLocaleString('en-IN')}</strong></td>
+                <td><span class="ledger-status ledger-status-pending">No ITC Eligible</span></td>
+            </tr>
+            <tr>
+                <td><strong>18% GST Slab</strong></td>
+                <td>Above ₹ 7,500 / room / night</td>
+                <td>${gst18Count} bookings</td>
+                <td>₹ ${Math.round(gst18Turnover).toLocaleString('en-IN')}</td>
+                <td><strong>₹ ${Math.round(gst18Amount).toLocaleString('en-IN')}</strong></td>
+                <td><span class="ledger-status ledger-status-confirmed">ITC Available</span></td>
+            </tr>
+        `;
+    }
+
+    const payTbody = document.getElementById('reports-payment-tbody');
+    if (payTbody) {
+        const modes = Object.keys(paymentTotals);
+        if (modes.length === 0) {
+            payTbody.innerHTML = `<tr><td colspan="4" class="ledger-empty-state">No payment transactions recorded for ${reportsRange}.</td></tr>`;
+        } else {
+            payTbody.innerHTML = modes.map(m => {
+                const count = paymentCounts[m] || 0;
+                const total = paymentTotals[m] || 0;
+                const pct = totalCollected > 0 ? Math.round((total / totalCollected) * 100) : 0;
+                return `
+                    <tr>
+                        <td><strong>${esc(m)}</strong></td>
+                        <td>${count} payments</td>
+                        <td><strong>₹ ${Math.round(total).toLocaleString('en-IN')}</strong></td>
+                        <td>${pct}% of total collections</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
+window.exportReportsCSV = () => {
+    const now = new Date().toLocaleDateString('en-GB');
+    let csv = `STAYDESK FINANCIAL & OCCUPANCY REPORT (${reportsRange})\n`;
+    csv += `Generated Date,${now}\n\n`;
+
+    const revenueEl = document.getElementById('rep-total-revenue')?.textContent || '0';
+    const occEl = document.getElementById('rep-occupancy-rate')?.textContent || '0%';
+    const adrEl = document.getElementById('rep-adr')?.textContent || '0';
+    const gstEl = document.getElementById('rep-total-gst')?.textContent || '0';
+
+    csv += `Total Revenue,${revenueEl.replace(/,/g, '')}\n`;
+    csv += `Occupancy Rate,${occEl}\n`;
+    csv += `Average Daily Rate (ADR),${adrEl.replace(/,/g, '')}\n`;
+    csv += `Total GST Tax,${gstEl.replace(/,/g, '')}\n\n`;
+
+    csv += `Booking Ref,Guest Name,Room Type,Check In,Check Out,Nights,Amount,Paid,Status\n`;
+
+    const startOfToday = new Date().setHours(0,0,0,0);
+    const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    const start30Days = startOfToday - (30 * 86400000);
+
+    const filtered = (allBookings || []).filter(b => {
+        const status = String(b.status || 'BOOKED').toUpperCase();
+        if (status === 'CANCELLED' || status === 'CANCELED' || status === 'NO_SHOW') return false;
+        const ts = Number(b.checkInDate) || Number(b.timestamp) || 0;
+        if (reportsRange === 'Today') return ts >= startOfToday;
+        if (reportsRange === 'This Month') return ts >= startOfMonth;
+        if (reportsRange === 'Last 30 Days') return ts >= start30Days;
+        return true;
+    });
+
+    filtered.forEach(b => {
+        const ref = b.bookingNumber || (b.id ? b.id.slice(-8) : '');
+        const name = (b.guestName || 'Guest').replace(/,/g, ' ');
+        const room = (b.roomType || b.roomCategoryId || 'Room').replace(/,/g, ' ');
+        const ci = b.checkInDate ? new Date(Number(b.checkInDate)).toLocaleDateString('en-GB') : '';
+        const co = b.checkOutDate ? new Date(Number(b.checkOutDate)).toLocaleDateString('en-GB') : '';
+        const nights = b.checkInDate && b.checkOutDate ? Math.max(1, Math.round((Number(b.checkOutDate) - Number(b.checkInDate)) / 86400000)) : 1;
+        const amt = Number(b.totalAmount) || 0;
+        const paid = Number(b.advancePaid) || 0;
+        const status = (amt - paid) <= 0 ? 'Settled' : 'Pending';
+
+        csv += `"#${ref}","${name}","${room}","${ci}","${co}",${nights},${amt},${paid},"${status}"\n`;
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `StayDesk_Report_${reportsRange.replace(/ /g, '_')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+};
+
+window.printReports = () => {
+    window.print();
+};
 
 function renderDashboardFeed() {
     const cardsEl = document.getElementById('dash-recent-bookings-cards');
@@ -4076,6 +4373,15 @@ function bindGlobalFunctions() {
             window.switchFinanceSubTab(activeSub);
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
+            return;
+        }
+        if (tabId === 'reports') {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-reports')?.classList.remove('hidden');
+            document.body.classList.remove('dashboard-theme-active');
+            renderReportsTab();
+            document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('[data-nav="reports"]').forEach(i => i.classList.add('active'));
             return;
         }
         if (tabId === 'channel-manager') {

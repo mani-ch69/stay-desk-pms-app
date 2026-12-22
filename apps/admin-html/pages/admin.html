@@ -129,6 +129,10 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                     <span>Finance</span>
                 </div>
+                <div class="nav-item" data-nav="reports" onclick="switchTab('reports')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>Reports</span>
+                </div>
                 <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
                     <span>Promotion</span>
@@ -1938,6 +1942,172 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: REPORTS -->
+        <section id="tab-reports" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+                    <div>
+                        <span class="ledger-eyebrow">ANALYTICS &amp; EXPORTS</span>
+                        <h1>Business &amp; Financial Reports</h1>
+                        <p>Detailed sales reports, occupancy stats, GST tax breakdowns, and payment method summaries.</p>
+                    </div>
+                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="printReports()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg> Print Report</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="exportReportsCSV()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export CSV</button>
+                    </div>
+                </div>
+
+                <div class="sub-tabs reports-sub-tabs" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div class="reports-nav-tabs" style="display:flex; gap:6px;">
+                        <button type="button" class="sub-tab active" data-reports-subtab="sales" onclick="switchReportsSubTab('sales')">Sales &amp; Revenue</button>
+                        <button type="button" class="sub-tab" data-reports-subtab="occupancy" onclick="switchReportsSubTab('occupancy')">Occupancy &amp; ADR</button>
+                        <button type="button" class="sub-tab" data-reports-subtab="gst" onclick="switchReportsSubTab('gst')">GST &amp; Tax Report</button>
+                        <button type="button" class="sub-tab" data-reports-subtab="payment-modes" onclick="switchReportsSubTab('payment-modes')">Payment Modes</button>
+                    </div>
+                    <div class="reports-range-chips" role="group" aria-label="Reports date range">
+                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="Today" onclick="setReportsRange('Today')">Today</button>
+                        <button type="button" class="btn btn-primary btn-sm reports-range-btn is-active" data-range="This Month" onclick="setReportsRange('This Month')">This Month</button>
+                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="Last 30 Days" onclick="setReportsRange('Last 30 Days')">Last 30 Days</button>
+                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="All Time" onclick="setReportsRange('All Time')">All Time</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI SUMMARY CARDS -->
+            <div class="stats-grid" style="margin-bottom: 20px; margin-top: 20px;">
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-blue">💰</div>
+                    <div class="stat-content">
+                        <label>Total Sales</label>
+                        <h3 id="rep-total-revenue">₹ 0</h3>
+                        <span class="trend-neutral">Gross revenue</span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-green">🏨</div>
+                    <div class="stat-content">
+                        <label>Occupancy Rate</label>
+                        <h3 id="rep-occupancy-rate">0%</h3>
+                        <span class="trend-up" id="rep-booked-nights-label">0 nights booked</span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-teal">📊</div>
+                    <div class="stat-content">
+                        <label>Average Daily Rate (ADR)</label>
+                        <h3 id="rep-adr">₹ 0</h3>
+                        <span class="trend-neutral">RevPAR: <span id="rep-revpar">₹ 0</span></span>
+                    </div>
+                </div>
+                <div class="stat-card apk-glass-card">
+                    <div class="stat-icon icon-purple">📑</div>
+                    <div class="stat-content">
+                        <label>Total GST Tax</label>
+                        <h3 id="rep-total-gst">₹ 0</h3>
+                        <span class="trend-neutral" id="rep-gst-breakdown-label">5% &amp; 18% Slabs</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB PANES -->
+            <div id="sub-reports-sales" class="reports-sub-pane">
+                <div class="table-container apk-glass-panel">
+                    <div class="table-header-row" style="padding: 14px 18px; display:flex; justify-content:space-between; align-items:center;">
+                        <h3>Sales &amp; Revenue Breakdown</h3>
+                        <span class="ledger-muted" id="rep-sales-count-label">0 Bookings</span>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Guest Name</th>
+                                <th>Room Type</th>
+                                <th>Check-in</th>
+                                <th>Check-out</th>
+                                <th>Nights</th>
+                                <th>Rent Amount</th>
+                                <th>GST Tax</th>
+                                <th>Total Amount</th>
+                                <th>Paid</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-sales-tbody">
+                            <tr><td colspan="11" class="ledger-empty-state">Loading sales report...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sub-reports-occupancy" class="reports-sub-pane hidden">
+                <div class="table-container apk-glass-panel">
+                    <div class="table-header-row" style="padding: 14px 18px;">
+                        <h3>Room Category Occupancy Performance</h3>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Room Category</th>
+                                <th>Total Units</th>
+                                <th>Booked Nights</th>
+                                <th>Available Nights</th>
+                                <th>Occupancy %</th>
+                                <th>Category Revenue</th>
+                                <th>Category ADR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-occupancy-tbody">
+                            <tr><td colspan="7" class="ledger-empty-state">Loading occupancy report...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sub-reports-gst" class="reports-sub-pane hidden">
+                <div class="table-container apk-glass-panel">
+                    <div class="table-header-row" style="padding: 14px 18px;">
+                        <h3>GST Tax Filing Summary</h3>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Tax Slab</th>
+                                <th>Rent Criteria</th>
+                                <th>Bookings Count</th>
+                                <th>Taxable Turnover</th>
+                                <th>Calculated GST Amount</th>
+                                <th>ITC Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-gst-tbody">
+                            <tr><td colspan="6" class="ledger-empty-state">Loading GST report...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sub-reports-payment-modes" class="reports-sub-pane hidden">
+                <div class="table-container apk-glass-panel">
+                    <div class="table-header-row" style="padding: 14px 18px;">
+                        <h3>Collections by Payment Mode / Channel</h3>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Payment Method / Source</th>
+                                <th>Transaction Count</th>
+                                <th>Total Collections</th>
+                                <th>Share of Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-payment-tbody">
+                            <tr><td colspan="4" class="ledger-empty-state">Loading payment mode report...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>
