@@ -551,8 +551,8 @@ object ReceiptHelper {
                     }
                 }
 
-                // Default 4-Inch Thermal Roll (4000 mils width = 4 inches)
-                val thermalMediaSize = android.print.PrintAttributes.MediaSize("MEDIA_SIZE_4INCH", "4-Inch Thermal Roll", 4000, 8000)
+                // Default 80mm / 3-Inch POS Thermal Roll (3150 mils = 80mm width = 3.15 inches)
+                val thermalMediaSize = android.print.PrintAttributes.MediaSize("MEDIA_SIZE_80MM", "80mm Thermal Roll (3-Inch)", 3150, 8000)
                 val printAttributes = android.print.PrintAttributes.Builder()
                     .setMediaSize(thermalMediaSize)
                     .setColorMode(android.print.PrintAttributes.COLOR_MODE_MONOCHROME)

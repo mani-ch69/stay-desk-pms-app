@@ -134,12 +134,22 @@ function getRoomsBookedForDay(room, allBookings, dayStartMs, dayEndMs) {
         if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) continue;
         const status = String(b?.status ?? 'BOOKED').trim().toUpperCase();
         if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(status)) continue;
-        // Prefer numeric checkInDate/checkOutDate timestamps (checkInTime/checkOutTime can be "HH:mm" strings!)
         const ci = normalizeBookingDateMs(b.checkInDate ?? b.checkIn ?? (typeof b.checkInTime === 'number' ? b.checkInTime : null));
         const co = normalizeBookingDateMs(b.checkOutDate ?? b.checkOut ?? (typeof b.checkOutTime === 'number' ? b.checkOutTime : null));
         if (!ci || !co) continue;
-        const overlaps = ci < dayEndMs && co > dayStartMs;
-        if (!overlaps) continue;
+
+        const ciDate = new Date(ci);
+        ciDate.setHours(0, 0, 0, 0);
+        const ci0 = ciDate.getTime();
+
+        const coDate = new Date(co);
+        coDate.setHours(0, 0, 0, 0);
+        const co0 = coDate.getTime();
+
+        const isSingleDay = (co0 <= ci0);
+        const occupiesNight = isSingleDay ? (ci0 === dayStartMs) : (ci0 <= dayStartMs && dayStartMs < co0);
+
+        if (!occupiesNight) continue;
         const bCat = String(b.roomCategoryId || b.roomId || '');
         const bType = String(b.roomType || b.roomName || '').toLowerCase();
         if ((bCat && bCat === rId) || (bType && (bType === rName || bType.includes(rName) || rName.includes(bType))) || (!bCat && !bType)) {

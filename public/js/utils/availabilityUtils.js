@@ -53,9 +53,22 @@ export function getBlockingBookingsForRoom(room, bookings, checkInTime, checkOut
 
         const bookingCheckIn = toTimestamp(booking.checkInDate ?? booking.checkIn);
         const bookingCheckOut = toTimestamp(booking.checkOutDate ?? booking.checkOut);
-        if (!Number.isFinite(bookingCheckIn) || !Number.isFinite(bookingCheckOut) ||
-            bookingCheckIn >= checkOutTime || bookingCheckOut <= checkInTime) {
-            return false;
+
+        if (!Number.isFinite(bookingCheckIn) || !Number.isFinite(bookingCheckOut)) return false;
+
+        const bCiDate = new Date(bookingCheckIn); bCiDate.setHours(0,0,0,0);
+        const bCoDate = new Date(bookingCheckOut); bCoDate.setHours(0,0,0,0);
+        const nCiDate = new Date(checkInTime); nCiDate.setHours(0,0,0,0);
+        const nCoDate = new Date(checkOutTime); nCoDate.setHours(0,0,0,0);
+
+        const bCi0 = bCiDate.getTime();
+        const bCo0 = Math.max(bCoDate.getTime(), bCi0 + 86400000); // ensure at least 1 night for logic
+        const nCi0 = nCiDate.getTime();
+        const nCo0 = Math.max(nCoDate.getTime(), nCi0 + 86400000);
+
+        // Strict overlap interval: (newCheckIn < existingCheckOut) && (newCheckOut > existingCheckIn)
+        if (nCi0 >= bCo0 || nCo0 <= bCi0) {
+            return false; // No overlap
         }
         return true;
     });

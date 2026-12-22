@@ -228,7 +228,7 @@ fun AdminMenuScreen(
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "notifications" -> "Notifications"
-                                "finance", "finance_reports", "payments_screen" -> "Finance & Guest Ledger"
+                                "finance", "finance_reports", "payments_screen" -> "Finance"
                                 "staff_section" -> "Staff Management"
                                 "food_services" -> "Restaurant Menu"
                                 "hotel_bookings" -> "Bookings"
@@ -350,6 +350,14 @@ fun AdminMenuScreen(
                         }
                     }
 
+                    IconButton(onClick = { selectedBottomTab = "settings"; moreTabSubScreen = "notifications" }) {
+                        Icon(
+                            imageVector = Icons.Default.Mail,
+                            contentDescription = "Inbox / Messages",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     if (selectedBottomTab == "settings" && moreTabSubScreen == "hotel_rooms_list") {
                         IconButton(onClick = { showAddRoomDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = "Add Room", tint = Color.Black)
@@ -467,8 +475,6 @@ fun AdminMenuScreen(
                             onRatesAvailabilityClick = { moreTabSubScreen = "hotel_rates_menu" },
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
-                            onPromotionClick = { moreTabSubScreen = "promotions" },
-                            onAgentsClick = { moreTabSubScreen = "agents" },
                             onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
                             onRestaurantClick = { moreTabSubScreen = "food_services" },
                             onLaundryClick = { selectedBottomTab = "calls" },
@@ -661,8 +667,6 @@ fun AdminMoreContent(
     onRatesAvailabilityClick: () -> Unit = {},
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
-    onPromotionClick: () -> Unit = {},
-    onAgentsClick: () -> Unit = {},
     onChannelManagerClick: () -> Unit = {},
     onRestaurantClick: () -> Unit = {},
     onLaundryClick: () -> Unit = {},
@@ -770,13 +774,11 @@ fun AdminMoreContent(
             elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
         ) {
             Column {
-                MoreMenuItem("Rates & Availability", Icons.Default.EventAvailable, onRatesAvailabilityClick, subtitle = "Pricing per guest, open/close rooms, rate plans & restrictions")
+                MoreMenuItem("Rates & Availability", Icons.Default.EventAvailable, onRatesAvailabilityClick, subtitle = "Pricing per guest, open/close rooms & rate plans")
                 MoreMenuItem("Bookings", Icons.Default.BookOnline, onBookingsClick, subtitle = "All web & app reservations with filter & edit")
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
-                MoreMenuItem("Finance", Icons.Default.AccountBalance, onFinanceClick, subtitle = "Overview & transactions, guest ledger & finance settings")
-                MoreMenuItem("Promotion", Icons.Default.Campaign, onPromotionClick, subtitle = "Meta Business Suite & Google Business promotions")
+                MoreMenuItem("Finance", Icons.Default.AccountBalance, onFinanceClick, subtitle = "Overview & transactions & finance settings")
                 MoreMenuItem("Channel Manager", Icons.Default.Sync, onChannelManagerClick, subtitle = "OTA channels, iCal export & room inventory sync")
-                MoreMenuItem("Agents", Icons.Default.Groups, onAgentsClick, subtitle = "Travel agents, OTAs & commission tracking")
             }
         }
 
@@ -800,7 +802,27 @@ fun AdminMoreContent(
             }
         }
 
-        Spacer(Modifier.height(40.dp))
+        // APP VERSION FOOTER
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp, bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "StayDesk Admin v${com.example.staydesk.BuildConfig.VERSION_NAME} (Build ${com.example.staydesk.BuildConfig.VERSION_CODE})",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF64748B)
+            )
+            Text(
+                text = "Property Management System",
+                fontSize = 10.5.sp,
+                color = Color(0xFF94A3B8)
+            )
+        }
+
+        Spacer(Modifier.height(30.dp))
     }
 }
 
@@ -911,8 +933,6 @@ fun RatesAvailabilityMenu(onItemClick: (String) -> Unit = {}) {
                 MoreMenuItem("Pricing per guest", Icons.Default.Groups, { onItemClick("pricing_guest") }, subtitle = "Per-guest occupancy pricing tiers")
                 MoreMenuItem("Open / Close rooms", Icons.Default.ToggleOn, { onItemClick("open_close_rooms") }, subtitle = "Date range & weekday availability control")
                 MoreMenuItem("Rate Plans", Icons.Default.PriceChange, { onItemClick("rate_plans") }, subtitle = "Manage standard and custom rate plans")
-                MoreMenuItem("Dynamic Restrictions", Icons.Default.Rule, { onItemClick("dynamic_restrictions") }, subtitle = "Minimum stay & booking restrictions")
-                MoreMenuItem("Value Adds", Icons.Default.CardGiftcard, { onItemClick("value_adds") }, subtitle = "Complimentary perks & package add-ons")
             }
         }
     }

@@ -229,13 +229,13 @@ fun FinanceScreen(
                     letterSpacing = 0.8.sp
                 )
                 Text(
-                    text = "Finance & Guest Ledger",
+                    text = "Finance",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF0F172A)
                 )
                 Text(
-                    text = "Revenue summary, advance collections, pending balances, guest ledger, and GST overview.",
+                    text = "Revenue summary, advance collections, pending balances, and GST overview.",
                     fontSize = 11.5.sp,
                     color = Color(0xFF475569)
                 )

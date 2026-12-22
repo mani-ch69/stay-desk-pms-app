@@ -1031,6 +1031,7 @@ function renderNotificationsPanel(notifications) {
     const container = document.getElementById('notifications-list-container');
     const badge = document.getElementById('unread-notifications-badge');
     const inboxBadge = document.getElementById('inbox-nav-badge');
+    const msgBadge = document.getElementById('unread-messages-badge');
     const unreadCount = notifications.filter(n => !n.isRead && !n.read).length;
 
     if (badge) {
@@ -1040,6 +1041,10 @@ function renderNotificationsPanel(notifications) {
     if (inboxBadge) {
         inboxBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
         inboxBadge.classList.toggle('hidden', unreadCount === 0);
+    }
+    if (msgBadge) {
+        msgBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        msgBadge.classList.toggle('hidden', unreadCount === 0);
     }
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1238,7 +1243,6 @@ function renderFinanceTab() {
         `;
     }).join('');
 }
-}
 
 function renderDashboardFeed() {
     const cardsEl = document.getElementById('dash-recent-bookings-cards');
@@ -1411,15 +1415,29 @@ function renderMonthlyCalendar() {
         let roomsBooked = 0;
         let hasPrevOverlap = false;
         let hasNextOverlap = false;
+
         activeBookings.forEach(b => {
-            const occupied = b.singleDay
-                ? b.inKey === dateKey
-                : (b.inKey <= dateKey && dateKey < b.outKey);
-            if (occupied) {
-                bookingCount += 1;
+            const isFullNight = b.inKey < dateKey && dateKey < b.outKey;
+            const isCheckInDay = !b.singleDay && b.inKey === dateKey;
+            const isCheckOutDay = !b.singleDay && b.outKey === dateKey;
+            const isSingleDay = b.singleDay && b.inKey === dateKey;
+
+            if (isFullNight || isCheckInDay || isSingleDay) {
                 roomsBooked += b.qty;
-                if (b.inKey < dateKey) hasPrevOverlap = true;
-                if (!b.singleDay && b.outKey > nextDateKey) hasNextOverlap = true;
+            }
+
+            if (isFullNight) {
+                bookingCount += 1;
+                hasPrevOverlap = true;
+                hasNextOverlap = true;
+            } else if (isCheckInDay) {
+                bookingCount += 1;
+                hasNextOverlap = true;
+            } else if (isCheckOutDay) {
+                bookingCount += 1;
+                hasPrevOverlap = true;
+            } else if (isSingleDay) {
+                bookingCount += 1;
             }
         });
         return { bookingCount, roomsBooked, hasPrevOverlap, hasNextOverlap };
@@ -4683,7 +4701,8 @@ function bindGlobalFunctions() {
   .summary tr.sub td { color: #475569; font-size: 12px; }
   .actions { text-align: center; margin-top: 24px; }
   .btn-print { background: #1E3A8A; color: #fff; border: none; padding: 10px 26px; border-radius: 6px; font-size: 14px; font-weight: 700; cursor: pointer; }
-  @media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } .actions { display: none; } }
+  @page { size: 80mm auto; margin: 0; }
+  @media print { html, body { width: 80mm; margin: 0; padding: 4px; font-size: 11px; background: #fff; } .sheet { max-width: 80mm; width: 80mm; border: none; padding: 0; margin: 0 auto; box-shadow: none; } .actions { display: none !important; } table { font-size: 10px; } th, td { padding: 4px 6px; } }
 </style>
 </head>
 <body>

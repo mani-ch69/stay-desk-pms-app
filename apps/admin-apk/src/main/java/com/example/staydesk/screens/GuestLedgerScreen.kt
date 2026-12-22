@@ -348,21 +348,6 @@ fun GuestLedgerScreen(
                                 Icon(Icons.Default.Edit, contentDescription = "Edit booking", modifier = Modifier.size(16.dp))
                             }
 
-                            if (booking.status == BookingStatus.CHECKED_IN) {
-                                Button(
-                                    onClick = {
-                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.COMPLETED)
-                                        Toast.makeText(context, "${booking.guestName} checked out", Toast.LENGTH_SHORT).show()
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
-                                    modifier = Modifier.weight(1f).height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                ) {
-                                    Text("Check out", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-
                             Button(
                                 onClick = { selectedBookingForService = booking },
                                 shape = RoundedCornerShape(8.dp),
@@ -383,14 +368,14 @@ fun GuestLedgerScreen(
                                 Text("Pay", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
 
-                            OutlinedButton(
+                            Button(
                                 onClick = { ReceiptHelper.printBookingReceipt(context, booking, businessDetails, roomType) },
                                 shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, Color(0xFF1E3A8A)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A), contentColor = Color.White),
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E3A8A))
+                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
                     }
