@@ -376,15 +376,6 @@ fun GuestLedgerScreen(
                                 }
                             }
 
-                            OutlinedButton(
-                                onClick = { ReceiptHelper.printBookingReceipt(context, booking, businessDetails, roomType) },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f).height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                            ) {
-                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-
                             if (remBalance > 0 && booking.status != BookingStatus.CANCELLED) {
                                 Button(
                                     onClick = { selectedBookingForPayment = booking },

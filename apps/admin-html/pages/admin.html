@@ -120,6 +120,10 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
                     <span>Bookings</span>
                 </div>
+                <div class="nav-item" data-nav="guest-ledger" onclick="switchTab('guest-ledger')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                    <span>Guest Ledger</span>
+                </div>
 
                 <div class="nav-item" data-nav="property-detail" onclick="switchTab('property-detail')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
@@ -129,21 +133,14 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                     <span>Finance</span>
                 </div>
-                <div class="nav-item" data-nav="reports" onclick="switchTab('reports')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                    <span>Reports</span>
-                </div>
-                <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
-                    <span>Promotion</span>
+                <div class="nav-item" data-nav="inbox" onclick="switchTab('inbox')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    <span>Inbox</span>
+                    <span id="inbox-nav-badge" class="apk-badge-count hidden">0</span>
                 </div>
                 <div class="nav-item" data-nav="channel-manager" onclick="switchTab('channel-manager')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
                     <span>Channel Manager</span>
-                </div>
-                <div class="nav-item" data-nav="agents" onclick="switchTab('agents')">
-                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                    <span>Agents</span>
                 </div>
             </div>
         </div>
@@ -400,32 +397,6 @@
             </div>
         </section>
 
-
-
-        <!-- SECTION: PROMOTION -->
-        <section id="tab-promotion" class="tab-pane hidden">
-            <div class="promotion-page-header apk-glass-card">
-                <span class="ledger-eyebrow">MARKETING</span>
-                <h1>Promotion</h1>
-                <p>Open your social media tools and manage your hotel promotions.</p>
-            </div>
-            <article class="promotion-platform-card">
-                <div class="promotion-platform-logo" aria-hidden="true">
-                    <svg viewBox="0 0 48 32"><path d="M8.2 25.7C3.9 25.7 2 22.8 2 19.2c0-6 4.7-15.1 10-15.1 3.3 0 6.1 3.8 9.2 9.5 3.1-5.7 5.9-9.5 9.2-9.5 5.3 0 10 9.1 10 15.1 0 3.6-1.9 6.5-6.2 6.5-3.9 0-8.2-4.9-13-12.5-4.8 7.6-9.1 12.5-13 12.5Zm4-17.8c-2.6 0-6.3 7-6.3 11.3 0 1.8.7 2.8 2.3 2.8 2.1 0 5.5-4.2 9-9.5-2.2-3.4-3.9-4.6-5-4.6Zm18.4 0c-1.1 0-2.8 1.2-5 4.6 3.5 5.3 6.9 9.5 9 9.5 1.6 0 2.3-1 2.3-2.8 0-4.3-3.7-11.3-6.3-11.3Z"></path></svg>
-                </div>
-                <div class="promotion-platform-content">
-                    <span class="promotion-platform-category">SOCIAL MEDIA</span>
-                    <h2>Meta Business Suite</h2>
-                    <p>Manage your hotel’s Facebook and Instagram presence, messages, posts, and promotions from Meta Business Suite.</p>
-                    <a class="btn btn-primary promotion-platform-link" href="https://business.facebook.com/" target="_blank" rel="noopener noreferrer">
-                        Open Meta Business Suite
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"></path></svg>
-                    </a>
-                    <small>Opens Meta Business Suite in a new tab. Sign in with your Meta account there.</small>
-                </div>
-            </article>
-        </section>
-
         <!-- SECTION: CHANNEL MANAGER -->
         <section id="tab-channel-manager" class="tab-pane hidden">
             <div class="ledger-summary-grid" style="margin-bottom: 20px;">
@@ -519,70 +490,6 @@
                         </thead>
                         <tbody id="cm-room-mapping-body">
                             <tr><td colspan="4" class="ledger-empty-state">No rooms configured yet.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- SECTION: AGENTS -->
-        <section id="tab-agents" class="tab-pane hidden">
-            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <span class="ledger-eyebrow">PARTNERS &amp; CHANNELS</span>
-                    <h1>Travel Agents &amp; Booking Sources</h1>
-                    <p>Manage travel agency partners, OTAs, direct sources, and commission tracking.</p>
-                </div>
-                <button class="btn btn-primary btn-sm" type="button" onclick="openAddAgentModal()">+ Add New Agent</button>
-            </div>
-
-            <!-- AGENTS SUMMARY CARDS -->
-            <div class="ledger-summary-grid" style="margin-bottom: 20px;">
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-blue">👥</span>
-                    <div><label>Total Partners</label><strong id="agents-total-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-green">🌐</span>
-                    <div><label>Active OTAs</label><strong id="agents-ota-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-amber">📋</span>
-                    <div><label>Agent Bookings</label><strong id="agents-bookings-count">0</strong></div>
-                </div>
-                <div class="ledger-summary-card">
-                    <span class="ledger-summary-icon ledger-icon-indigo">₹</span>
-                    <div><label>Total Commission</label><strong id="agents-commission-total">₹0</strong></div>
-                </div>
-            </div>
-
-            <!-- AGENTS DIRECTORY & COMMISSION TABLE -->
-            <div class="card-ui ledger-card">
-                <div class="ledger-toolbar">
-                    <div>
-                        <h2>Agents Directory &amp; Sources</h2>
-                        <p>Booking source channels and commission parameters.</p>
-                    </div>
-                    <div class="ledger-filters">
-                        <input id="agent-search-input" type="search" class="filter-input" placeholder="Search agent name or phone..." oninput="renderAgentsTab()">
-                    </div>
-                </div>
-                <div class="ledger-table-wrap">
-                    <table class="table-reservations ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Agent / Source Name</th>
-                                <th>Category</th>
-                                <th>Contact Phone</th>
-                                <th>Commission Rate</th>
-                                <th>Total Bookings</th>
-                                <th>Total Revenue</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="agents-table-body">
-                            <tr><td colspan="8" class="ledger-empty-state">Loading agents list…</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1946,168 +1853,25 @@
             </div>
         </section>
 
-        <!-- SECTION: REPORTS -->
-        <section id="tab-reports" class="tab-pane hidden">
-            <div class="page-header apk-glass-card">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+        <!-- SECTION: INBOX / GUEST MESSAGES -->
+        <section id="tab-inbox" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">GUEST COMMUNICATION</span>
+                    <h1>Inbox &amp; Guest Messages</h1>
+                    <p>Read, respond, and manage incoming guest inquiries, special requests, and stay messages.</p>
+                </div>
+            </div>
+
+            <div class="card-ui ledger-card" style="margin-top:18px;">
+                <div class="ledger-toolbar">
                     <div>
-                        <span class="ledger-eyebrow">ANALYTICS &amp; EXPORTS</span>
-                        <h1>Business &amp; Financial Reports</h1>
-                        <p>Detailed sales reports, occupancy stats, GST tax breakdowns, and payment method summaries.</p>
-                    </div>
-                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                        <button type="button" class="btn btn-outline btn-sm" onclick="printReports()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg> Print Report</button>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="exportReportsCSV()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export CSV</button>
+                        <h2>Guest Inquiries &amp; Messages</h2>
+                        <p>Real-time guest communication feed.</p>
                     </div>
                 </div>
-
-                <div class="sub-tabs reports-sub-tabs" style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <div class="reports-nav-tabs" style="display:flex; gap:6px;">
-                        <button type="button" class="sub-tab active" data-reports-subtab="sales" onclick="switchReportsSubTab('sales')">Sales &amp; Revenue</button>
-                        <button type="button" class="sub-tab" data-reports-subtab="occupancy" onclick="switchReportsSubTab('occupancy')">Occupancy &amp; ADR</button>
-                        <button type="button" class="sub-tab" data-reports-subtab="gst" onclick="switchReportsSubTab('gst')">GST &amp; Tax Report</button>
-                        <button type="button" class="sub-tab" data-reports-subtab="payment-modes" onclick="switchReportsSubTab('payment-modes')">Payment Modes</button>
-                    </div>
-                    <div class="reports-range-chips" role="group" aria-label="Reports date range">
-                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="Today" onclick="setReportsRange('Today')">Today</button>
-                        <button type="button" class="btn btn-primary btn-sm reports-range-btn is-active" data-range="This Month" onclick="setReportsRange('This Month')">This Month</button>
-                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="Last 30 Days" onclick="setReportsRange('Last 30 Days')">Last 30 Days</button>
-                        <button type="button" class="btn btn-outline btn-sm reports-range-btn" data-range="All Time" onclick="setReportsRange('All Time')">All Time</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- KPI SUMMARY CARDS -->
-            <div class="stats-grid" style="margin-bottom: 20px; margin-top: 20px;">
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-blue">💰</div>
-                    <div class="stat-content">
-                        <label>Total Sales</label>
-                        <h3 id="rep-total-revenue">₹ 0</h3>
-                        <span class="trend-neutral">Gross revenue</span>
-                    </div>
-                </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-green">🏨</div>
-                    <div class="stat-content">
-                        <label>Occupancy Rate</label>
-                        <h3 id="rep-occupancy-rate">0%</h3>
-                        <span class="trend-up" id="rep-booked-nights-label">0 nights booked</span>
-                    </div>
-                </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-teal">📊</div>
-                    <div class="stat-content">
-                        <label>Average Daily Rate (ADR)</label>
-                        <h3 id="rep-adr">₹ 0</h3>
-                        <span class="trend-neutral">RevPAR: <span id="rep-revpar">₹ 0</span></span>
-                    </div>
-                </div>
-                <div class="stat-card apk-glass-card">
-                    <div class="stat-icon icon-purple">📑</div>
-                    <div class="stat-content">
-                        <label>Total GST Tax</label>
-                        <h3 id="rep-total-gst">₹ 0</h3>
-                        <span class="trend-neutral" id="rep-gst-breakdown-label">5% &amp; 18% Slabs</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- SUB PANES -->
-            <div id="sub-reports-sales" class="reports-sub-pane">
-                <div class="table-container apk-glass-panel">
-                    <div class="table-header-row" style="padding: 14px 18px; display:flex; justify-content:space-between; align-items:center;">
-                        <h3>Sales &amp; Revenue Breakdown</h3>
-                        <span class="ledger-muted" id="rep-sales-count-label">0 Bookings</span>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Booking ID</th>
-                                <th>Guest Name</th>
-                                <th>Room Type</th>
-                                <th>Check-in</th>
-                                <th>Check-out</th>
-                                <th>Nights</th>
-                                <th>Rent Amount</th>
-                                <th>GST Tax</th>
-                                <th>Total Amount</th>
-                                <th>Paid</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reports-sales-tbody">
-                            <tr><td colspan="11" class="ledger-empty-state">Loading sales report...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div id="sub-reports-occupancy" class="reports-sub-pane hidden">
-                <div class="table-container apk-glass-panel">
-                    <div class="table-header-row" style="padding: 14px 18px;">
-                        <h3>Room Category Occupancy Performance</h3>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Room Category</th>
-                                <th>Total Units</th>
-                                <th>Booked Nights</th>
-                                <th>Available Nights</th>
-                                <th>Occupancy %</th>
-                                <th>Category Revenue</th>
-                                <th>Category ADR</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reports-occupancy-tbody">
-                            <tr><td colspan="7" class="ledger-empty-state">Loading occupancy report...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div id="sub-reports-gst" class="reports-sub-pane hidden">
-                <div class="table-container apk-glass-panel">
-                    <div class="table-header-row" style="padding: 14px 18px;">
-                        <h3>GST Tax Filing Summary</h3>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Tax Slab</th>
-                                <th>Rent Criteria</th>
-                                <th>Bookings Count</th>
-                                <th>Taxable Turnover</th>
-                                <th>Calculated GST Amount</th>
-                                <th>ITC Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reports-gst-tbody">
-                            <tr><td colspan="6" class="ledger-empty-state">Loading GST report...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div id="sub-reports-payment-modes" class="reports-sub-pane hidden">
-                <div class="table-container apk-glass-panel">
-                    <div class="table-header-row" style="padding: 14px 18px;">
-                        <h3>Collections by Payment Mode / Channel</h3>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Payment Method / Source</th>
-                                <th>Transaction Count</th>
-                                <th>Total Collections</th>
-                                <th>Share of Revenue</th>
-                            </tr>
-                        </thead>
-                        <tbody id="reports-payment-tbody">
-                            <tr><td colspan="4" class="ledger-empty-state">Loading payment mode report...</td></tr>
-                        </tbody>
-                    </table>
+                <div style="padding:16px;" id="inbox-list-container">
+                    <div class="ledger-empty-state">No guest messages received yet.</div>
                 </div>
             </div>
         </section>
@@ -2148,53 +1912,6 @@
                 <div class="info-alert">Set the room category, number of rooms, guest capacity, beds, bathroom privacy, and amenities.</div>
                 <p id="room-form-status" class="room-form-status" role="status" aria-live="polite" style="margin: 0 0 10px;"></p>
                 <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: ADD AGENT -->
-    <div id="add-agent-modal" class="modal-overlay hidden">
-        <div class="modal-container" style="max-width: 520px; border-radius: 14px;">
-            <div class="modal-header">
-                <h2>Add New Travel Agent / Source</h2>
-                <button type="button" class="modal-close" onclick="closeAddAgentModal()" aria-label="Close modal">×</button>
-            </div>
-            <div class="modal-content" style="padding: 20px;">
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label for="ag-name">Agent / Company Name *</label>
-                    <input type="text" id="ag-name" class="form-input-text" placeholder="e.g. MakeMyTrip, Sharma Travels">
-                </div>
-                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
-                    <div class="form-group">
-                        <label for="ag-type">Category</label>
-                        <select id="ag-type" class="form-select">
-                            <option value="OTA">OTA (Online Travel Agency)</option>
-                            <option value="Travel Agent">Travel Agent</option>
-                            <option value="Corporate">Corporate Partner</option>
-                            <option value="Direct / Walk-in">Direct / Walk-in</option>
-                            <option value="Other">Other</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="ag-commission">Commission Rate</label>
-                        <input type="text" id="ag-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="10%">
-                    </div>
-                </div>
-                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
-                    <div class="form-group">
-                        <label for="ag-phone">Contact Phone</label>
-                        <input type="tel" id="ag-phone" class="form-input-text" placeholder="+91 Mobile">
-                    </div>
-                    <div class="form-group">
-                        <label for="ag-email">Email (Optional)</label>
-                        <input type="email" id="ag-email" class="form-input-text" placeholder="agent@example.com">
-                    </div>
-                </div>
-                <p id="ag-save-status" class="rates-save-status" role="status" aria-live="polite"></p>
-            </div>
-            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
-                <button type="button" class="btn btn-outline" onclick="closeAddAgentModal()">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="saveAgentPartner()">Save Agent</button>
             </div>
         </div>
     </div>
