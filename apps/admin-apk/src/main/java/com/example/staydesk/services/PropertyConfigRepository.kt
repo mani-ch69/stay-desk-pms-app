@@ -96,6 +96,17 @@ data class StandardRateBreakdown(
     val fourPeoplePrice: Int
 )
 
+data class AgentPartner(
+    var id: String = UUID.randomUUID().toString(),
+    var name: String = "",
+    var category: String = "Travel Agent",
+    var phone: String = "—",
+    var email: String = "—",
+    var commission: String = "0%",
+    var isActive: Boolean = true,
+    var isDefault: Boolean = false
+)
+
 data class PropertyConfig(
     var amenities: Map<String, AmenityConfig> = emptyMap(),
     var mainPhotos: List<String> = emptyList(),
@@ -105,9 +116,20 @@ data class PropertyConfig(
     var cancellationPolicies: List<CancellationPolicyItem> = defaultCancellationPolicies(),
     var sustainabilityPractices: Map<String, Boolean> = defaultSustainabilityPractices(),
     var messaging: MessagingConfig = MessagingConfig(),
-    var calendarDates: Map<String, DateCalendarConfig> = emptyMap()
+    var calendarDates: Map<String, DateCalendarConfig> = emptyMap(),
+    var agents: List<AgentPartner> = defaultAgents()
 ) {
     companion object {
+        fun defaultAgents(): List<AgentPartner> = listOf(
+            AgentPartner("ag_direct", "Direct / Walk-in", "Direct / Walk-in", "—", "—", "0%", true, true),
+            AgentPartner("ag_website", "Website", "Direct / Walk-in", "—", "—", "0%", true, true),
+            AgentPartner("ag_booking", "Booking.com", "OTA", "1800-123-4567", "support@booking.com", "15%", true, false),
+            AgentPartner("ag_agoda", "Agoda", "OTA", "1800-987-6543", "partner@agoda.com", "15%", true, false),
+            AgentPartner("ag_mmt", "MakeMyTrip", "OTA", "+91 124 4628747", "hotels@makemytrip.com", "18%", true, false),
+            AgentPartner("ag_goibibo", "Goibibo", "OTA", "+91 124 6280400", "partners@goibibo.com", "18%", true, false),
+            AgentPartner("ag_expedia", "Expedia", "OTA", "1800-108-3600", "lodging@expedia.com", "15%", true, false)
+        )
+
         fun defaultCancellationPolicies(): List<CancellationPolicyItem> = listOf(
             CancellationPolicyItem(
                 id = "flexible_7d",
@@ -150,10 +172,13 @@ object PropertyConfigRepository {
         }
     private val _config = MutableStateFlow(PropertyConfig())
     val config: StateFlow<PropertyConfig> = _config.asStateFlow()
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
     private var listener: ValueEventListener? = null
 
     fun startListening(hotelId: String) {
         stopListening()
+        _isLoading.value = true
         val uid = hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
         val ref = FirebaseDatabase.getInstance(DB_URL).getReference("hotels").child(uid).child("property_config")
         dbRef = ref
@@ -164,16 +189,39 @@ object PropertyConfigRepository {
                 try {
                     val parsed = snapshot.getValue(PropertyConfig::class.java)
                     if (parsed != null) {
+                        val agentsSnap = snapshot.child("agents")
+                        val parsedAgents = if (agentsSnap.exists()) {
+                            agentsSnap.children.mapNotNull { c ->
+                                runCatching {
+                                    AgentPartner(
+                                        id = c.child("id").getValue(String::class.java)?.ifBlank { c.key ?: "" } ?: (c.key ?: UUID.randomUUID().toString()),
+                                        name = c.child("name").getValue(String::class.java).orEmpty(),
+                                        category = c.child("category").getValue(String::class.java)?.ifBlank { "Travel Agent" } ?: "Travel Agent",
+                                        phone = c.child("phone").getValue(String::class.java)?.ifBlank { "—" } ?: "—",
+                                        email = c.child("email").getValue(String::class.java)?.ifBlank { "—" } ?: "—",
+                                        commission = c.child("commission").getValue(String::class.java)?.ifBlank { "0%" } ?: "0%",
+                                        isActive = c.child("isActive").getValue(Boolean::class.java) ?: true,
+                                        isDefault = c.child("isDefault").getValue(Boolean::class.java) ?: false
+                                    )
+                                }.getOrNull()
+                            }.filter { it.name.isNotBlank() }
+                        } else emptyList()
+
                         _config.value = parsed.copy(
                             cancellationPolicies = parsed.cancellationPolicies.ifEmpty { PropertyConfig.defaultCancellationPolicies() },
-                            sustainabilityPractices = parsed.sustainabilityPractices.ifEmpty { PropertyConfig.defaultSustainabilityPractices() }
+                            sustainabilityPractices = parsed.sustainabilityPractices.ifEmpty { PropertyConfig.defaultSustainabilityPractices() },
+                            agents = parsedAgents.ifEmpty { PropertyConfig.defaultAgents() }
                         )
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
+                } finally {
+                    _isLoading.value = false
                 }
             }
-            override fun onCancelled(error: DatabaseError) {}
+            override fun onCancelled(error: DatabaseError) {
+                _isLoading.value = false
+            }
         }
         db.addValueEventListener(listener!!)
     }
@@ -186,6 +234,7 @@ object PropertyConfigRepository {
     fun clearData() {
         stopListening()
         _config.value = PropertyConfig()
+        _isLoading.value = false
     }
 
     fun saveAmenities(amenities: Map<String, AmenityConfig>, onComplete: (Boolean) -> Unit = {}) {
@@ -210,6 +259,12 @@ object PropertyConfigRepository {
         val updated = _config.value.copy(valueAdds = list)
         _config.value = updated
         db.child("valueAdds").setValue(list).addOnCompleteListener { onComplete(it.isSuccessful) }
+    }
+
+    fun saveAgents(list: List<AgentPartner>, onComplete: (Boolean) -> Unit = {}) {
+        val updated = _config.value.copy(agents = list)
+        _config.value = updated
+        db.child("agents").setValue(list).addOnCompleteListener { onComplete(it.isSuccessful) }
     }
 
     fun saveSustainability(practices: Map<String, Boolean>, onComplete: (Boolean) -> Unit = {}) {

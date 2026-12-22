@@ -63,6 +63,14 @@ fun SplashScreen(onAnimationFinished: () -> Unit) {
                 letterSpacing = 3.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
+
+            Spacer(Modifier.height(36.dp))
+
+            com.example.staydesk.ui.common.StayDeskThrobber(
+                size = 32.dp,
+                strokeWidth = 3.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

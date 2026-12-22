@@ -114,14 +114,30 @@ object BusinessDetailsRepository {
         listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 try {
-                    snapshot.getValue(BusinessDetails::class.java)?.let { parsed ->
-                        val openFlag = snapshot.child("isPropertyOpen").getValue(Boolean::class.java)
-                            ?: snapshot.child("propertyOpen").getValue(Boolean::class.java)
-                            ?: parsed.isPropertyOpen
-                        val finalDetails = parsed.copy(isPropertyOpen = openFlag)
-                        _details.value = finalDetails
-                        saveToLocal(finalDetails)
-                    }
+                    val base = runCatching { snapshot.getValue(BusinessDetails::class.java) }.getOrNull()
+                        ?: _details.value
+                    val openFlag = snapshot.child("isPropertyOpen").getValue(Boolean::class.java)
+                        ?: snapshot.child("propertyOpen").getValue(Boolean::class.java)
+                        ?: base.isPropertyOpen
+                    val serviceCharge = (snapshot.child("taxSettings").child("otherChargePercent").value as? Number)?.toDouble()
+                        ?: base.serviceChargePercent
+                    val finalDetails = base.copy(
+                        hotelName = snapshot.child("hotelName").getValue(String::class.java)?.ifBlank { base.hotelName } ?: base.hotelName,
+                        hotelType = snapshot.child("hotelType").getValue(String::class.java)?.ifBlank { base.hotelType } ?: base.hotelType,
+                        address = snapshot.child("address").getValue(String::class.java)?.ifBlank { base.address } ?: base.address,
+                        city = snapshot.child("city").getValue(String::class.java)?.ifBlank { base.city } ?: base.city,
+                        state = snapshot.child("state").getValue(String::class.java)?.ifBlank { base.state } ?: base.state,
+                        pinCode = snapshot.child("pinCode").value?.toString()?.ifBlank { base.pinCode } ?: base.pinCode,
+                        phone = snapshot.child("phone").value?.toString()?.ifBlank { base.phone } ?: base.phone,
+                        email = snapshot.child("email").getValue(String::class.java)?.ifBlank { base.email } ?: base.email,
+                        gstNumber = snapshot.child("gstNumber").getValue(String::class.java)?.ifBlank { base.gstNumber } ?: base.gstNumber,
+                        checkInTime = snapshot.child("checkInTime").getValue(String::class.java)?.ifBlank { base.checkInTime } ?: base.checkInTime,
+                        checkOutTime = snapshot.child("checkOutTime").getValue(String::class.java)?.ifBlank { base.checkOutTime } ?: base.checkOutTime,
+                        serviceChargePercent = serviceCharge,
+                        isPropertyOpen = openFlag
+                    )
+                    _details.value = finalDetails
+                    saveToLocal(finalDetails)
                 } catch (e: Exception) {
                     android.util.Log.e("BusinessDetailsRepo", "Failed to parse business_details", e)
                 }

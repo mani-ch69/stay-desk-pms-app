@@ -36,7 +36,9 @@ import com.example.staydesk.ui.settings.BusinessDetailsScreen
 import com.example.staydesk.ui.settings.SecuritySettingsScreen
 import com.example.staydesk.ui.settings.AppLockSettingsScreen
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import android.widget.Toast
@@ -80,7 +82,8 @@ fun AdminMenuScreen(
                 "general_settings", "security_settings", "inbox" -> "settings_details"
                 "business_details" -> "general_settings"
                 "app_lock" -> "security_settings"
-                "pricing_guest", "hotel_rates_menu", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
+                "pricing_guest", "open_close_rooms", "rate_plans", "dynamic_restrictions", "value_adds" -> "hotel_rates_menu"
+                "finance", "hotel_rates_menu", "promotions", "agents", "channel_manager", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
                 else -> "main"
             }
         } else if (selectedBottomTab == "calendar") {
@@ -101,12 +104,18 @@ fun AdminMenuScreen(
     var showAddBookingDialog by remember { mutableStateOf(false) }
     var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
     var showAddRoomDialog by remember { mutableStateOf(false) }
-    var showBulkEditDialog by remember { mutableStateOf(false) }
     var showQRScanner by remember { mutableStateOf(false) }
 
     val notifications by viewModel.notifications.collectAsState()
     val unreadCount by viewModel.unreadNotificationsCount.collectAsState()
     val businessDetails by com.example.staydesk.data.BusinessDetailsRepository.details.collectAsState()
+    val activeHotelId by com.example.staydesk.data.HotelSession.hotelId.collectAsState()
+    val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
+    val roomsLoading by com.example.staydesk.data.RoomRepository.isLoading.collectAsState()
+    val configLoading by com.example.staydesk.data.PropertyConfigRepository.isLoading.collectAsState()
+    val globalLoaderMsg by com.example.staydesk.ui.common.StayDeskGlobalLoader.message.collectAsState()
+    val isAnyDataLoading = bookingsLoading || roomsLoading || configLoading
+    val clipboardManager = LocalClipboardManager.current
     val isPropertyOpen = businessDetails.isPropertyOpen
 
     Scaffold(
@@ -115,16 +124,68 @@ fun AdminMenuScreen(
             TopAppBar(
                 title = { 
                     if (selectedBottomTab == "home") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            com.example.staydesk.ui.auth.StayDeskLogo(modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "StayDesk", 
-                                fontWeight = FontWeight.Bold, 
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 20.sp
-                            )
-                            Spacer(Modifier.width(8.dp))
+                        val fullHotelId = activeHotelId?.takeIf { it.isNotBlank() } ?: "—"
+                        val headerHotelName = businessDetails.hotelName.trim().ifBlank { "My Hotel" }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFFE8EDF5),
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = headerHotelName,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1E3A8A),
+                                        maxLines = 1
+                                    )
+                                    Surface(
+                                        onClick = {
+                                            if (!activeHotelId.isNullOrBlank()) {
+                                                clipboardManager.setText(AnnotatedString(fullHotelId))
+                                                Toast.makeText(context, "Hotel ID copied: $fullHotelId", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                    ) {
+                                        Text(
+                                            text = "ID: $fullHotelId",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF334155),
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            selectedBottomTab = "settings"
+                                            moreTabSubScreen = "guest_web_preview"
+                                        },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Visibility,
+                                            contentDescription = "Preview Property",
+                                            tint = Color(0xFF1E3A8A),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Surface(
                                 onClick = {
                                     selectedBottomTab = "settings"
@@ -140,17 +201,17 @@ fun AdminMenuScreen(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(7.dp)
                                             .clip(CircleShape)
                                             .background(if (isPropertyOpen) Color(0xFF16A34A) else Color(0xFFDC2626))
                                     )
                                     Text(
                                         text = if (isPropertyOpen) "LIVE" else "CLOSED",
-                                        fontSize = 10.sp,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = if (isPropertyOpen) Color(0xFF166534) else Color(0xFF991B1B)
                                     )
@@ -167,13 +228,19 @@ fun AdminMenuScreen(
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "notifications" -> "Notifications"
-                                "finance_reports" -> "Reports"
-                                "payments_screen" -> "Finance & Payments"
+                                "finance", "finance_reports", "payments_screen" -> "Finance & Guest Ledger"
                                 "staff_section" -> "Staff Management"
                                 "food_services" -> "Restaurant Menu"
                                 "hotel_bookings" -> "Bookings"
                                 "hotel_rates_menu" -> "Rates & Availability"
                                 "pricing_guest" -> "Pricing per guest"
+                                "open_close_rooms" -> "Open / Close Rooms"
+                                "rate_plans" -> "Rate Plans"
+                                "dynamic_restrictions" -> "Dynamic Restrictions"
+                                "value_adds" -> "Value Adds"
+                                "promotions" -> "Promotion"
+                                "agents" -> "Agents & Sources"
+                                "channel_manager" -> "Channel Manager"
                                 "hotel_property_detail" -> "Property Detail"
                                 "hotel_prop_score" -> "Property Page Score"
                                 "hotel_prop_general_info" -> "General info & property status"
@@ -213,14 +280,15 @@ fun AdminMenuScreen(
                                 "general_settings", "security_settings", "inbox" -> "settings_details"
                                 "business_details" -> "general_settings"
                                 "app_lock" -> "security_settings"
-                                "pricing_guest", "hotel_rates_menu", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
+                                "pricing_guest", "open_close_rooms", "rate_plans", "dynamic_restrictions", "value_adds" -> "hotel_rates_menu"
+                                "finance", "hotel_rates_menu", "promotions", "agents", "channel_manager", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
                                 else -> "main"
                             }
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
                         }
-                    } else if (selectedBottomTab == "calendar") {
-                        IconButton(onClick = { selectedBottomTab = "reservations" }) {
+                    } else if (selectedBottomTab == "calendar" || selectedBottomTab == "reservations") {
+                        IconButton(onClick = { selectedBottomTab = "home" }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
                         }
                     } else if (selectedBottomTab == "orders" || selectedBottomTab == "calls") {
@@ -230,6 +298,19 @@ fun AdminMenuScreen(
                     }
                 },
                 actions = {
+                    if (isAnyDataLoading) {
+                        Box(
+                            modifier = Modifier.padding(end = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.example.staydesk.ui.common.StayDeskInlineThrobber(
+                                size = 18.dp,
+                                strokeWidth = 2.2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
                     if (selectedBottomTab == "reservations" ||
                         (selectedBottomTab == "settings" && moreTabSubScreen == "hotel_bookings")
                     ) {
@@ -243,18 +324,6 @@ fun AdminMenuScreen(
                             Icon(
                                 imageVector = Icons.Default.CalendarMonth,
                                 contentDescription = "Calendar",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    if (selectedBottomTab == "calendar" ||
-                        (selectedBottomTab == "settings" && moreTabSubScreen == "hotel_availability")
-                    ) {
-                        IconButton(onClick = { showBulkEditDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.EditCalendar,
-                                contentDescription = "Bulk Edit",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -316,11 +385,11 @@ fun AdminMenuScreen(
                             onClick = { selectedBottomTab = "home" }
                         )
                         BottomBarNavItem(
-                            label = "Bookings",
-                            icon = Icons.Default.BookOnline,
-                            selected = selectedBottomTab == "reservations",
+                            label = "Calendar",
+                            icon = Icons.Default.CalendarMonth,
+                            selected = selectedBottomTab == "calendar",
                             modifier = Modifier.weight(1f),
-                            onClick = { selectedBottomTab = "reservations" }
+                            onClick = { selectedBottomTab = "calendar" }
                         )
                         Box(
                             modifier = Modifier.weight(0.9f),
@@ -395,17 +464,22 @@ fun AdminMenuScreen(
                     when (moreTabSubScreen) {
                         "main" -> AdminMoreContent(
                             staffName = staffName, staffIdLabel = staffIdLabel, staffPhoto = staffPhoto,
+                            onRatesAvailabilityClick = { moreTabSubScreen = "hotel_rates_menu" },
+                            onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
+                            onPromotionClick = { moreTabSubScreen = "promotions" },
+                            onAgentsClick = { moreTabSubScreen = "agents" },
+                            onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
                             onRestaurantClick = { moreTabSubScreen = "food_services" },
                             onLaundryClick = { selectedBottomTab = "calls" },
                             onHousekeepingClick = { selectedBottomTab = "calls" },
-                            onPaymentsClick = { moreTabSubScreen = "payments_screen" },
-                            onFinanceClick = { moreTabSubScreen = "finance_reports" },
+                            onPaymentsClick = { moreTabSubScreen = "finance" },
+                            onFinanceClick = { moreTabSubScreen = "finance" },
                             onStaffClick = { moreTabSubScreen = "staff_section" },
                             onFoodServicesClick = { moreTabSubScreen = "food_services" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
-                            onDeviceLinkClick = { showQRScanner = true },
+                            onDeviceLinkClick = {},
                             onGuestQrPortalClick = { moreTabSubScreen = "guest_web_preview" },
                             onLogoutClick = onLogoutClick
                         )
@@ -417,8 +491,10 @@ fun AdminMenuScreen(
                         )
                         "guest_web_preview" -> com.example.staydesk.ui.guest.GuestWebAppPreviewScreen()
                         "staff_section" -> com.example.staydesk.screens.StaffSectionScreen(onBackClick = { moreTabSubScreen = "main" })
-                        "payments_screen" -> PaymentsScreen(bookings = bookings, rooms = rooms)
-                        "finance_reports" -> com.example.staydesk.screens.FinanceReportsScreen(bookings = bookings, rooms = rooms)
+                        "finance", "payments_screen", "finance_reports" -> com.example.staydesk.screens.FinanceScreen(
+                            bookings = bookings,
+                            rooms = rooms
+                        )
                         "food_services" -> com.example.staydesk.screens.FoodServicesScreen()
                         "hotel_stays" -> HotelStaysMenu(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
@@ -429,14 +505,58 @@ fun AdminMenuScreen(
                             BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
                         }
                         "hotel_rates_menu" -> RatesAvailabilityMenu(
-                            onItemClick = { 
-                                moreTabSubScreen = when(it) {
-                                    "pricing_guest" -> "pricing_guest"
-                                    else -> moreTabSubScreen
+                            onItemClick = { moreTabSubScreen = it }
+                        )
+                        "pricing_guest" -> PricingPerGuestScreen(rooms) { moreTabSubScreen = "hotel_rates_menu" }
+                        "open_close_rooms" -> OpenCloseRoomsScreen(
+                            rooms = rooms,
+                            onBack = { moreTabSubScreen = "hotel_rates_menu" },
+                            onSave = { fromDate, toDate, daysOfWeek, selectedRoomTypes, isOpenStatus ->
+                                val dayMap = mapOf(
+                                    "Sun" to java.util.Calendar.SUNDAY,
+                                    "Mon" to java.util.Calendar.MONDAY,
+                                    "Tue" to java.util.Calendar.TUESDAY,
+                                    "Wed" to java.util.Calendar.WEDNESDAY,
+                                    "Thu" to java.util.Calendar.THURSDAY,
+                                    "Fri" to java.util.Calendar.FRIDAY,
+                                    "Sat" to java.util.Calendar.SATURDAY
+                                )
+                                val enabledDays = daysOfWeek.mapNotNull { dayMap[it] }.toSet()
+                                val dateKeys = com.example.staydesk.data.PropertyConfigRepository.generateMatchingDateKeys(
+                                    fromMillis = fromDate,
+                                    toMillis = toDate,
+                                    enabledDaysOfWeek = enabledDays
+                                )
+                                if (dateKeys.isEmpty()) {
+                                    Toast.makeText(context, "Select at least one day of the week", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    com.example.staydesk.data.PropertyConfigRepository.applyBulkDateUpdate(
+                                        dateKeys = dateKeys,
+                                        transform = { current ->
+                                            current.copy(
+                                                isOpen = isOpenStatus,
+                                                selectedRoomNumbers = if (selectedRoomTypes.isNotEmpty()) selectedRoomTypes.toList() else current.selectedRoomNumbers
+                                            )
+                                        },
+                                        onComplete = { ok ->
+                                            val label = if (isOpenStatus) "Opened" else "Closed"
+                                            val msg = if (ok) "$label ${dateKeys.size} date(s)" else "Failed to update dates"
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            if (ok) moreTabSubScreen = "hotel_rates_menu"
+                                        }
+                                    )
                                 }
                             }
                         )
-                        "pricing_guest" -> PricingPerGuestScreen(rooms) { moreTabSubScreen = "main" }
+                        "rate_plans" -> RatePlansScreen(onBack = { moreTabSubScreen = "hotel_rates_menu" })
+                        "dynamic_restrictions" -> DynamicRestrictionsScreen()
+                        "value_adds" -> ValueAddsScreen()
+                        "promotions" -> com.example.staydesk.screens.PromotionScreen()
+                        "agents" -> com.example.staydesk.screens.AgentsScreen(bookings = bookings)
+                        "channel_manager" -> com.example.staydesk.screens.ChannelManagerScreen(
+                            rooms = rooms,
+                            bookings = bookings
+                        )
                         "hotel_availability" -> CalendarManagementScreen(
                             rooms = rooms, 
                             bookings = bookings,
@@ -525,16 +645,10 @@ fun AdminMenuScreen(
                 )
             }
 
-            if (showQRScanner) {
-                com.example.staydesk.components.WebQRScannerDialog(onDismiss = { showQRScanner = false })
-            }
-
-            if (showBulkEditDialog) {
-                BulkEditCalendarDialog(
-                    rooms = rooms,
-                    onDismiss = { showBulkEditDialog = false }
-                )
-            }
+            com.example.staydesk.ui.common.StayDeskLoadingOverlay(
+                visible = !globalLoaderMsg.isNullOrBlank(),
+                message = globalLoaderMsg.orEmpty()
+            )
         }
     }
 }
@@ -544,7 +658,12 @@ fun AdminMoreContent(
     staffName: String, 
     staffIdLabel: String, 
     staffPhoto: String?, 
+    onRatesAvailabilityClick: () -> Unit = {},
+    onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
+    onPromotionClick: () -> Unit = {},
+    onAgentsClick: () -> Unit = {},
+    onChannelManagerClick: () -> Unit = {},
     onRestaurantClick: () -> Unit = {},
     onLaundryClick: () -> Unit = {},
     onHousekeepingClick: () -> Unit = {},
@@ -651,10 +770,13 @@ fun AdminMoreContent(
             elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
         ) {
             Column {
+                MoreMenuItem("Rates & Availability", Icons.Default.EventAvailable, onRatesAvailabilityClick, subtitle = "Pricing per guest, open/close rooms, rate plans & restrictions")
+                MoreMenuItem("Bookings", Icons.Default.BookOnline, onBookingsClick, subtitle = "All web & app reservations with filter & edit")
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
-                MoreMenuItem("Staff Section", Icons.Default.Badge, onStaffClick, subtitle = "Manage staff profiles, roles & 4-digit login PINs")
-                MoreMenuItem("Finance & Payments", Icons.Default.AccountBalance, onPaymentsClick, subtitle = "Payments ledger, advance paid & billing settlements")
-                MoreMenuItem("Reports & Analytics", Icons.Default.Assessment, onFinanceClick, subtitle = "Daily collection & revenue analytics")
+                MoreMenuItem("Finance", Icons.Default.AccountBalance, onFinanceClick, subtitle = "Overview & transactions, guest ledger & finance settings")
+                MoreMenuItem("Promotion", Icons.Default.Campaign, onPromotionClick, subtitle = "Meta Business Suite & Google Business promotions")
+                MoreMenuItem("Channel Manager", Icons.Default.Sync, onChannelManagerClick, subtitle = "OTA channels, iCal export & room inventory sync")
+                MoreMenuItem("Agents", Icons.Default.Groups, onAgentsClick, subtitle = "Travel agents, OTAs & commission tracking")
             }
         }
 
@@ -674,52 +796,7 @@ fun AdminMoreContent(
             elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
         ) {
             Column {
-                MoreMenuItem("General Setting", Icons.Default.Settings, onGeneralSettingsClick, subtitle = "App sync, profile and business details")
                 MoreMenuItem("App Security", Icons.Default.Security, onSecuritySettingsClick, subtitle = "Backup data & reset options")
-            }
-        }
-
-        // 3. ONLINE WEB PORTALS
-        Text(
-            text = "Online Web Portals",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF0F172A),
-            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
-            border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
-            elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
-        ) {
-            Column {
-                MoreMenuItem(
-                    label = "Device Link",
-                    icon = Icons.Default.QrCodeScanner,
-                    onClick = onDeviceLinkClick,
-                    tint = Color(0xFF0066FF),
-                    subtitle = "Scan QR Code on Admin Web to link & login"
-                )
-                MoreMenuItem(
-                    label = "Guest QR & Booking Link",
-                    icon = Icons.Default.QrCode2,
-                    onClick = onGuestQrPortalClick,
-                    subtitle = "Generate QR code & copy guest portal link"
-                )
-                WebPortalMenuItem(
-                    label = "User Web Portal",
-                    subtitle = "Live Guest Booking Website",
-                    icon = Icons.Default.Language,
-                    url = "https://stay-desk-pms-app.onrender.com/#section-rooms"
-                )
-                WebPortalMenuItem(
-                    label = "Admin Web Portal",
-                    subtitle = "Online Admin PMS Dashboard",
-                    icon = Icons.Default.AdminPanelSettings,
-                    url = "https://stay-desk-admin.onrender.com/pages/admin.html"
-                )
             }
         }
 
@@ -816,8 +893,28 @@ fun HotelStaysMenu(onBookingsClick: () -> Unit, onRatesClick: () -> Unit, onProp
 
 @Composable
 fun RatesAvailabilityMenu(onItemClick: (String) -> Unit = {}) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { MoreMenuItem("Pricing per guest", Icons.Default.Groups, { onItemClick("pricing_guest") }) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+            border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+            elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
+        ) {
+            Column {
+                MoreMenuItem("Pricing per guest", Icons.Default.Groups, { onItemClick("pricing_guest") }, subtitle = "Per-guest occupancy pricing tiers")
+                MoreMenuItem("Open / Close rooms", Icons.Default.ToggleOn, { onItemClick("open_close_rooms") }, subtitle = "Date range & weekday availability control")
+                MoreMenuItem("Rate Plans", Icons.Default.PriceChange, { onItemClick("rate_plans") }, subtitle = "Manage standard and custom rate plans")
+                MoreMenuItem("Dynamic Restrictions", Icons.Default.Rule, { onItemClick("dynamic_restrictions") }, subtitle = "Minimum stay & booking restrictions")
+                MoreMenuItem("Value Adds", Icons.Default.CardGiftcard, { onItemClick("value_adds") }, subtitle = "Complimentary perks & package add-ons")
+            }
+        }
     }
 }
 

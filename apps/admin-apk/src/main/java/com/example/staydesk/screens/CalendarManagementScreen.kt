@@ -471,6 +471,27 @@ fun CalendarMonthView(
                                 }
                             }
 
+                            // Channel / Source badge for Multi-Channel iCal Sync
+                            val channelRaw = booking.externalChannel.ifBlank {
+                                booking.source.ifBlank { booking.bookingSource }
+                            }
+                            val channelLabel = com.example.staydesk.data.RoomRepository.channelDisplayLabel(channelRaw)
+                            val channelColor = Color(com.example.staydesk.data.RoomRepository.channelColorHex(channelRaw))
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = channelColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, channelColor.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = if (booking.isExternalSync) "$channelLabel · Synced" else channelLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = channelColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+
                             Spacer(Modifier.height(8.dp))
 
                             // Guest Info & Rent
@@ -766,7 +787,7 @@ fun CalendarMonthView(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("1 People", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                            Text("Base price", fontSize = 12.sp, color = Color(0xFF64748B))
+                            Text("Standard rate", fontSize = 12.sp, color = Color(0xFF64748B))
                         }
                         OutlinedTextField(
                             value = basePriceInput,

@@ -76,7 +76,16 @@ fun PropertyPhotosScreen() {
             .fillMaxSize()
     ) {
         if (isUploading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                com.example.staydesk.ui.common.StayDeskInlineThrobber(size = 18.dp, strokeWidth = 2.2.dp)
+                Text("Uploading photo...", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+            }
         }
 
         LazyColumn(

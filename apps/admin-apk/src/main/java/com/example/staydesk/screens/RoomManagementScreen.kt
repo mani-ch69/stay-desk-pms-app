@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -130,14 +131,14 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF))
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Room", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Add, contentDescription = "Create a new room", modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Add Room", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Create a new room", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Manage room numbers, bed options, bathrooms, capacity & location",
+                            text = "Manage room categories, bed options, bathrooms, capacity & amenities",
                             fontSize = 11.sp,
                             color = Color(0xFF64748B)
                         )
@@ -146,7 +147,13 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
 
                 if (rooms.isEmpty()) {
                     item {
-                        Card(
+                        val roomsLoading by com.example.staydesk.data.RoomRepository.isLoading.collectAsState()
+                        if (roomsLoading) {
+                            com.example.staydesk.ui.common.StayDeskLoadingView(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                                message = "Loading rooms..."
+                            )
+                        } else Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 30.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
@@ -160,16 +167,16 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                             ) {
                                 Icon(Icons.Default.Hotel, null, modifier = Modifier.size(48.dp), tint = Color.LightGray)
                                 Text("No rooms configured yet", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Gray)
-                                Text("Click '+ Add Room' above to set up room numbers, beds, capacity, and location.", fontSize = 12.sp, color = Color.Gray)
+                                Text("Click 'Create a new room' above to set up room type, beds, capacity, and amenities.", fontSize = 12.sp, color = Color.Gray)
                             }
                         }
                     }
                 } else {
-                    items(rooms, key = { it.roomNumber.ifBlank { it.qrToken } }) { room ->
+                    items(rooms, key = { it.roomCategoryId.ifBlank { it.roomNumber.ifBlank { it.qrToken } } }) { room ->
                         PropertyRoomCard(
                             room = room,
                             onEdit = { selectedRoomForDetails = room },
-                            onDelete = { roomToDelete = room.roomNumber },
+                            onDelete = { roomToDelete = room.roomCategoryId.ifBlank { room.roomNumber } },
                             onStatusToggle = { isChecked ->
                                 RoomRepository.updateRoom(room.copy(isAvailable = isChecked))
                             }
@@ -187,25 +194,26 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
                 onDismiss = { showAddDialog = false },
                 onConfirm = { newRoom ->
                     RoomRepository.addRoom(newRoom)
-                    Toast.makeText(context, "Room ${newRoom.roomNumber} added!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "${newRoom.roomType} saved!", Toast.LENGTH_SHORT).show()
                 }
             )
         }
         if (selectedRoomForDetails != null) {
-            val oldRoomNumber = selectedRoomForDetails!!.roomNumber
+            val original = selectedRoomForDetails!!
+            val oldKey = original.roomCategoryId.ifBlank { original.roomNumber }
             AddEditRoomDialog(
-                rooms = rooms, 
-                initialRoom = selectedRoomForDetails, 
-                onDismiss = { selectedRoomForDetails = null }, 
+                rooms = rooms,
+                initialRoom = original,
+                onDismiss = { selectedRoomForDetails = null },
                 onConfirm = { updated ->
-                    if (oldRoomNumber.isNotBlank() && oldRoomNumber != updated.roomNumber) {
-                        RoomRepository.deleteRoom(oldRoomNumber)
-                    }
-                    RoomRepository.updateRoom(updated)
-                    selectedRoomForDetails = null 
+                    // Always preserve existing roomCategoryId key so Web & APK update the exact same room
+                    val merged = if (oldKey.isNotBlank()) updated.copy(roomCategoryId = oldKey) else updated
+                    RoomRepository.updateRoom(merged)
+                    Toast.makeText(context, "${merged.roomType} updated!", Toast.LENGTH_SHORT).show()
+                    selectedRoomForDetails = null
                 },
                 onDeleteClick = {
-                    roomToDelete = selectedRoomForDetails!!.roomNumber
+                    roomToDelete = oldKey
                     selectedRoomForDetails = null
                 }
             )
@@ -238,12 +246,10 @@ fun RoomManagementScreen(onBackClick: () -> Unit) {
 
         if (isUploading) {
             Dialog(onDismissRequest = {}) {
-                Box(
-                    modifier = Modifier.size(100.dp).background(Color.White, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                com.example.staydesk.ui.common.StayDeskLoadingView(
+                    modifier = Modifier.wrapContentSize(),
+                    message = "Uploading photo..."
+                )
             }
         }
 
@@ -399,15 +405,33 @@ fun PropertyRoomCard(
                         modifier = Modifier.size(24.dp)
                     )
                     val cleanNumber = room.roomNumber.removePrefix("Room ").trim()
+                    val cleanType = room.roomType.trim()
+                    val hasCustomName = cleanType.isNotBlank() &&
+                        !cleanType.equals("Room $cleanNumber", ignoreCase = true) &&
+                        !cleanType.equals(cleanNumber, ignoreCase = true) &&
+                        !cleanType.startsWith("category-", ignoreCase = true)
+                    val displayTitle = when {
+                        hasCustomName -> cleanType
+                        cleanNumber.isNotBlank() && !cleanNumber.startsWith("category-", ignoreCase = true) -> "Room $cleanNumber"
+                        else -> cleanType.ifBlank { "Room" }
+                    }
+                    val showRoomNoSub = hasCustomName &&
+                        cleanNumber.isNotBlank() &&
+                        !cleanNumber.startsWith("category-", ignoreCase = true) &&
+                        !cleanNumber.startsWith("cat_", ignoreCase = true)
                     Column {
                         Text(
-                            text = if (cleanNumber.isNotBlank()) "Room $cleanNumber" else room.roomType.ifBlank { "Room" },
+                            text = displayTitle,
                             fontWeight = FontWeight.Black,
                             fontSize = 16.sp,
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            text = "${room.floorLevel} • ${room.smokingPolicy}",
+                            text = buildString {
+                                if (showRoomNoSub) append("Room $cleanNumber • ")
+                                append("${room.totalUnits} unit")
+                                if (room.totalUnits > 1) append("s")
+                            },
                             fontSize = 11.sp,
                             color = Color(0xFF64748B)
                         )
@@ -450,10 +474,6 @@ fun PropertyRoomCard(
                     Icon(Icons.Default.Bathtub, null, tint = Color.Gray, modifier = Modifier.size(15.dp))
                     Text("Bathroom: ${room.numBathrooms} (${if (room.isBathroomPrivate) "Private" else "Shared"}) • ${room.floorLevel}", fontSize = 12.sp, color = Color.DarkGray)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Payments, null, tint = Color(0xFF0066FF), modifier = Modifier.size(15.dp))
-                    Text("Base Price: ₹${room.basePrice.toInt()} / night", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-                }
             }
 
             // Action Buttons
@@ -492,96 +512,123 @@ fun PropertyRoomCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditRoomDialog(
-    rooms: List<Room>, 
-    initialRoom: Room?, 
-    onDismiss: () -> Unit, 
+    rooms: List<Room>,
+    initialRoom: Room?,
+    onDismiss: () -> Unit,
     onConfirm: (Room) -> Unit,
     onDeleteClick: (() -> Unit)? = null
 ) {
-    val smokingOptions = listOf(
-        "Non-smoking",
-        "Smoking allowed",
-        "I have both smoking and non-smoking options for this room type"
-    )
-
-    val floorLevelOptions = listOf(
-        "No selection",
-        "Ground floor",
-        "Upper floors",
-        "Both ground and upper floors"
-    )
-
-    val allFloorCheckboxes = listOf(
-        "Ground floor (0)",
-        "1st floor (1)",
-        "2nd floor (2)",
-        "3rd floor (3)",
-        "4th floor (4)"
-    )
-
-    val bedTypeOptions = listOf(
-        "Twin bed(s) / 90-130 cm wide",
-        "Single bed / 90-130 cm wide",
-        "Double bed / 131-150 cm wide",
-        "Large double bed (King size) / 151-180 cm wide",
-        "Extra-large double bed (Super King size) / 181-210 cm wide",
-        "Bunk bed",
-        "Sofa bed"
-    )
-
-    val roomNumberOptions = remember { (101..199).map { it.toString() } }
-    val existingRoomNumbers = remember(rooms) {
-        rooms.map { it.roomNumber.removePrefix("Room ").trim() }.filter { it.isNotBlank() }.toSet()
-    }
-    val nextAvailableRoomNumber = remember(existingRoomNumbers, roomNumberOptions) {
-        roomNumberOptions.firstOrNull { it !in existingRoomNumbers } ?: (101 + rooms.size).toString()
-    }
     val context = LocalContext.current
-
-    val initialCleanNumber = initialRoom?.roomNumber?.removePrefix("Room ")?.trim().orEmpty()
-    val initialValidNumber = if (RoomRepository.isValidRoomNumber(initialCleanNumber)) initialCleanNumber else nextAvailableRoomNumber
-
-    // STATE VARIABLES
-    var roomNumber by remember(initialRoom, nextAvailableRoomNumber) {
-        mutableStateOf(initialValidNumber)
-    }
-    var basePriceText by remember(initialRoom) {
-        mutableStateOf((initialRoom?.basePrice ?: 1500.0).toInt().toString())
-    }
-    var smokingPolicy by remember(initialRoom) { mutableStateOf(initialRoom?.smokingPolicy ?: "Non-smoking") }
-    var floorLevel by remember(initialRoom) { mutableStateOf(initialRoom?.floorLevel ?: "Ground floor") }
-    var selectedFloors by remember(initialRoom) { mutableStateOf(initialRoom?.selectedFloors?.ifEmpty { listOf("Ground floor (0)") } ?: listOf("Ground floor (0)")) }
-    
-    var bedType by remember(initialRoom) { mutableStateOf(initialRoom?.bedType ?: "Large double bed (King size) / 151-180 cm wide") }
-    var numberOfBeds by remember(initialRoom) { mutableIntStateOf(initialRoom?.numberOfBeds ?: 1) }
-    var additionalBeds by remember(initialRoom) { mutableStateOf(initialRoom?.additionalBeds ?: emptyList()) }
-    var showAlternativeArrangement by remember(initialRoom) { mutableStateOf(false) }
-
-    var maxGuests by remember(initialRoom) { mutableIntStateOf(initialRoom?.maxGuests ?: 2) }
-    var maxAdults by remember(initialRoom) { mutableIntStateOf(initialRoom?.maxAdults ?: 2) }
-    var maxChildren by remember(initialRoom) { mutableIntStateOf(initialRoom?.maxChildren ?: 0) }
-    var showAdvancedGuests by remember(initialRoom) { mutableStateOf(false) }
-
-    var numBathrooms by remember(initialRoom) { mutableIntStateOf(initialRoom?.numBathrooms ?: 1) }
-    var isBathroomPrivate by remember(initialRoom) { mutableStateOf(initialRoom?.isBathroomPrivate ?: true) }
-
-    // Dropdown Expansion States
-    var roomNumberExpanded by remember { mutableStateOf(false) }
-    var smokingExpanded by remember { mutableStateOf(false) }
-    var floorLevelExpanded by remember { mutableStateOf(false) }
-    var bedTypeExpanded by remember { mutableStateOf(false) }
-
     val hotelId by HotelSession.hotelId.collectAsState()
+
+    val roomTypeChoices = remember(rooms, initialRoom) {
+        buildList {
+            addAll(RoomRepository.WEB_ROOM_TYPES)
+            rooms.map { it.roomType.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("Room ", ignoreCase = true) && it !in this }
+                .forEach { add(it) }
+            val existingType = initialRoom?.roomType?.trim().orEmpty()
+            if (existingType.isNotEmpty() && existingType !in this) add(existingType)
+        }
+    }
+
+    val initialSelectedType = remember(initialRoom, roomTypeChoices) {
+        val raw = initialRoom?.roomType?.trim().orEmpty()
+        when {
+            raw.isEmpty() -> ""
+            raw in roomTypeChoices -> raw
+            else -> "custom"
+        }
+    }
+
+    // Exact Web form state
+    var selectedRoomTypeChoice by remember(initialRoom) { mutableStateOf(initialSelectedType) }
+    var customRoomType by remember(initialRoom) {
+        mutableStateOf(
+            if (initialSelectedType == "custom") initialRoom?.roomType?.trim().orEmpty() else ""
+        )
+    }
+    var roomTypeExpanded by remember { mutableStateOf(false) }
+
+    var totalUnits by remember(initialRoom) {
+        mutableIntStateOf((initialRoom?.totalUnits ?: 1).coerceIn(1, 50))
+    }
+    var unitsExpanded by remember { mutableStateOf(false) }
+
+    // Dynamic Bed Arrangements matching Admin Web [{ type, count }]
+    var bedRows by remember(initialRoom) {
+        val parsed = when {
+            initialRoom == null -> listOf(BedItem(bedType = "", count = 1))
+            initialRoom.additionalBeds.isNotEmpty() -> initialRoom.additionalBeds.map {
+                BedItem(bedType = it.bedType.trim(), count = it.count.coerceIn(1, 10))
+            }
+            initialRoom.bedType.isNotBlank() -> initialRoom.bedType.split("+").mapNotNull { part ->
+                val trimmed = part.trim()
+                if (trimmed.isEmpty()) return@mapNotNull null
+                val m = Regex("^(\\d+)\\s*x\\s*(.+)$", RegexOption.IGNORE_CASE).find(trimmed)
+                if (m != null) {
+                    BedItem(
+                        bedType = m.groupValues[2].trim(),
+                        count = (m.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 10)
+                    )
+                } else {
+                    BedItem(bedType = trimmed, count = initialRoom.numberOfBeds.coerceIn(1, 10))
+                }
+            }.ifEmpty { listOf(BedItem(bedType = "", count = 1)) }
+            else -> listOf(BedItem(bedType = "", count = 1))
+        }
+        mutableStateOf(parsed)
+    }
+
+    var maxAdults by remember(initialRoom) {
+        mutableIntStateOf((initialRoom?.maxAdults ?: initialRoom?.maxGuests ?: 2).coerceIn(1, 20))
+    }
+    var maxAdultsExpanded by remember { mutableStateOf(false) }
+
+    var maxChildren by remember(initialRoom) {
+        mutableIntStateOf((initialRoom?.maxChildren ?: 0).coerceIn(0, 20))
+    }
+    var maxChildrenExpanded by remember { mutableStateOf(false) }
+
+    var roomSizeText by remember(initialRoom) {
+        val raw = initialRoom?.roomSize?.trim().orEmpty()
+        val numOnly = raw.filter { it.isDigit() || it == '.' }.trim('.')
+        mutableStateOf(numOnly.ifBlank { "250" })
+    }
+
+    var numBathrooms by remember(initialRoom) {
+        mutableIntStateOf((initialRoom?.numBathrooms ?: 1).coerceIn(0, 10))
+    }
+    var bathroomsExpanded by remember { mutableStateOf(false) }
+    var isBathroomPrivate by remember(initialRoom) {
+        mutableStateOf(initialRoom?.isBathroomPrivate ?: true)
+    }
+
+    var amenityStates by remember(initialRoom) {
+        val map = linkedMapOf<String, Boolean>()
+        val existing = initialRoom?.amenities.orEmpty()
+        RoomRepository.WEB_ROOM_AMENITIES.forEach { (id, _, _) ->
+            map[id] = existing[id] == true
+        }
+        mutableStateOf(map.toMap())
+    }
+
+    val dialogTitle = if (initialRoom == null) {
+        "Create a new room"
+    } else {
+        "Edit room: ${initialRoom.roomType.ifBlank { "Room" }}"
+    }
+    val saveButtonLabel = if (initialRoom == null) "Save Room" else "Update Room"
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF8FAF4)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF8FAFC)) {
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text(if (initialRoom == null) "Room details setup" else "Edit Room Details", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                        title = { Text(dialogTitle, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                         navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") } },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
                     )
@@ -593,76 +640,95 @@ fun AddEditRoomDialog(
                             .padding(16.dp)
                             .fillMaxWidth()
                     ) {
-                        // Yellow Notice Card
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
-                            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "When you click Continue, don't forget to add availability & prices, photos, and amenities right after!",
-                                fontSize = 11.sp,
-                                color = Color(0xFF92400E),
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-
                         Button(
                             onClick = {
-                                val cleanNumber = roomNumber.removePrefix("Room ").trim()
-                                if (!RoomRepository.isValidRoomNumber(cleanNumber)) {
+                                val resolvedRoomType = if (selectedRoomTypeChoice == "custom") {
+                                    customRoomType.trim()
+                                } else {
+                                    selectedRoomTypeChoice.trim()
+                                }
+                                if (resolvedRoomType.isEmpty() || resolvedRoomType.length > 60) {
                                     Toast.makeText(
                                         context,
-                                        "Please enter a valid room number (e.g. 101)",
+                                        "Select or enter a valid room type.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@Button
                                 }
-                                val initialCleanNum = initialRoom?.roomNumber?.removePrefix("Room ")?.trim()
-                                if (cleanNumber in existingRoomNumbers && !cleanNumber.equals(initialCleanNum, ignoreCase = true)) {
+                                val parsedRoomSize = roomSizeText.trim().toDoubleOrNull()
+                                if (parsedRoomSize == null || parsedRoomSize <= 0.0) {
                                     Toast.makeText(
                                         context,
-                                        "Room $cleanNumber already exists! Choose another room number.",
+                                        "Enter a valid room size (sq. ft.).",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@Button
                                 }
-                                val parsedBasePrice = basePriceText.toDoubleOrNull()
-                                if (parsedBasePrice == null || parsedBasePrice < 0.0) {
+                                val cleanBeds = bedRows.map {
+                                    BedItem(bedType = it.bedType.trim(), count = it.count.coerceIn(1, 10))
+                                }
+                                if (cleanBeds.isEmpty() || cleanBeds.any { it.bedType.isEmpty() }) {
                                     Toast.makeText(
                                         context,
-                                        "Please enter a valid room price per night.",
+                                        "Please select a bed arrangement for every row.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     return@Button
+                                }
+                                val existingKey = initialRoom?.roomCategoryId?.trim().orEmpty()
+                                val baseKey = RoomRepository.makeRoomCategoryId(resolvedRoomType)
+                                val existingIds = rooms.map { it.roomCategoryId.ifBlank { it.roomNumber } }.toSet()
+                                val finalKey = if (existingKey.isNotBlank()) {
+                                    existingKey
+                                } else if (baseKey in existingIds) {
+                                    "$baseKey-${java.lang.Long.toString(System.currentTimeMillis(), 36)}"
+                                } else {
+                                    baseKey
+                                }
+
+                                val bedTypeString = cleanBeds.joinToString(" + ") { "${it.count} x ${it.bedType}" }
+                                val totalBeds = cleanBeds.sumOf { it.count }
+                                val selectedLabels = RoomRepository.WEB_ROOM_AMENITIES
+                                    .filter { amenityStates[it.first] == true }
+                                    .map { it.second }
+                                val formattedSize = if (parsedRoomSize % 1.0 == 0.0) {
+                                    parsedRoomSize.toInt().toString()
+                                } else {
+                                    parsedRoomSize.toString()
                                 }
                                 val base = initialRoom ?: Room(qrToken = UUID.randomUUID().toString())
-                                onConfirm(base.copy(
-                                    roomNumber = cleanNumber,
-                                    roomType = if (base.roomType.isNotBlank() && !base.roomType.startsWith("Room ")) base.roomType else "Room $cleanNumber",
-                                    totalUnits = base.totalUnits.coerceAtLeast(1),
-                                    basePrice = parsedBasePrice,
-                                    smokingPolicy = smokingPolicy,
-                                    floorLevel = floorLevel,
-                                    selectedFloors = selectedFloors,
-                                    bedType = bedType,
-                                    numberOfBeds = numberOfBeds,
-                                    additionalBeds = additionalBeds,
-                                    maxGuests = maxGuests,
-                                    maxAdults = maxAdults,
-                                    maxChildren = maxChildren,
-                                    numBathrooms = numBathrooms,
-                                    isBathroomPrivate = isBathroomPrivate,
-                                    hotelId = hotelId ?: base.hotelId
-                                ))
+                                val keptRoomNumber = base.roomNumber.trim().ifBlank { finalKey }
+
+                                onConfirm(
+                                    base.copy(
+                                        roomCategoryId = finalKey,
+                                        roomNumber = keptRoomNumber,
+                                        roomType = resolvedRoomType,
+                                        totalUnits = totalUnits.coerceIn(1, 50),
+                                        bedType = bedTypeString,
+                                        numberOfBeds = totalBeds,
+                                        additionalBeds = cleanBeds,
+                                        maxAdults = maxAdults.coerceIn(1, 20),
+                                        maxChildren = maxChildren.coerceIn(0, 20),
+                                        maxGuests = (maxAdults + maxChildren).coerceAtLeast(1),
+                                        numBathrooms = numBathrooms.coerceIn(0, 10),
+                                        isBathroomPrivate = isBathroomPrivate,
+                                        roomSize = formattedSize,
+                                        amenities = amenityStates,
+                                        selectedAmenities = selectedLabels,
+                                        hasAc = amenityStates["airConditioning"] == true,
+                                        hasGeyser = amenityStates["hotWater"] == true,
+                                        hasKettle = amenityStates["electricKettle"] == true,
+                                        hotelId = hotelId ?: base.hotelId
+                                    )
+                                )
                                 onDismiss()
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0066FF))
                         ) {
-                            Text("Continue", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                            Text(saveButtonLabel, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
                         }
                     }
                 }
@@ -673,195 +739,150 @@ fun AddEditRoomDialog(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // ==========================================
-                    // SECTION 1: Please Select (General Room Info)
+                    // SECTION 1: Room Category (Exact Web Parity)
                     // ==========================================
-                    SectionContainer(title = "Please select") {
-                        // Room Number Dropdown (101 to 199, auto-suggesting next free room)
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text("Room number", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                            ExposedDropdownMenuBox(
-                                expanded = roomNumberExpanded,
-                                onExpandedChange = { roomNumberExpanded = !roomNumberExpanded }
-                            ) {
-                                OutlinedTextField(
-                                    value = roomNumber,
-                                    onValueChange = { input ->
-                                        roomNumber = input.removePrefix("Room ").trim()
-                                    },
-                                    prefix = { Text("Room ", fontSize = 13.sp, color = Color.Gray) },
-                                    placeholder = { Text("e.g. 101") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roomNumberExpanded) },
-                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                    shape = RoundedCornerShape(6.dp),
-                                    singleLine = true
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = roomNumberExpanded,
-                                    onDismissRequest = { roomNumberExpanded = false }
-                                ) {
-                                    roomNumberOptions.forEach { option ->
-                                        val isTaken = option in existingRoomNumbers && option != initialRoom?.roomNumber?.removePrefix("Room ")?.trim()
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = if (isTaken) "Room $option (Added)" else "Room $option",
-                                                    color = if (isTaken) Color.Gray else Color.Unspecified
-                                                )
-                                            },
-                                            onClick = {
-                                                roomNumber = option
-                                                roomNumberExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        // Room Price / Night
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text("Room price per night (₹)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                            OutlinedTextField(
-                                value = basePriceText,
-                                onValueChange = { input ->
-                                    basePriceText = input.filter { it.isDigit() }.take(6)
-                                },
-                                prefix = { Text("₹ ", fontWeight = FontWeight.Bold, color = Color(0xFF0066FF)) },
-                                placeholder = { Text("e.g. 1500") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(6.dp),
-                                singleLine = true
-                            )
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        // Smoking Policy Dropdown
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text("Smoking policy", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
-                            ExposedDropdownMenuBox(
-                                expanded = smokingExpanded,
-                                onExpandedChange = { smokingExpanded = !smokingExpanded }
-                            ) {
-                                OutlinedTextField(
-                                    value = smokingPolicy,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = smokingExpanded) },
-                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = smokingExpanded,
-                                    onDismissRequest = { smokingExpanded = false }
-                                ) {
-                                    smokingOptions.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option, fontSize = 12.sp) },
-                                            onClick = {
-                                                smokingPolicy = option
-                                                smokingExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // ==========================================
-                    // SECTION 2: Room Location
-                    // ==========================================
-                    SectionContainer(title = "Room location") {
-                        Text("Floor Level", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                    SectionContainer(title = "Room Category") {
+                        Text("Room type", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
                         ExposedDropdownMenuBox(
-                            expanded = floorLevelExpanded,
-                            onExpandedChange = { floorLevelExpanded = !floorLevelExpanded }
+                            expanded = roomTypeExpanded,
+                            onExpandedChange = { roomTypeExpanded = !roomTypeExpanded }
                         ) {
+                            val shownLabel = when (selectedRoomTypeChoice) {
+                                "" -> "Please select"
+                                "custom" -> "Other room type"
+                                else -> selectedRoomTypeChoice
+                            }
                             OutlinedTextField(
-                                value = floorLevel,
+                                value = shownLabel,
                                 onValueChange = {},
                                 readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = floorLevelExpanded) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roomTypeExpanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth(),
                                 shape = RoundedCornerShape(6.dp)
                             )
                             ExposedDropdownMenu(
-                                expanded = floorLevelExpanded,
-                                onDismissRequest = { floorLevelExpanded = false }
+                                expanded = roomTypeExpanded,
+                                onDismissRequest = { roomTypeExpanded = false }
                             ) {
-                                floorLevelOptions.forEach { option ->
+                                roomTypeChoices.forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(option) },
+                                        text = { Text(option, fontSize = 13.sp) },
                                         onClick = {
-                                            floorLevel = option
-                                            floorLevelExpanded = false
+                                            selectedRoomTypeChoice = option
+                                            customRoomType = ""
+                                            roomTypeExpanded = false
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Other room type", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                                    onClick = {
+                                        selectedRoomTypeChoice = "custom"
+                                        roomTypeExpanded = false
+                                    }
+                                )
+                            }
+                        }
+
+                        if (selectedRoomTypeChoice == "custom") {
+                            OutlinedTextField(
+                                value = customRoomType,
+                                onValueChange = { if (it.length <= 60) customRoomType = it },
+                                placeholder = { Text("Enter room type") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                        }
+
+                        Text("Number of rooms in this category", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        ExposedDropdownMenuBox(
+                            expanded = unitsExpanded,
+                            onExpandedChange = { unitsExpanded = !unitsExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = totalUnits.toString(),
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitsExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = unitsExpanded,
+                                onDismissRequest = { unitsExpanded = false }
+                            ) {
+                                (1..50).forEach { count ->
+                                    DropdownMenuItem(
+                                        text = { Text(count.toString(), fontSize = 13.sp) },
+                                        onClick = {
+                                            totalUnits = count
+                                            unitsExpanded = false
                                         }
                                     )
                                 }
                             }
                         }
-
-                        Text(
-                            text = "This feature will help your guests understand which floor this option is available on. Guests can make a special request for their preferred floor based on availability.",
-                            fontSize = 11.sp,
-                            color = Color.Gray,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
                     }
 
                     // ==========================================
-                    // SECTION 3: Bed Options
+                    // SECTION 2: Bed options (Exact Web Parity)
                     // ==========================================
                     SectionContainer(title = "Bed options") {
-                        Text("All fields required", fontSize = 11.sp, color = Color.Gray)
+                        bedRows.forEachIndexed { idx, rowItem ->
+                            var bedExp by remember(idx, bedRows.size) { mutableStateOf(false) }
+                            var countExp by remember(idx, bedRows.size) { mutableStateOf(false) }
+                            val bedOptions = remember(rowItem.bedType) {
+                                if (rowItem.bedType.isNotBlank() && rowItem.bedType !in RoomRepository.WEB_BED_TYPES) {
+                                    RoomRepository.WEB_BED_TYPES + rowItem.bedType
+                                } else {
+                                    RoomRepository.WEB_BED_TYPES
+                                }
+                            }
 
-                        // Standard Arrangement Card
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Standard Arrangement", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF1E293B))
-
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
+                                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(8.dp))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.Bottom
                                 ) {
-                                    // Kind of beds dropdown
-                                    Column(modifier = Modifier.weight(1.8f)) {
-                                        Text("What kind of beds are available in this room?", fontSize = 11.sp, color = Color.DarkGray)
+                                    Column(modifier = Modifier.weight(1.6f)) {
+                                        Text("Bed arrangement", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
                                         ExposedDropdownMenuBox(
-                                            expanded = bedTypeExpanded,
-                                            onExpandedChange = { bedTypeExpanded = !bedTypeExpanded }
+                                            expanded = bedExp,
+                                            onExpandedChange = { bedExp = !bedExp }
                                         ) {
                                             OutlinedTextField(
-                                                value = bedType,
+                                                value = rowItem.bedType.ifBlank { "Please select" },
                                                 onValueChange = {},
                                                 readOnly = true,
-                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bedTypeExpanded) },
+                                                textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bedExp) },
                                                 modifier = Modifier.menuAnchor().fillMaxWidth(),
                                                 shape = RoundedCornerShape(6.dp)
                                             )
                                             ExposedDropdownMenu(
-                                                expanded = bedTypeExpanded,
-                                                onDismissRequest = { bedTypeExpanded = false }
+                                                expanded = bedExp,
+                                                onDismissRequest = { bedExp = false }
                                             ) {
-                                                bedTypeOptions.forEach { option ->
+                                                bedOptions.forEach { bOpt ->
                                                     DropdownMenuItem(
-                                                        text = { Text(option, fontSize = 12.sp) },
+                                                        text = { Text(bOpt, fontSize = 13.sp) },
                                                         onClick = {
-                                                            bedType = option
-                                                            bedTypeExpanded = false
+                                                            bedRows = bedRows.toMutableList().also {
+                                                                it[idx] = rowItem.copy(bedType = bOpt)
+                                                            }
+                                                            bedExp = false
                                                         }
                                                     )
                                                 }
@@ -869,215 +890,234 @@ fun AddEditRoomDialog(
                                         }
                                     }
 
-                                    // Number of beds dropdown
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Number of beds", fontSize = 11.sp, color = Color.DarkGray)
-                                        OutlinedTextField(
-                                            value = numberOfBeds.toString(),
-                                            onValueChange = { numberOfBeds = it.toIntOrNull()?.coerceAtLeast(1) ?: 1 },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                    }
-                                }
-
-                                // Additional beds list
-                                additionalBeds.forEachIndexed { index, bedItem ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        OutlinedTextField(
-                                            value = bedItem.bedType,
-                                            onValueChange = { newType ->
-                                                additionalBeds = additionalBeds.toMutableList().apply {
-                                                    this[index] = bedItem.copy(bedType = newType)
+                                    Column(modifier = Modifier.weight(0.9f)) {
+                                        Text("Number of beds", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                                        ExposedDropdownMenuBox(
+                                            expanded = countExp,
+                                            onExpandedChange = { countExp = !countExp }
+                                        ) {
+                                            OutlinedTextField(
+                                                value = rowItem.count.toString(),
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countExp) },
+                                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = countExp,
+                                                onDismissRequest = { countExp = false }
+                                            ) {
+                                                (1..10).forEach { c ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(c.toString(), fontSize = 13.sp) },
+                                                        onClick = {
+                                                            bedRows = bedRows.toMutableList().also {
+                                                                it[idx] = rowItem.copy(count = c)
+                                                            }
+                                                            countExp = false
+                                                        }
+                                                    )
                                                 }
-                                            },
-                                            modifier = Modifier.weight(1.5f),
-                                            label = { Text("Extra Bed") },
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        OutlinedTextField(
-                                            value = bedItem.count.toString(),
-                                            onValueChange = { newCount ->
-                                                additionalBeds = additionalBeds.toMutableList().apply {
-                                                    this[index] = bedItem.copy(count = newCount.toIntOrNull()?.coerceAtLeast(1) ?: 1)
-                                                }
-                                            },
-                                            modifier = Modifier.weight(0.7f),
-                                            label = { Text("Qty") },
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        IconButton(onClick = {
-                                            additionalBeds = additionalBeds.toMutableList().apply { removeAt(index) }
-                                        }) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Remove Bed", tint = Color.Red)
+                                            }
                                         }
                                     }
                                 }
 
-                                OutlinedButton(
-                                    onClick = {
-                                        additionalBeds = additionalBeds + BedItem()
-                                    },
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Icon(Icons.Default.AddCircleOutline, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Add another bed", fontSize = 12.sp)
+                                if (idx > 0) {
+                                    TextButton(
+                                        onClick = {
+                                            bedRows = bedRows.toMutableList().also { it.removeAt(idx) }
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFDC2626))
+                                    ) {
+                                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Remove", fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }
 
-                        // Alternative arrangement button
-                        Column(modifier = Modifier.padding(top = 8.dp)) {
-                            Text("Do you need to add a different bed arrangement for this room?", fontSize = 12.sp, color = Color.Gray)
-                            Text("For example, you can have a double room with 2 twin beds or 1 queen bed.", fontSize = 11.sp, color = Color.LightGray)
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedButton(
-                                onClick = { showAlternativeArrangement = !showAlternativeArrangement },
+                        OutlinedButton(
+                            onClick = { bedRows = bedRows + BedItem(bedType = "", count = 1) },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add another bed", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    // ==========================================
+                    // SECTION 3: Guest capacity (Exact Web Parity)
+                    // ==========================================
+                    SectionContainer(title = "Guest capacity") {
+                        Text("Maximum number of adults (per room)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        ExposedDropdownMenuBox(
+                            expanded = maxAdultsExpanded,
+                            onExpandedChange = { maxAdultsExpanded = !maxAdultsExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = maxAdults.toString(),
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = maxAdultsExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
                                 shape = RoundedCornerShape(6.dp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = maxAdultsExpanded,
+                                onDismissRequest = { maxAdultsExpanded = false }
                             ) {
-                                Text(if (showAlternativeArrangement) "Remove alternative arrangement" else "Add alternative arrangement", fontSize = 12.sp)
-                            }
-                        }
-                    }
-
-                    // ==========================================
-                    // SECTION 4: Guest Capacity
-                    // ==========================================
-                    SectionContainer(title = "What's the total number of guests that can stay here?") {
-                        // Guest Stepper Box
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(Icons.Default.Groups, contentDescription = null, tint = Color.DarkGray, modifier = Modifier.size(24.dp))
-                                    Column {
-                                        Text("Total number of guests", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text("includes adults, children, and infants", fontSize = 11.sp, color = Color.Gray)
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedIconButton(
-                                        onClick = { if (maxGuests > 1) maxGuests-- },
-                                        shape = RoundedCornerShape(4.dp),
-                                        modifier = Modifier.size(36.dp)
-                                    ) { Text("-", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
-
-                                    Text(
-                                        text = maxGuests.toString(),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                (1..20).forEach { a ->
+                                    DropdownMenuItem(
+                                        text = { Text(a.toString(), fontSize = 13.sp) },
+                                        onClick = {
+                                            maxAdults = a
+                                            maxAdultsExpanded = false
+                                        }
                                     )
-
-                                    OutlinedIconButton(
-                                        onClick = { maxGuests++ },
-                                        shape = RoundedCornerShape(4.dp),
-                                        modifier = Modifier.size(36.dp),
-                                        border = BorderStroke(1.dp, Color(0xFF0066FF))
-                                    ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF0066FF)) }
                                 }
                             }
                         }
 
-                        // Callout Card
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                            shape = RoundedCornerShape(8.dp)
+                        Text("Maximum number of children (per room)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        ExposedDropdownMenuBox(
+                            expanded = maxChildrenExpanded,
+                            onExpandedChange = { maxChildrenExpanded = !maxChildrenExpanded }
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("This room will appear in searches for:", fontSize = 11.sp, color = Color.Gray)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Default.Person, null, tint = Color(0xFF0066FF), modifier = Modifier.size(18.dp))
-                                    Text("$maxGuests guest(s)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                                }
-                                Text("Infants are included in the total number of guests.", fontSize = 10.sp, color = Color.Gray)
-                            }
-                        }
-
-                        // Advanced View Toggle
-                        TextButton(onClick = { showAdvancedGuests = !showAdvancedGuests }) {
-                            Text(if (showAdvancedGuests) "v Hide advanced view" else "> Show advanced view", fontSize = 12.sp, color = Color(0xFF0066FF))
-                        }
-
-                        if (showAdvancedGuests) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Adults limit", fontSize = 13.sp)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { if (maxAdults > 1) maxAdults-- }) { Icon(Icons.Default.Remove, null) }
-                                        Text(maxAdults.toString(), fontWeight = FontWeight.Bold)
-                                        IconButton(onClick = { maxAdults++ }) { Icon(Icons.Default.Add, null) }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Children limit", fontSize = 13.sp)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { if (maxChildren > 0) maxChildren-- }) { Icon(Icons.Default.Remove, null) }
-                                        Text(maxChildren.toString(), fontWeight = FontWeight.Bold)
-                                        IconButton(onClick = { maxChildren++ }) { Icon(Icons.Default.Add, null) }
-                                    }
+                            OutlinedTextField(
+                                value = maxChildren.toString(),
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = maxChildrenExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = maxChildrenExpanded,
+                                onDismissRequest = { maxChildrenExpanded = false }
+                            ) {
+                                (0..20).forEach { ch ->
+                                    DropdownMenuItem(
+                                        text = { Text(ch.toString(), fontSize = 13.sp) },
+                                        onClick = {
+                                            maxChildren = ch
+                                            maxChildrenExpanded = false
+                                        }
+                                    )
                                 }
                             }
                         }
-                    }
 
-                    // ==========================================
-                    // SECTION 5: Bathroom Options
-                    // ==========================================
-                    SectionContainer(title = "Bathroom options") {
-                        Text("Number of bathrooms", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        Text("Room size (sq. ft.)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
                         OutlinedTextField(
-                            value = numBathrooms.toString(),
-                            onValueChange = { numBathrooms = it.toIntOrNull()?.coerceAtLeast(1) ?: 1 },
-                            modifier = Modifier.fillMaxWidth(0.5f),
+                            value = roomSizeText,
+                            onValueChange = { input -> roomSizeText = input.filter { it.isDigit() || it == '.' }.take(8) },
+                            placeholder = { Text("250") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(6.dp)
                         )
+                    }
 
-                        // Bathroom 1 details card
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    // ==========================================
+                    // SECTION 4: Bathroom options (Exact Web Parity)
+                    // ==========================================
+                    SectionContainer(title = "Bathroom options") {
+                        Text("Number of bathrooms (per room)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        ExposedDropdownMenuBox(
+                            expanded = bathroomsExpanded,
+                            onExpandedChange = { bathroomsExpanded = !bathroomsExpanded }
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Bathroom 1", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("Is the bathroom private? (not shared with host or other guests)", fontSize = 12.sp, color = Color.DarkGray)
+                            OutlinedTextField(
+                                value = numBathrooms.toString(),
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bathroomsExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = bathroomsExpanded,
+                                onDismissRequest = { bathroomsExpanded = false }
+                            ) {
+                                (0..10).forEach { b ->
+                                    DropdownMenuItem(
+                                        text = { Text(b.toString(), fontSize = 13.sp) },
+                                        onClick = {
+                                            numBathrooms = b
+                                            bathroomsExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isBathroomPrivate = true }) {
-                                        RadioButton(selected = isBathroomPrivate, onClick = { isBathroomPrivate = true })
-                                        Text("Yes", fontSize = 13.sp)
+                        Text("Is the bathroom private?", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.DarkGray)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isBathroomPrivate = true }) {
+                                RadioButton(selected = isBathroomPrivate, onClick = { isBathroomPrivate = true })
+                                Text("Yes", fontSize = 13.sp)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isBathroomPrivate = false }) {
+                                RadioButton(selected = !isBathroomPrivate, onClick = { isBathroomPrivate = false })
+                                Text("No", fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // ==========================================
+                    // SECTION 5: Room amenities (Exact Web Parity)
+                    // ==========================================
+                    SectionContainer(title = "Room amenities") {
+                        Text(
+                            text = "Choose amenities for this room.",
+                            fontSize = 12.sp,
+                            color = Color(0xFF64748B)
+                        )
+                        RoomRepository.WEB_ROOM_AMENITIES.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { (id, label, emoji) ->
+                                    val checked = amenityStates[id] == true
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (checked) Color(0xFFEFF6FF) else Color(0xFFF8FAFC))
+                                            .border(
+                                                1.dp,
+                                                if (checked) Color(0xFF93C5FD) else Color(0xFFE2E8F0),
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable {
+                                                amenityStates = amenityStates + (id to !checked)
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = checked,
+                                            onCheckedChange = { isOn ->
+                                                amenityStates = amenityStates + (id to isOn)
+                                            }
+                                        )
+                                        Text(
+                                            text = "$emoji $label",
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF1E293B),
+                                            maxLines = 2
+                                        )
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isBathroomPrivate = false }) {
-                                        RadioButton(selected = !isBathroomPrivate, onClick = { isBathroomPrivate = false })
-                                        Text("No", fontSize = 13.sp)
-                                    }
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }

@@ -45,6 +45,7 @@ fun AdminDashboardContent(
     viewModel: AdminMenuViewModel? = null // Made optional for preview
 ) {
     val rooms = remember(roomStatuses) { roomStatuses.map { it.room } }
+    val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
     var activeFilter by remember { mutableStateOf(MetricFilter.ALL) }
 
     val todayStartMs = remember {
@@ -197,17 +198,32 @@ fun AdminDashboardContent(
                                                     .padding(24.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(
-                                                    text = when (activeFilter) {
-                                                        MetricFilter.CHECK_IN -> "No check-ins today"
-                                                        MetricFilter.CHECK_OUT -> "No check-outs today"
-                                                        MetricFilter.STAYOVER -> "No stayovers today"
-                                                        else -> "No bookings yet"
-                                                    },
-                                                    color = Color(0xFF334155),
-                                                    fontWeight = FontWeight.Medium,
-                                                    fontSize = 14.sp
-                                                )
+                                                if (bookingsLoading) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        com.example.staydesk.ui.common.StayDeskThrobber(size = 30.dp, strokeWidth = 3.dp)
+                                                        Text(
+                                                            text = "Loading bookings...",
+                                                            color = Color(0xFF334155),
+                                                            fontWeight = FontWeight.Medium,
+                                                            fontSize = 13.sp
+                                                        )
+                                                    }
+                                                } else {
+                                                    Text(
+                                                        text = when (activeFilter) {
+                                                            MetricFilter.CHECK_IN -> "No check-ins today"
+                                                            MetricFilter.CHECK_OUT -> "No check-outs today"
+                                                            MetricFilter.STAYOVER -> "No stayovers today"
+                                                            else -> "No bookings yet"
+                                                        },
+                                                        color = Color(0xFF334155),
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontSize = 14.sp
+                                                    )
+                                                }
                                             }
                                         }
                                     } else {

@@ -48,75 +48,131 @@ fun GuestLedgerScreen(
     val sdfDateTime24 = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("All Guests") }
+    var selectedStatusFilter by remember { mutableStateOf("ALL") }
 
     // Dialog States
     var selectedBookingForFolio by remember { mutableStateOf<Booking?>(null) }
     var selectedBookingForService by remember { mutableStateOf<Booking?>(null) }
     var selectedBookingForPayment by remember { mutableStateOf<Booking?>(null) }
+    var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
 
     // Service Categories
     val serviceCategories = listOf("Breakfast", "Lunch", "Dinner", "Beverages", "Room Service", "Laundry", "Cleaning", "Extra Bed", "Custom")
 
-    val filteredBookings = remember(bookings, searchQuery, selectedFilter) {
-        bookings.filter { b ->
-            if (b.status == BookingStatus.CANCELLED) return@filter false
-
-            val matchesSearch = searchQuery.isBlank() ||
-                    b.guestName.contains(searchQuery, ignoreCase = true) ||
-                    b.bookingNumber.contains(searchQuery, ignoreCase = true) ||
-                    b.guestPhone.contains(searchQuery, ignoreCase = true) ||
-                    b.roomNumber.contains(searchQuery, ignoreCase = true)
-
+    // Web-parity KPI calculations
+    val activeCount = remember(bookings) {
+        bookings.count { it.status == BookingStatus.BOOKED || it.status == BookingStatus.CHECKED_IN }
+    }
+    val checkedInCount = remember(bookings) {
+        bookings.count { it.status == BookingStatus.CHECKED_IN }
+    }
+    val outstandingBalance = remember(bookings) {
+        bookings.filter { it.status != BookingStatus.CANCELLED }.sumOf { b ->
             val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
-            val subtotal = b.roomRent * nights * b.roomQuantity
-            val extraServicesTotal = b.extraServices.sumOf { it.amount }
-            val totalGuestCharges = subtotal + extraServicesTotal
-            val autoGstRate = if (b.roomRent <= 1000) 0.0 else if (b.roomRent <= 7500) 0.05 else 0.18
-            val gstVal = if (autoGstRate > 0) totalGuestCharges - (totalGuestCharges / (1.0 + autoGstRate)) else 0.0
-            val remBalance = (totalGuestCharges - b.advancePaid).coerceAtLeast(0.0)
+            val fallbackTotal = b.roomRent * nights * b.roomQuantity + b.extraServices.sumOf { it.amount }
+            val total = (if (b.totalAmount > 0.0) b.totalAmount + b.extraServices.sumOf { it.amount } else fallbackTotal)
+            (total - b.advancePaid).coerceAtLeast(0.0)
+        }
+    }
 
-            val matchesFilter = when (selectedFilter) {
-                "Pending Balance" -> remBalance > 0.0
-                "Settled" -> remBalance <= 0.0
+    val filteredBookings = remember(bookings, searchQuery, selectedStatusFilter) {
+        bookings.filter { b ->
+            val statusMatches = when (selectedStatusFilter) {
+                "ALL" -> true
+                "BOOKED" -> b.status == BookingStatus.BOOKED
+                "CHECKED_IN" -> b.status == BookingStatus.CHECKED_IN
+                "CHECKED_OUT" -> b.status == BookingStatus.COMPLETED
+                "CANCELLED" -> b.status == BookingStatus.CANCELLED
                 else -> true
             }
-
-            matchesSearch && matchesFilter
+            val query = searchQuery.trim()
+            val matchesSearch = query.isBlank() ||
+                b.guestName.contains(query, ignoreCase = true) ||
+                b.guestPhone.contains(query, ignoreCase = true) ||
+                b.guestEmail.contains(query, ignoreCase = true) ||
+                b.bookingNumber.contains(query, ignoreCase = true) ||
+                b.roomType.contains(query, ignoreCase = true) ||
+                b.roomNumber.contains(query, ignoreCase = true)
+            statusMatches && matchesSearch
         }.sortedByDescending { it.timestamp }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // WEB-PARITY SUMMARY GRID (Active, Checked In, Outstanding Balance)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LedgerSummaryCard(
+                    badgeText = "G",
+                    badgeBg = Color(0xFFDBEAFE),
+                    badgeFg = Color(0xFF1D4ED8),
+                    label = "Active",
+                    value = activeCount.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                LedgerSummaryCard(
+                    badgeText = "I",
+                    badgeBg = Color(0xFFD1FAE5),
+                    badgeFg = Color(0xFF059669),
+                    label = "Checked in",
+                    value = checkedInCount.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                LedgerSummaryCard(
+                    badgeText = "₹",
+                    badgeBg = Color(0xFFFEF3C7),
+                    badgeFg = Color(0xFFD97706),
+                    label = "Balance due",
+                    value = "₹${outstandingBalance.toInt()}",
+                    modifier = Modifier.weight(1.25f)
+                )
+            }
+        }
+
         // SEARCH BAR
         item {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search Guest Ledger by Name, Phone, Room #") },
+                placeholder = { Text("Search guest, room or booking", fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.Gray) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = com.example.staydesk.ui.theme.StayDeskGlass.HeaderColor,
-                    focusedContainerColor = Color.White.copy(alpha = 0.9f)
+                    focusedContainerColor = Color.White.copy(alpha = 0.92f)
                 )
             )
         }
 
-        // FILTER CHIPS (All Guests, Pending Balance, Settled)
+        // STATUS FILTER CHIPS (Matching Admin Web Guest Ledger)
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All Guests", "Pending Balance", "Settled").forEach { filter ->
-                    val isSelected = selectedFilter == filter
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val options = listOf(
+                    "ALL" to "All statuses",
+                    "BOOKED" to "Confirmed",
+                    "CHECKED_IN" to "Checked in",
+                    "CHECKED_OUT" to "Checked out",
+                    "CANCELLED" to "Cancelled"
+                )
+                items(options) { (key, label) ->
+                    val isSelected = selectedStatusFilter == key
                     FilterChip(
                         selected = isSelected,
-                        onClick = { selectedFilter = filter },
-                        label = { Text(filter, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { selectedStatusFilter = key },
+                        label = {
+                            Text(label, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        },
                         shape = RoundedCornerShape(8.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -127,7 +183,7 @@ fun GuestLedgerScreen(
             }
         }
 
-        // GUEST LEDGER CARDS LIST
+        // GUEST RECORDS LIST
         if (filteredBookings.isEmpty()) {
             item {
                 Card(
@@ -138,21 +194,48 @@ fun GuestLedgerScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Box(modifier = Modifier.padding(32.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("No guest account folios found", color = Color(0xFF334155), fontSize = 13.sp)
+                        val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
+                        if (bookingsLoading) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                com.example.staydesk.ui.common.StayDeskThrobber(size = 32.dp, strokeWidth = 3.dp)
+                                Text("Loading guest records...", color = Color(0xFF334155), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            }
+                        } else {
+                            Text(
+                                text = if (searchQuery.isNotBlank() || selectedStatusFilter != "ALL") {
+                                    "No guest records match your filters."
+                                } else {
+                                    "No guest records yet."
+                                },
+                                color = Color(0xFF334155),
+                                fontSize = 13.sp
+                            )
+                        }
                     }
                 }
             }
         } else {
             items(filteredBookings, key = { it.id }) { booking ->
-                val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType ?: booking.roomType
+                val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType
+                    ?: booking.roomType.ifBlank { "Room ${booking.roomNumber}" }
                 val nights = ((booking.checkOutDate - booking.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
-                val perNight = booking.roomRent
-                val subtotal = perNight * nights * booking.roomQuantity
                 val extraServicesTotal = booking.extraServices.sumOf { it.amount }
-                val totalGuestCharges = subtotal + extraServicesTotal
-                val autoGstRate = if (perNight <= 1000) 0.0 else if (perNight <= 7500) 0.05 else 0.18
-                val gstVal = if (autoGstRate > 0) totalGuestCharges - (totalGuestCharges / (1.0 + autoGstRate)) else 0.0
+                val baseTotal = if (booking.totalAmount > 0.0) booking.totalAmount else (booking.roomRent * nights * booking.roomQuantity)
+                val totalGuestCharges = baseTotal + extraServicesTotal
                 val remBalance = (totalGuestCharges - booking.advancePaid).coerceAtLeast(0.0)
+
+                val (statusLabel, statusBg, statusFg) = when (booking.status) {
+                    BookingStatus.BOOKED -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
+                    BookingStatus.CHECKED_IN -> Triple("Checked in", Color(0xFFD1FAE5), Color(0xFF047857))
+                    BookingStatus.COMPLETED -> Triple("Checked out", Color(0xFFE2E8F0), Color(0xFF334155))
+                    BookingStatus.CANCELLED -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C))
+                    BookingStatus.BLOCKED -> Triple("Blocked", Color(0xFFFEF3C7), Color(0xFFB45309))
+                }
+                val bkRef = booking.bookingNumber.ifBlank { booking.id.take(8) }
+                val invRef = booking.invoiceNumber.ifBlank { "INV-${bkRef.takeLast(6).uppercase(Locale.ROOT)}" }
 
                 Card(
                     modifier = Modifier
@@ -163,150 +246,163 @@ fun GuestLedgerScreen(
                     border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
                     elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // Header Row: Guest Name & Status Badge
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Row 1: Guest + Contact + BK#/INV# | Status badge
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(booking.guestName.ifBlank { "Guest" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF0F172A))
+                                Text(
+                                    text = booking.guestPhone.ifBlank { booking.guestEmail.ifBlank { "No contact added" } },
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF475569)
+                                )
+                                Text(
+                                    text = "BK# $bkRef · INV# $invRef",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                            Surface(color = statusBg, shape = RoundedCornerShape(999.dp)) {
+                                Text(
+                                    text = statusLabel,
+                                    color = statusFg,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        // Row 2: Room pill + Stay dates
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    modifier = Modifier.size(38.dp),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                ) {
-                                    Icon(Icons.Default.Person, null, modifier = Modifier.padding(8.dp), tint = MaterialTheme.colorScheme.primary)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(booking.guestName.ifBlank { "Guest" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.Black)
-                                    Text(booking.guestPhone.ifBlank { "N/A" }, fontSize = 12.sp, color = Color.Gray)
-                                }
-                            }
-
-                            Surface(
-                                color = if (remBalance <= 0) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
+                            Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(6.dp)) {
+                                val qtySuffix = if (booking.roomQuantity > 1) " × ${booking.roomQuantity}" else ""
                                 Text(
-                                    text = if (remBalance <= 0) "SETTLED" else "PENDING ₹${remBalance.toInt()}",
-                                    color = if (remBalance <= 0) Color(0xFF2E7D32) else Color(0xFFC62828),
-                                    fontSize = 11.sp,
+                                    text = "$roomType$qtySuffix",
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${sdfDate.format(Date(booking.checkInDate))} – ${sdfDate.format(Date(booking.checkOutDate))}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF1E293B)
+                                )
+                                Text(
+                                    text = "$nights night${if (nights == 1) "" else "s"} · ${booking.checkInTimeLabel} → ${booking.checkOutTimeLabel}",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF64748B)
                                 )
                             }
                         }
 
                         HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
 
-                        // Room & Booking Info
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("BK#: BK#${booking.bookingNumber.ifBlank { booking.id.take(8) }}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            val roomQtySuffix = if (booking.roomQuantity > 1) " (${booking.roomQuantity} Rooms)" else ""
-                            Text("Room ${booking.roomNumber}$roomQtySuffix ($roomType)", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-
-                        Text("Check-In: ${sdfDateTime24.format(Date(booking.checkInDate))}", fontSize = 11.sp, color = Color(0xFF2E7D32))
-
-                        // Added Food & Service Charges Badge (If any)
-                        if (booking.extraServices.isNotEmpty()) {
-                            Surface(
-                                color = Color(0xFFFFF8E1),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, Color(0xFFFFE082))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Food & Services (${booking.extraServices.size} items)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF57F17))
-                                    Text("+ ₹ ${extraServicesTotal.toInt()}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color(0xFFF57F17))
-                                }
-                            }
-                        }
-
-                        // Financial Breakdown Row
+                        // Row 3: Booking total | Paid | Balance due
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("Total Charges (+)", fontSize = 10.sp, color = Color.Gray)
-                                Text("₹ ${totalGuestCharges.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                Text("Booking total", fontSize = 10.sp, color = Color(0xFF64748B))
+                                Text("₹${totalGuestCharges.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                             }
                             Column {
-                                Text("Payments Received (-)", fontSize = 10.sp, color = Color.Gray)
-                                Text("₹ ${booking.advancePaid.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                                Text("Paid", fontSize = 10.sp, color = Color(0xFF64748B))
+                                Text("₹${booking.advancePaid.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Ledger Balance", fontSize = 10.sp, color = Color.Gray)
-                                Text("₹ ${remBalance.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = if (remBalance > 0) Color(0xFFC62828) else Color(0xFF2E7D32))
+                                Text("Balance due", fontSize = 10.sp, color = Color(0xFF64748B))
+                                Text(
+                                    text = "₹${remBalance.toInt()}",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (remBalance > 0) Color(0xFFDC2626) else Color(0xFF059669)
+                                )
                             }
                         }
 
-                        // ACTION BUTTONS ROW
+                        // Row 4: Web-parity Action Buttons (Edit, Check in / Check out, Print Bill, + Service / Pay)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // 1. ADD FOOD / SERVICE CHARGE (+)
-                            OutlinedButton(
-                                onClick = { selectedBookingForService = booking },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f).height(38.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            OutlinedIconButton(
+                                onClick = { selectedBookingForEdit = booking },
+                                modifier = Modifier.size(36.dp),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Icon(Icons.Default.Fastfood, null, modifier = Modifier.size(14.dp), tint = Color(0xFF1976D2))
-                                Spacer(Modifier.width(3.dp))
-                                Text("+ Service/Food", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Default.Edit, contentDescription = "Edit booking", modifier = Modifier.size(16.dp))
                             }
 
-                            // 2. VIEW FOLIO / PRINT STATEMENT
-                            OutlinedButton(
-                                onClick = { selectedBookingForFolio = booking },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(0.9f).height(38.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) {
-                                Icon(Icons.Default.ReceiptLong, null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Folio", fontSize = 10.5.sp)
+                            if (booking.status == BookingStatus.BOOKED) {
+                                Button(
+                                    onClick = {
+                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.CHECKED_IN)
+                                        Toast.makeText(context, "${booking.guestName} checked in", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Check in", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else if (booking.status == BookingStatus.CHECKED_IN) {
+                                Button(
+                                    onClick = {
+                                        com.example.staydesk.data.BookingRepository.updateBookingStatus(booking.id, BookingStatus.COMPLETED)
+                                        Toast.makeText(context, "${booking.guestName} checked out", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Check out", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
 
-                            // 3. COLLECT PAYMENT / SHARE PDF
-                            if (remBalance > 0) {
+                            OutlinedButton(
+                                onClick = { ReceiptHelper.printBookingReceipt(context, booking, businessDetails, roomType) },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text("Print Bill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            if (remBalance > 0 && booking.status != BookingStatus.CANCELLED) {
                                 Button(
                                     onClick = { selectedBookingForPayment = booking },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
-                                    modifier = Modifier.weight(1.1f).height(38.dp),
+                                    modifier = Modifier.weight(1f).height(36.dp),
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                                 ) {
-                                    Icon(Icons.Default.Payments, null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(3.dp))
                                     Text("Pay ₹${remBalance.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 OutlinedButton(
-                                    onClick = {
-                                        val pdfUri = ReceiptHelper.generateGuestLedgerPdf(context, booking, businessDetails, roomType)
-                                        if (pdfUri != null) {
-                                            ReceiptHelper.sharePdfReceipt(context, pdfUri)
-                                        }
-                                    },
+                                    onClick = { selectedBookingForService = booking },
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(0.9f).height(38.dp),
+                                    modifier = Modifier.weight(1f).height(36.dp),
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                                 ) {
-                                    Icon(Icons.Default.Share, null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("Share PDF", fontSize = 10.5.sp)
+                                    Text("+ Service", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -314,6 +410,24 @@ fun GuestLedgerScreen(
                 }
             }
         }
+    }
+
+    if (selectedBookingForEdit != null) {
+        val editBooking = selectedBookingForEdit!!
+        com.example.staydesk.ui.waiter.AddBookingDialog(
+            rooms = rooms,
+            initialBooking = editBooking,
+            onDismiss = { selectedBookingForEdit = null },
+            onConfirm = { updated ->
+                val targetHotelId = updated.hotelId.ifBlank { editBooking.hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" } }
+                com.example.staydesk.data.BookingRepository.addBooking(updated.copy(id = editBooking.id, hotelId = targetHotelId))
+                selectedBookingForEdit = null
+            },
+            onCancelBooking = {
+                com.example.staydesk.data.BookingRepository.updateBookingStatus(editBooking.id, BookingStatus.CANCELLED)
+                selectedBookingForEdit = null
+            }
+        )
     }
 
     // 1. ADD FOOD / SERVICE CHARGE DIALOG (+)
@@ -437,9 +551,8 @@ fun GuestLedgerScreen(
                             val updatedServices = b.extraServices + newService
                             val updatedBooking = b.copy(extraServices = updatedServices)
 
-                            val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
-                            FirebaseDatabase.getInstance().getReference("hotels")
-                                .child(hId).child("bookings").child(b.id).setValue(updatedBooking)
+                            val hId = b.hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
+                            com.example.staydesk.data.BookingRepository.addBooking(updatedBooking.copy(hotelId = hId))
 
                             Toast.makeText(context, "Added $serviceCategory Charge (₹${amt.toInt()}) to Guest Folio!", Toast.LENGTH_SHORT).show()
                             selectedBookingForService = null
@@ -607,9 +720,8 @@ fun GuestLedgerScreen(
                                 advancePaid = updatedAdvance,
                                 paymentMode = paymentModeStr
                             )
-                            val hId = HotelSession.hotelId.value ?: "Ganga_Homes_001"
-                            FirebaseDatabase.getInstance().getReference("hotels")
-                                .child(hId).child("bookings").child(b.id).setValue(updatedBooking)
+                            val hId = b.hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
+                            com.example.staydesk.data.BookingRepository.addBooking(updatedBooking.copy(hotelId = hId))
 
                             Toast.makeText(context, "Payment of ₹${amt.toInt()} recorded successfully!", Toast.LENGTH_SHORT).show()
                             selectedBookingForPayment = null
@@ -624,5 +736,59 @@ fun GuestLedgerScreen(
                 TextButton(onClick = { selectedBookingForPayment = null }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun LedgerSummaryCard(
+    badgeText: String,
+    badgeBg: Color,
+    badgeFg: Color,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = com.example.staydesk.ui.theme.StayDeskGlass.CardColor,
+        border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .background(badgeBg, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = badgeText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    color = badgeFg
+                )
+            }
+            Column {
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    color = Color(0xFF475569),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Text(
+                    text = value,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF0F172A),
+                    maxLines = 1
+                )
+            }
+        }
     }
 }

@@ -1,0 +1,2290 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script async src="https://www.googletagmanager.com/gtm.js?id=G-FP1R9GQR1E"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StayDesk | Hotel Admin Portal</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles/portal_style.css?v=rates-suite-50">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-storage-compat.js"></script>
+</head>
+
+<body>
+    <!-- HEADER & NAVIGATION (ADMIN APK GLASS TOP BAR) -->
+    <header class="header-main hidden">
+        <!-- TOP ROW: Brand, Dynamic Login Name & ID, Live Pill, Search, Utilities -->
+        <div class="header-top-row">
+            <div class="brand-section">
+                <div class="brand-logo dashboard-brand" id="header-brand-name" aria-label="StayDesk" onclick="switchTab('dashboard')">
+                    <svg class="dashboard-brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                    </svg>
+                    <span>StayDesk</span>
+                </div>
+
+                <div class="property-pill" title="Logged-in Admin & Hotel ID">
+                    <div class="property-pill-text">
+                        <span id="header-hotel-name">Admin</span>
+                        <span class="property-id" id="display-hotel-id" title="Your Hotel ID">ID: —</span>
+                    </div>
+                    <button type="button" class="property-eye-btn" onclick="viewLiveWebsite()" title="Open Guest Booking Website" aria-label="Open Guest Booking Website">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                </div>
+
+                <button id="header-live-pill" class="apk-live-pill is-live" type="button" onclick="switchTab('property-detail'); switchSubTab('general-info')" title="Property booking status">
+                    <span class="apk-live-dot"></span>
+                    <span id="header-live-label">LIVE</span>
+                </button>
+            </div>
+
+            <div class="search-section">
+                <div class="search-bar-wrap">
+                    <svg class="search-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input id="global-search-input" type="search" aria-label="Search Guest, Phone, Room or Booking number" placeholder="Search Guest, Phone, Room or BK#..." oninput="handleGlobalSearch(this.value)">
+                </div>
+            </div>
+
+            <div class="utility-section">
+                <button class="btn btn-primary apk-header-cta" type="button" onclick="openManualBooking()">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>New Booking</span>
+                </button>
+
+                <button id="header-notifications-btn" class="apk-icon-btn" type="button" onclick="switchTab('notifications')" aria-label="Notifications" title="Notifications">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span id="unread-notifications-badge" class="apk-notif-badge hidden">0</span>
+                </button>
+
+                <div class="profile-wrap">
+                    <button id="profile-menu-trigger" class="profile-trigger" type="button" aria-label="Account menu" aria-expanded="false" onclick="toggleProfileMenu(event)">
+                        <span id="profile-avatar" class="profile-avatar" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                        </span>
+                    </button>
+                    <div id="profile-dropdown" class="profile-dropdown hidden" onclick="event.stopPropagation()">
+                        <div class="profile-account">
+                            <strong id="profile-display-name">Not signed in</strong>
+                            <span id="profile-email">Sign in to connect your account</span>
+                            <small id="profile-hotel-id" class="profile-hotel-id-tag">ID: —</small>
+                        </div>
+                        <div id="profile-menu-links" class="profile-menu-links hidden">
+                            <button type="button" class="profile-menu-item" onclick="openProfileSection()">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                                <span>Profile</span>
+                            </button>
+                            <button type="button" class="profile-menu-item" onclick="openSettingsSection()">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                                <span>Settings</span>
+                            </button>
+                        </div>
+                        <div class="profile-menu-divider"></div>
+                        <div id="profile-auth-message" class="profile-auth-message" role="status" aria-live="polite"></div>
+                        <button id="profile-sign-in" class="btn btn-primary btn-sm hidden" type="button" style="width:100%; margin-top:6px;" onclick="openLoginView()">Sign in</button>
+                        <button id="google-sign-out" class="profile-sign-out hidden" type="button" onclick="logoutFromApp()">Sign out</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAV ROW: Admin APK Navigation Tabs -->
+        <div class="nav-row">
+            <div class="nav-links">
+                <div class="nav-item active" data-nav="dashboard" onclick="switchTab('dashboard')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    <span>Home</span>
+                </div>
+                <div class="nav-item" data-nav="pms-grid" onclick="switchTab('pms-grid')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    <span>Rates &amp; Availability</span>
+                </div>
+                <div class="nav-item" data-nav="calendar" onclick="switchTab('calendar')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
+                    <span>Calendar</span>
+                </div>
+                <div class="nav-item" data-nav="reservations" onclick="switchTab('reservations')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
+                    <span>Bookings</span>
+                </div>
+
+                <div class="nav-item" data-nav="property-detail" onclick="switchTab('property-detail')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
+                    <span>Property Detail</span>
+                </div>
+                <div class="nav-item" data-nav="finance" onclick="switchTab('finance')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <span>Finance</span>
+                </div>
+                <div class="nav-item" data-nav="promotion" onclick="switchTab('promotion')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 11v2l13 4V7L3 11z"></path><path d="M7 14.2 8.5 20h3l-1.6-5.3"></path><path d="M19 9a4 4 0 0 1 0 6"></path></svg>
+                    <span>Promotion</span>
+                </div>
+                <div class="nav-item" data-nav="channel-manager" onclick="switchTab('channel-manager')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                    <span>Channel Manager</span>
+                </div>
+                <div class="nav-item" data-nav="agents" onclick="switchTab('agents')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <span>Agents</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- AUTH REQUIRED VIEW -->
+    <section id="auth-required-view" class="auth-required-view" aria-labelledby="auth-required-title">
+        <div class="auth-login-shell">
+            <div class="auth-brand" aria-label="StayDesk">
+                <svg class="auth-brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                </svg>
+                <strong>StayDesk</strong>
+                <span>Hotel Management Simplified</span>
+            </div>
+            <div class="auth-required-card">
+                <h1 id="auth-required-title">Welcome!</h1>
+                <p id="auth-required-description">Sign in with your Google account to manage your hotel property.</p>
+                <div id="auth-page-message" class="auth-page-message hidden" role="status" aria-live="polite" style="margin-bottom:12px;"></div>
+                <div id="auth-login-panel" class="auth-mode-panel">
+                    <button type="button" class="btn auth-google-button" onclick="loginWithGoogle()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; color: #1e293b; font-weight: 700; font-size: 0.92rem; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+                        <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
+                            <path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"></path>
+                            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.41-1.57-5.13-3.74L.97 13.01C2.47 15.98 5.48 18 9 18z"></path>
+                            <path fill="#FBBC05" d="M3.87 10.78A5.54 5.54 0 0 1 3.57 9c0-.62.11-1.22.3-1.78L.97 4.99C.35 6.22 0 7.57 0 9s.35 2.78.97 4.01l2.9-2.23z"></path>
+                            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.46 3.44 1.34l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.47 2.02.97 4.99l2.9 2.23C4.59 5.05 6.62 3.58 9 3.58z"></path>
+                        </svg>
+                        <span>Continue with Google</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- HOTEL SETUP VIEW -->
+    <section id="hotel-setup-view" class="auth-required-view hotel-setup-view hidden" aria-labelledby="hotel-setup-title">
+        <div class="hotel-setup-shell">
+            <div class="auth-brand" aria-label="StayDesk">
+                <svg class="auth-brand-logo" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"></path>
+                </svg>
+                <strong>StayDesk</strong>
+                <span>Hotel Management Simplified</span>
+            </div>
+            <div class="auth-required-card hotel-setup-card">
+                <div class="hotel-setup-heading">
+                    <span class="hotel-setup-eyebrow">PROPERTY SETUP</span>
+                    <h1 id="hotel-setup-title">Set up your hotel</h1>
+                    <p>Enter your property details to continue to the dashboard.</p>
+                </div>
+                <p id="hotel-setup-status" class="hotel-setup-status" role="status" aria-live="polite">Checking your hotel setup…</p>
+                <div id="hotel-setup-loading" class="phone-verification-loading" aria-hidden="true"></div>
+                <form id="hotel-setup-form" class="hotel-setup-form hidden" onsubmit="saveHotelSetup(event)">
+                    <div class="hotel-setup-field">
+                        <label for="setup-hotel-name">Hotel / property name</label>
+                        <input id="setup-hotel-name" type="text" autocomplete="organization" maxlength="100" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-owner-name">Owner / manager name</label>
+                        <input id="setup-owner-name" type="text" autocomplete="name" maxlength="100" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-phone">Contact phone</label>
+                        <div class="phone-number-input">
+                            <span aria-hidden="true">+91</span>
+                            <input id="setup-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" required>
+                        </div>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-email">Contact email</label>
+                        <input id="setup-email" type="email" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div class="hotel-setup-field hotel-setup-field-full">
+                        <label for="setup-address">Full address</label>
+                        <textarea id="setup-address" rows="2" autocomplete="street-address" maxlength="250" required></textarea>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-city">City</label>
+                        <input id="setup-city" type="text" autocomplete="address-level2" maxlength="80" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-state">State</label>
+                        <input id="setup-state" type="text" autocomplete="address-level1" maxlength="80" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-pin-code">PIN code</label>
+                        <input id="setup-pin-code" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" required>
+                    </div>
+                    <div class="hotel-setup-field">
+                        <label for="setup-property-type">Property type</label>
+                        <select id="setup-property-type" required>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Resort">Resort</option>
+                            <option value="Homestay">Homestay</option>
+                            <option value="Guest House">Guest House</option>
+                            <option value="Hostel">Hostel</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div id="hotel-setup-error" class="hotel-setup-error hotel-setup-field-full" role="alert" aria-live="assertive"></div>
+                    <div class="hotel-setup-actions hotel-setup-field-full">
+                        <button id="save-hotel-setup" class="btn btn-primary" type="submit">Save &amp; Continue</button>
+                        <button id="skip-hotel-setup" class="btn btn-outline" type="button" onclick="skipHotelSetup()">Skip for now</button>
+                        <small class="hotel-setup-skip-hint">You can finish setup later from Property Detail &gt; General Info &amp; Status &gt; Property Setup.</small>
+                    </div>
+                </form>
+                <button id="hotel-setup-retry" class="btn btn-outline retry-phone-lookup hidden" type="button" onclick="retryHotelSetupCheck()">Try again</button>
+            </div>
+        </div>
+    </section>
+
+    <main class="container hidden">
+        <!-- SECTION: HOME DASHBOARD (ADMIN APK GLASS DESIGN) -->
+        <section id="tab-dashboard" class="tab-pane">
+            <div class="dashboard-date-bar">
+                <time id="dash-current-date" class="apk-date-pill" aria-label="Current date and time">Loading date and time…</time>
+            </div>
+
+            <!-- UNIFIED GLASS OVERVIEW CARD (ADMIN APK "TODAY'S STAYS" + LIVE METRICS) -->
+            <div class="apk-overview-glass-card">
+                <div class="apk-overview-section">
+                    <div class="apk-overview-title-row">
+                        <span class="apk-section-label">Today's Stays</span>
+                        <span class="apk-section-hint">Tap Check-in, Stayover, or Check-out to filter bookings below</span>
+                    </div>
+                    <div class="apk-stays-grid">
+                        <button type="button" class="apk-metric-tile" data-stay-filter="CHECK_IN" onclick="toggleDashboardStayFilter('CHECK_IN')">
+                            <span class="apk-metric-top">
+                                <span>Check-in</span>
+                                <span class="apk-metric-icon is-green">→</span>
+                            </span>
+                            <strong id="apk-metric-checkin">0</strong>
+                        </button>
+                        <button type="button" class="apk-metric-tile" data-stay-filter="STAYOVER" onclick="toggleDashboardStayFilter('STAYOVER')">
+                            <span class="apk-metric-top">
+                                <span>Stayover</span>
+                                <span class="apk-metric-icon is-blue">🛏</span>
+                            </span>
+                            <strong id="apk-metric-stayover">0</strong>
+                        </button>
+                        <button type="button" class="apk-metric-tile" data-stay-filter="CHECK_OUT" onclick="toggleDashboardStayFilter('CHECK_OUT')">
+                            <span class="apk-metric-top">
+                                <span>Check-out</span>
+                                <span class="apk-metric-icon is-orange">←</span>
+                            </span>
+                            <strong id="apk-metric-checkout">0</strong>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="apk-overview-divider"></div>
+
+                <!-- LIVE INVENTORY & FINANCE STRIP -->
+                <div class="stats-grid apk-stats-strip">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">🛏️</div>
+                        <div class="stat-content">
+                            <label>Occupied Rooms</label>
+                            <h3 id="stat-occupied-rooms">00</h3>
+                            <span class="trend-neutral">Active today</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-green">🏠</div>
+                        <div class="stat-content">
+                            <label>Vacant Rooms</label>
+                            <h3 id="stat-vacant-rooms">00</h3>
+                            <span class="trend-up">Ready to book</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-red">💳</div>
+                        <div class="stat-content">
+                            <label>Pending Payments</label>
+                            <h3 id="stat-pending-payments">₹ 0</h3>
+                            <span class="trend-down">Balance due</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-indigo">📋</div>
+                        <div class="stat-content">
+                            <label>Total Bookings</label>
+                            <h3 id="stat-total-bookings">00</h3>
+                            <span class="trend-neutral">All reservations</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DASHBOARD BOTTOM GRID -->
+            <div class="dashboard-bottom-grid">
+                <!-- RECENT / FILTERED BOOKINGS (ADMIN APK CARD FEED) -->
+                <div class="apk-glass-panel grid-span-2">
+                    <div class="apk-panel-header">
+                        <div class="apk-panel-title-wrap">
+                            <h2 id="dash-bookings-title">Recent Bookings</h2>
+                            <span id="dash-bookings-filter-pill" class="apk-filter-pill hidden">Filtered</span>
+                        </div>
+                        <button id="dash-bookings-action-btn" class="btn btn-outline btn-sm" type="button" onclick="handleDashboardBookingsAction()">View All</button>
+                    </div>
+                    <div id="dash-recent-bookings-cards" class="apk-booking-cards-feed">
+                        <!-- APK-style booking cards injected by JS -->
+                    </div>
+                </div>
+
+                <!-- RIGHT SIDEBAR: REVENUE SUMMARY & QUICK ACTIONS -->
+                <div class="column-stack">
+                    <div class="card-ui apk-glass-panel">
+                        <div class="card-head">
+                            <span>Revenue Summary</span>
+                            <span class="apk-pill-subtle">Live</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="revenue-total">
+                                <label>Total Revenue</label>
+                                <h2 id="dash-revenue-total">₹ 0</h2>
+                                <span id="dash-collected-sub" class="trend-up">Collected: ₹ 0</span>
+                            </div>
+                            <div class="revenue-breakdown">
+                                <div class="rev-item"><span class="dot blue"></span> Room Revenue <b id="dash-room-revenue">₹ 0</b></div>
+                                <div class="rev-item"><span class="dot green"></span> Collected <b id="dash-paid-revenue">₹ 0</b></div>
+                                <div class="rev-item"><span class="dot orange"></span> Outstanding <b id="dash-pending-revenue">₹ 0</b></div>
+                            </div>
+                            <div class="view-all-link" onclick="switchTab('guest-ledger')">Open Guest Ledger →</div>
+                        </div>
+                    </div>
+
+                    <div class="card-ui apk-glass-panel">
+                        <div class="card-head">
+                            <span>Quick Actions</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="apk-quick-actions-grid">
+                                <button type="button" class="apk-quick-action-btn" onclick="openManualBooking()">
+                                    <span class="apk-qa-circle is-blue">+</span>
+                                    <span>New Booking</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('calendar')">
+                                    <span class="apk-qa-circle is-indigo">📅</span>
+                                    <span>Calendar</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('property-detail'); switchSubTab('room-details')">
+                                    <span class="apk-qa-circle is-teal">🛏️</span>
+                                    <span>Room Setup</span>
+                                </button>
+                                <button type="button" class="apk-quick-action-btn" onclick="viewLiveWebsite()">
+                                    <span class="apk-qa-circle is-green">🌐</span>
+                                    <span>Guest Site</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+
+        <!-- SECTION: PROMOTION -->
+        <section id="tab-promotion" class="tab-pane hidden">
+            <div class="promotion-page-header apk-glass-card">
+                <span class="ledger-eyebrow">MARKETING</span>
+                <h1>Promotion</h1>
+                <p>Open your social media tools and manage your hotel promotions.</p>
+            </div>
+            <article class="promotion-platform-card">
+                <div class="promotion-platform-logo" aria-hidden="true">
+                    <svg viewBox="0 0 48 32"><path d="M8.2 25.7C3.9 25.7 2 22.8 2 19.2c0-6 4.7-15.1 10-15.1 3.3 0 6.1 3.8 9.2 9.5 3.1-5.7 5.9-9.5 9.2-9.5 5.3 0 10 9.1 10 15.1 0 3.6-1.9 6.5-6.2 6.5-3.9 0-8.2-4.9-13-12.5-4.8 7.6-9.1 12.5-13 12.5Zm4-17.8c-2.6 0-6.3 7-6.3 11.3 0 1.8.7 2.8 2.3 2.8 2.1 0 5.5-4.2 9-9.5-2.2-3.4-3.9-4.6-5-4.6Zm18.4 0c-1.1 0-2.8 1.2-5 4.6 3.5 5.3 6.9 9.5 9 9.5 1.6 0 2.3-1 2.3-2.8 0-4.3-3.7-11.3-6.3-11.3Z"></path></svg>
+                </div>
+                <div class="promotion-platform-content">
+                    <span class="promotion-platform-category">SOCIAL MEDIA</span>
+                    <h2>Meta Business Suite</h2>
+                    <p>Manage your hotel’s Facebook and Instagram presence, messages, posts, and promotions from Meta Business Suite.</p>
+                    <a class="btn btn-primary promotion-platform-link" href="https://business.facebook.com/" target="_blank" rel="noopener noreferrer">
+                        Open Meta Business Suite
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"></path></svg>
+                    </a>
+                    <small>Opens Meta Business Suite in a new tab. Sign in with your Meta account there.</small>
+                </div>
+            </article>
+        </section>
+
+        <!-- SECTION: CHANNEL MANAGER -->
+        <section id="tab-channel-manager" class="tab-pane hidden">
+            <div class="ledger-summary-grid" style="margin-bottom: 20px;">
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-green">🔗</span>
+                    <div><label>Connected Channels</label><strong id="cm-connected-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-blue">🛏️</span>
+                    <div><label>Room Categories</label><strong id="cm-rooms-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-amber">🌐</span>
+                    <div><label>Hotel Sync ID</label><strong id="cm-hotel-id">—</strong></div>
+                </div>
+            </div>
+
+            <div class="card-ui ledger-card cm-ical-export-card" style="margin-bottom: 20px;">
+                <div class="ledger-toolbar" style="flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <h2>iCal Calendar Export</h2>
+                        <p>Export your StayDesk bookings &amp; closed dates as an <code>.ics</code> link for Airbnb, Booking.com, Agoda, MakeMyTrip, or Google Calendar.</p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" id="cm-ical-sync-now-btn" onclick="triggerIcalSyncNow('')">↻ Sync Now</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="regenerateIcalExportToken()">Regenerate Link</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="downloadIcalExport('')">Download All (.ics)</button>
+                    </div>
+                </div>
+                <div style="padding: 14px 18px 18px;">
+                    <label for="cm-ical-export-all" class="cm-ical-label">All Rooms Export Link (.ics)</label>
+                    <div class="cm-ical-link-row">
+                        <input id="cm-ical-export-all" type="text" class="form-input-text cm-ical-url-input" readonly value="Generating link...">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="copyIcalExportUrl('')">Copy Link</button>
+                    </div>
+                    <small id="cm-ical-export-status" class="cm-ical-status" role="status" aria-live="polite"></small>
+                    <small id="cm-ical-sync-status" class="cm-ical-status" role="status" aria-live="polite" style="display:block; margin-top:4px; color:#475569;"></small>
+
+                    <div class="ledger-table-wrap" style="margin-top: 14px;">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Room Category</th>
+                                    <th>Active / Blocked</th>
+                                    <th>Room iCal Export Link</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cm-ical-export-rooms-body">
+                                <tr><td colspan="4" class="ledger-empty-state">Add rooms to generate per-room iCal export links.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(148,163,184,0.28);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                            <div>
+                                <h3 style="margin:0; font-size:1rem;">Per-Room Inbound iCal Sync (Import from OTAs)</h3>
+                                <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-muted);">Paste external <code>.ics</code> links from Airbnb, Booking.com, Agoda, Google Calendar, or MakeMyTrip per room to block double bookings automatically every 30 min (or click <strong>Sync Now</strong>).</p>
+                            </div>
+                        </div>
+                        <div id="cm-room-ical-imports-container" style="display:grid; gap:12px;">
+                            <div class="ledger-empty-state">Add rooms to configure inbound iCal URLs.</div>
+                        </div>
+                    </div>
+
+                    <p class="cm-ical-note">
+                        <strong>How to use:</strong> Click <strong>Copy Link</strong> and paste into your OTA → <em>Calendar Sync / Import Calendar</em>. Active Direct bookings and closed calendar dates are exported (external synced bookings are excluded automatically to prevent sync loops; guest phone/email/price stay private). For instant offline backup, click <strong>Download .ics</strong>.
+                    </p>
+                </div>
+            </div>
+
+            <div id="channel-manager-grid" class="channel-manager-grid"></div>
+
+            <div class="card-ui ledger-card" style="margin-top: 20px;">
+                <div class="ledger-toolbar">
+                    <div>
+                        <h2>Room Inventory Mapping</h2>
+                        <p>Live room categories synced from StayDesk.</p>
+                    </div>
+                </div>
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Room Category</th>
+                                <th>Total Units</th>
+                                <th>Base Price</th>
+                                <th>Channel Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cm-room-mapping-body">
+                            <tr><td colspan="4" class="ledger-empty-state">No rooms configured yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: AGENTS -->
+        <section id="tab-agents" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">PARTNERS &amp; CHANNELS</span>
+                    <h1>Travel Agents &amp; Booking Sources</h1>
+                    <p>Manage travel agency partners, OTAs, direct sources, and commission tracking.</p>
+                </div>
+                <button class="btn btn-primary btn-sm" type="button" onclick="openAddAgentModal()">+ Add New Agent</button>
+            </div>
+
+            <!-- AGENTS SUMMARY CARDS -->
+            <div class="ledger-summary-grid" style="margin-bottom: 20px;">
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-blue">👥</span>
+                    <div><label>Total Partners</label><strong id="agents-total-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-green">🌐</span>
+                    <div><label>Active OTAs</label><strong id="agents-ota-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-amber">📋</span>
+                    <div><label>Agent Bookings</label><strong id="agents-bookings-count">0</strong></div>
+                </div>
+                <div class="ledger-summary-card">
+                    <span class="ledger-summary-icon ledger-icon-indigo">₹</span>
+                    <div><label>Total Commission</label><strong id="agents-commission-total">₹0</strong></div>
+                </div>
+            </div>
+
+            <!-- AGENTS DIRECTORY & COMMISSION TABLE -->
+            <div class="card-ui ledger-card">
+                <div class="ledger-toolbar">
+                    <div>
+                        <h2>Agents Directory &amp; Sources</h2>
+                        <p>Booking source channels and commission parameters.</p>
+                    </div>
+                    <div class="ledger-filters">
+                        <input id="agent-search-input" type="search" class="filter-input" placeholder="Search agent name or phone..." oninput="renderAgentsTab()">
+                    </div>
+                </div>
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Agent / Source Name</th>
+                                <th>Category</th>
+                                <th>Contact Phone</th>
+                                <th>Commission Rate</th>
+                                <th>Total Bookings</th>
+                                <th>Total Revenue</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="agents-table-body">
+                            <tr><td colspan="8" class="ledger-empty-state">Loading agents list…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: RATES & AVAILABILITY (CALENDAR, OPEN/CLOSE, RATE PLANS, PRICING PER GUEST) -->
+        <section id="tab-pms-grid" class="tab-pane hidden">
+            <div class="page-header apk-glass-card ra-module-header">
+                <div>
+                    <span class="ledger-eyebrow">RATES &amp; AVAILABILITY</span>
+                    <h1>Rates &amp; Availability</h1>
+                    <p>Manage your calendar, open/close rooms, rate plans, and pricing per guest.</p>
+                </div>
+                <div class="sub-tabs rates-sub-tabs" role="tablist" aria-label="Rates and Availability sections">
+                    <button type="button" class="sub-tab active" data-rates-tool="calendar" onclick="switchRatesTool('calendar')" role="tab">Calendar</button>
+                    <button type="button" class="sub-tab" data-rates-tool="open-close" onclick="switchRatesTool('open-close')" role="tab">Open/Close rooms</button>
+                    <button type="button" class="sub-tab" data-rates-tool="rate-plans" onclick="switchRatesTool('rate-plans')" role="tab">Rate plans</button>
+                    <button type="button" class="sub-tab" data-rates-tool="pricing-per-guest" onclick="switchRatesTool('pricing-per-guest')" role="tab">Pricing per guest</button>
+                </div>
+            </div>
+
+            <!-- SUB-TAB 1: CALENDAR (LIST / MONTHLY / YEARLY) -->
+            <div id="rates-sub-calendar" class="rates-sub-pane">
+                <div class="ra-cal-top-bar">
+                    <div class="ra-cal-top-left">
+                        <h2 class="ra-page-title">Calendar</h2>
+                        <div id="ra-list-controls" class="ra-list-controls">
+                            <div class="ra-date-range-group">
+                                <button type="button" class="ra-range-nav-btn" onclick="raShiftListRange(-7)" aria-label="Previous week">‹</button>
+                                <div class="ra-range-display" id="ra-list-range-trigger" onclick="toggleRaRangePopover()">
+                                    <span id="ra-list-range-label">Loading dates…</span>
+                                </div>
+                                <button type="button" class="ra-range-nav-btn" onclick="raShiftListRange(7)" aria-label="Next week">›</button>
+                                <div id="ra-list-range-popover" class="ra-range-popover hidden" onclick="event.stopPropagation()">
+                                    <div class="ra-popover-row">
+                                        <label for="ra-list-start-input">From</label>
+                                        <input id="ra-list-start-input" type="date" class="form-input-text">
+                                    </div>
+                                    <div class="ra-popover-row">
+                                        <label for="ra-list-days-input">Span</label>
+                                        <select id="ra-list-days-input" class="form-select">
+                                            <option value="14">14 days</option>
+                                            <option value="31" selected>31 days</option>
+                                            <option value="60">60 days</option>
+                                        </select>
+                                    </div>
+                                    <div class="ra-popover-actions">
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="raResetListRangeToday()">Today</button>
+                                        <button type="button" class="btn btn-primary btn-sm" onclick="raApplyListRange()">Apply</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <label class="ra-checkbox-label">
+                                <input id="ra-toggle-ppg" type="checkbox" checked onchange="raToggleListOption('showPpg', this.checked)">
+                                <span>Pricing per guest</span>
+                            </label>
+                            <label class="ra-checkbox-label">
+                                <input id="ra-toggle-restrictions" type="checkbox" checked onchange="raToggleListOption('showRestrictions', this.checked)">
+                                <span>Restrictions</span>
+                            </label>
+                        </div>
+
+                        <div id="ra-monthly-controls" class="ra-monthly-controls hidden">
+                            <label class="sr-only" for="cal-month-select">Select month</label>
+                            <select id="cal-month-select" class="cal-select" onchange="setCalendarMonth(this.value)"></select>
+                            <div class="cal-nav-arrows">
+                                <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(-1)" aria-label="Previous month">‹</button>
+                                <button type="button" class="cal-arrow-btn" onclick="calShiftMonth(1)" aria-label="Next month">›</button>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="calGoToday()">Today</button>
+                        </div>
+
+                        <div id="ra-yearly-controls" class="ra-yearly-controls hidden">
+                            <div class="ra-year-select-wrap">
+                                <label for="ra-year-select" class="ra-mini-label">Year</label>
+                                <select id="ra-year-select" class="cal-select" onchange="raSetYearlyMode(this.value)">
+                                    <option value="next12">Next 12 Months</option>
+                                    <option value="2026">2026</option>
+                                    <option value="2027">2027</option>
+                                    <option value="2028">2028</option>
+                                </select>
+                            </div>
+                            <div class="ra-segmented-pills" role="group" aria-label="Yearly calendar filter">
+                                <button type="button" class="ra-seg-pill active" data-yearly-filter="all" onclick="raSetYearlyFilter('all')">All dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="bookable" onclick="raSetYearlyFilter('bookable')">Bookable dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="soldout" onclick="raSetYearlyFilter('soldout')">Sold-out dates</button>
+                                <button type="button" class="ra-seg-pill" data-yearly-filter="closed" onclick="raSetYearlyFilter('closed')">Closed dates</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ra-cal-top-right">
+                        <div class="ra-cal-actions-row">
+                            <select id="ra-calendar-view-select" class="ra-view-select" aria-label="Calendar view mode" onchange="raSetCalendarView(this.value)">
+                                <option value="list">List view</option>
+                                <option value="monthly">Monthly view</option>
+                                <option value="yearly">Yearly view</option>
+                            </select>
+                            <button type="button" class="ra-outline-blue-btn" onclick="openRaAvailabilitySettings()">Availability settings</button>
+                            <button type="button" class="ra-info-btn" onclick="toggleRaLegendPopover()" title="Calendar legend" aria-label="Calendar legend">i</button>
+                        </div>
+                        <button type="button" id="ra-manage-cal-btn" class="ra-manage-cal-btn hidden" onclick="openRaAvailabilitySettings()">Manage calendar settings ⌄</button>
+                        <div id="ra-legend-popover" class="ra-legend-popover hidden">
+                            <strong>Calendar status legend</strong>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-bookable"></span> Bookable (open &amp; rooms available)</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-soldout"></span> Sold out (all rooms booked)</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-noinv"></span> No inventory / Closed</div>
+                            <div class="ra-legend-item"><span class="ra-legend-swatch is-booked"></span> Active bookings count</div>
+                            <small>Click any price or room count cell in List view to edit inline, or click a date in Monthly view to edit in the sidebar.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIST VIEW -->
+                <div id="cal-list-workspace" class="ra-list-workspace">
+                    <div id="ra-list-container" class="ra-list-container">
+                        <!-- Room matrices injected by ratesAvailability.js -->
+                    </div>
+                </div>
+
+                <!-- MONTHLY VIEW -->
+                <div id="cal-monthly-workspace" class="cal-workspace hidden">
+                    <div id="cal-monthly-container" class="cal-months-pane">
+                        <!-- 3-month calendar grid injected by JS -->
+                    </div>
+
+                    <aside class="cal-editor-sidebar apk-glass-panel" aria-label="Edit selected dates and rates">
+                        <div class="cal-editor-head">
+                            <strong id="cal-selected-count">1 date selected</strong>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-start">Start date</label>
+                            <input id="cal-edit-start" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
+                        </div>
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-end">End date</label>
+                            <input id="cal-edit-end" type="date" class="form-input-text" onchange="onCalendarDateInputsChange()">
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-label">Open or close for bookings</span>
+                            <div class="cal-radio-row">
+                                <label><input type="radio" name="cal-open-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                                <label><input type="radio" name="cal-open-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <label for="cal-edit-rooms-to-sell">Select amount to sell</label>
+                            <select id="cal-edit-rooms-to-sell" class="form-select" onchange="onCalendarEditorInput()">
+                                <option value="">All available rooms</option>
+                            </select>
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-section-title">Rates</span>
+                            <span class="cal-editor-sub">Standard rate</span>
+                            <div class="cal-radio-row" style="margin: 6px 0 8px;">
+                                <label><input type="radio" name="cal-rate-status" value="open" checked onchange="onCalendarEditorInput()"> Open</label>
+                                <label><input type="radio" name="cal-rate-status" value="closed" onchange="onCalendarEditorInput()"> Closed</label>
+                            </div>
+                            <div class="cal-rate-input-wrap">
+                                <span class="cal-currency-prefix">₹</span>
+                                <input id="cal-edit-price" type="number" min="0" step="1" value="1500" aria-label="Standard rate price in rupees" oninput="onCalendarEditorInput()">
+                                <span class="cal-person-badge" title="Base 1 guest rate">👤 1</span>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-field">
+                            <span class="cal-editor-sub">Early booker rate plan (15+ days)</span>
+                            <div class="cal-rate-input-wrap is-readonly">
+                                <span class="cal-currency-prefix">₹</span>
+                                <input id="cal-edit-early-price" type="text" readonly value="1350">
+                                <span class="cal-person-badge">10% off</span>
+                            </div>
+                        </div>
+
+                        <div class="cal-editor-divider"></div>
+
+                        <p id="cal-edit-summary" class="cal-edit-summary">Changes will be made to the selected date.</p>
+                        <p id="cal-save-status" class="cal-save-status" role="status" aria-live="polite"></p>
+                        <div class="cal-editor-actions">
+                            <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="cancelCalendarSelection()">Cancel</button>
+                            <button id="cal-save-btn" type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="saveCalendarDateChanges()">Save</button>
+                        </div>
+
+                        <div class="cal-last-updated">
+                            <strong>Last updated</strong>
+                            <span id="cal-last-updated">Synced live with StayDesk</span>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- YEARLY VIEW -->
+                <div id="cal-yearly-workspace" class="ra-yearly-workspace hidden">
+                    <div id="ra-yearly-grid" class="ra-yearly-grid">
+                        <!-- 12 mini-month calendars injected by ratesAvailability.js -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB 2: OPEN / CLOSE ROOMS -->
+            <div id="rates-sub-open-close" class="rates-sub-pane hidden">
+                <div class="ra-ocr-shell">
+                    <h2 class="ra-page-title">Open/Close Rooms</h2>
+
+                    <div class="ra-ocr-card">
+                        <h3>Which dates do you want to make changes to?</h3>
+                        <div class="ra-ocr-date-grid">
+                            <div class="form-group">
+                                <label for="ocr-from-date">From Date:</label>
+                                <input id="ocr-from-date" type="date" class="form-input-text ra-plain-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="ocr-to-date">To Date:</label>
+                                <input id="ocr-to-date" type="date" class="form-input-text ra-plain-input">
+                            </div>
+                        </div>
+                        <div id="ocr-weekdays-row" class="ra-ocr-weekdays">
+                            <label><input type="checkbox" value="0" checked> Sun</label>
+                            <label><input type="checkbox" value="1" checked> Mon</label>
+                            <label><input type="checkbox" value="2" checked> Tue</label>
+                            <label><input type="checkbox" value="3" checked> Wed</label>
+                            <label><input type="checkbox" value="4" checked> Thu</label>
+                            <label><input type="checkbox" value="5" checked> Fri</label>
+                            <label><input type="checkbox" value="6" checked> Sat</label>
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-card">
+                        <h3>Which room types and rate plans do you want to open or close?</h3>
+                        <div id="ocr-rooms-selection" class="ra-ocr-rooms-list">
+                            <!-- Populated dynamically from allRooms + ratePlans -->
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-card">
+                        <h3>Set the selected rooms and rates as:</h3>
+                        <div class="ra-ocr-status-radios">
+                            <label><input type="radio" name="ocr-target-status" value="open"> Open</label>
+                            <label><input type="radio" name="ocr-target-status" value="closed"> Closed</label>
+                        </div>
+                    </div>
+
+                    <div class="ra-ocr-footer">
+                        <button type="button" id="ocr-save-btn" class="ra-blue-primary-btn" onclick="raSaveOpenCloseRooms()">Save changes</button>
+                        <span id="ocr-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB 3: RATE PLANS -->
+            <div id="rates-sub-rate-plans" class="rates-sub-pane hidden">
+                <!-- LIST VIEW -->
+                <div id="ra-rp-list-view" class="ra-rp-shell">
+                    <div class="ra-rp-header">
+                        <h2 class="ra-page-title">Rate Plans</h2>
+                        <p class="ra-page-subtitle">
+                            Create and review different types of rate plans for your customers. You can manage availability and pricing in your
+                            <button type="button" class="ra-inline-link" onclick="switchRatesTool('calendar')">Calendar</button>.
+                        </p>
+                    </div>
+
+                    <div class="ra-rp-panel">
+                        <div class="ra-rp-toolbar">
+                            <button type="button" class="ra-blue-primary-btn" onclick="raShowAddRatePlanView()">Add new rate plan</button>
+                            <div class="ra-rp-period-wrap">
+                                <span>Show cancellations and net revenue for last:</span>
+                                <div class="ra-segmented-pills" role="group" aria-label="Revenue stats timeframe">
+                                    <button type="button" class="ra-seg-pill active" data-rp-period="30" onclick="raSetRatePlanPeriod(30)">30 days</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="90" onclick="raSetRatePlanPeriod(90)">3 months</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="180" onclick="raSetRatePlanPeriod(180)">6 months</button>
+                                    <button type="button" class="ra-seg-pill" data-rp-period="365" onclick="raSetRatePlanPeriod(365)">12 months</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="ra-rp-table-wrap" class="ra-rp-table-wrap">
+                            <!-- Accordion table injected by ratesAvailability.js -->
+                        </div>
+                        <p id="rp-save-status" class="rates-save-status" role="status" aria-live="polite" style="padding: 8px 18px;"></p>
+                    </div>
+                </div>
+
+                <!-- ADD A NEW RATE PLAN TEMPLATE PICKER -->
+                <div id="ra-rp-add-view" class="ra-rp-add-shell hidden">
+                    <div class="ra-rp-add-head">
+                        <h2 class="ra-page-title">Add a new rate plan</h2>
+                        <button type="button" class="ra-outline-blue-btn" onclick="raHideAddRatePlanView()">Back</button>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3>Increase bookings and reduce cancellations</h3>
+                            <p>These rate plans will give you a solid foundation for your pricing strategy.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Flexible</div>
+                                <div class="ra-rp-tpl-desc">Let guests cancel for free, and they'll boost your bookings and revenue</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('flexible')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Firm</div>
+                                <div class="ra-rp-tpl-desc">Strengthen your competitive edge without having to worry about last-minute cancellations with this 14-day cancellation policy</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('firm')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Non-refundable</div>
+                                <div class="ra-rp-tpl-desc">Reduce cancellations by attracting guests who are sure of their dates</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('non_refundable')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3 class="is-bold">Attract a wider range of guests</h3>
+                            <p>After establishing your foundation, these rate plans can help you build on it and make your property more appealing to high-value user groups.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Weekly</div>
+                                <div class="ra-rp-tpl-desc">Stand out to guests looking to stay longer than 1 week</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('weekly')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Monthly</div>
+                                <div class="ra-rp-tpl-desc">Earn more stable income from guests who stay 28+ nights</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('monthly')">Add rate plan</button>
+                                </div>
+                            </div>
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Early booker</div>
+                                <div class="ra-rp-tpl-desc">Get more bookings earlier by attracting guests who plan ahead</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('early_booker')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ra-rp-tpl-group">
+                        <div class="ra-rp-tpl-group-head">
+                            <h3 class="is-bold">Custom plan</h3>
+                            <p>Set up a rate plan tailored to your property and business goals.</p>
+                        </div>
+                        <div class="ra-rp-tpl-card">
+                            <div class="ra-rp-tpl-row">
+                                <div class="ra-rp-tpl-name">Custom</div>
+                                <div class="ra-rp-tpl-desc">Customize a rate plan to suit your needs</div>
+                                <div class="ra-rp-tpl-action">
+                                    <button type="button" class="ra-outline-blue-btn" onclick="raSelectRatePlanTemplate('custom')">Add rate plan</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EDIT / CONFIGURE RATE PLAN FULL-PAGE VIEW -->
+                <div id="ra-rp-edit-view" class="ra-rp-edit-shell hidden">
+                    <div class="ra-rp-edit-head">
+                        <h2 id="ra-rp-edit-title" class="ra-page-title">Edit a rate plan</h2>
+                        <button type="button" class="ra-outline-blue-btn" onclick="closeRaRatePlanModal()">Back</button>
+                    </div>
+
+                    <div class="ra-rp-edit-card">
+                        <input id="ra-rp-edit-idx" type="hidden" value="-1">
+                        <div id="ra-rp-edit-rows" class="ra-rp-edit-rows">
+                            <!-- 8 inline-editable summary rows injected by ratesAvailability.js -->
+                        </div>
+                        <p id="ra-rp-modal-status" class="rates-save-status" role="status" aria-live="polite" style="padding: 6px 0;"></p>
+                        <div class="ra-rp-edit-actions">
+                            <button type="button" class="ra-outline-blue-btn" onclick="closeRaRatePlanModal()">Go back</button>
+                            <button type="button" class="ra-blue-primary-btn" onclick="raSaveRatePlanModal()">Apply changes</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-TAB 4: PRICING PER GUEST -->
+            <div id="rates-sub-pricing-per-guest" class="rates-sub-pane hidden">
+                <div class="ra-ppg-shell">
+                    <div class="ra-ppg-header">
+                        <h2 class="ra-page-title">Pricing per guest</h2>
+                        <div class="ra-helpful-widget">
+                            <span>Was this page helpful?</span>
+                            <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(true)" title="Helpful" aria-label="Yes, helpful">👍</button>
+                            <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(false)" title="Needs work" aria-label="Not helpful">👎</button>
+                        </div>
+                    </div>
+
+                    <div class="ra-ppg-layout">
+                        <aside class="ra-ppg-room-sidebar" aria-label="Room types">
+                            <div id="ra-ppg-room-list" class="ra-ppg-room-list">
+                                <!-- Room list injected by ratesAvailability.js -->
+                            </div>
+                        </aside>
+                        <div class="ra-ppg-main">
+                            <h3 id="ra-ppg-active-room-title" class="ra-ppg-room-heading">Rooms</h3>
+                            <div id="ra-ppg-cards-container" class="ra-ppg-cards">
+                                <!-- Per-rate-plan accordion cards injected by ratesAvailability.js -->
+                            </div>
+                            <span id="ppg-save-status" class="rates-save-status" role="status" aria-live="polite"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: NEW BOOKING (FULL PAGE VIEW BELOW HEADER) -->
+        <section id="tab-new-booking" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span id="mb-form-eyebrow" class="ledger-eyebrow">RESERVATION CREATION</span>
+                    <h1 id="mb-form-title">New Booking</h1>
+                    <p id="mb-form-subtitle">Enter stay details, guest info, agent commission, and payment breakdown.</p>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-outline btn-sm" type="button" onclick="closeManualBooking()">Cancel</button>
+                    <button id="mb-confirm-booking-top" class="btn btn-primary btn-sm" type="button" onclick="submitManualBooking()">Confirm Booking</button>
+                </div>
+            </div>
+
+            <div class="booking-form-grid" style="margin-top:16px;">
+
+                <!-- LEFT COLUMN: 01 STAY DETAILS -->
+                <div class="booking-col-left">
+                    <section class="form-section-card booking-section" style="height: 100%; display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box;">
+                        <h3><span class="booking-section-number">01</span><span>Stay Details<small>Choose check-in / check-out date range and times</small></span></h3>
+                        <div class="form-row-flex booking-date-range-row" style="display:grid; grid-template-columns: 1fr 92px; gap:12px; margin-bottom: 12px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-date-range">Check-in – Check-out Dates</label>
+                                <input type="text" id="mb-date-range" class="form-input-text booking-range-input" placeholder="Select check-in &amp; check-out dates" readonly style="cursor:pointer; background:#ffffff;">
+                                <input type="hidden" id="mb-check-in">
+                                <input type="hidden" id="mb-check-out">
+                            </div>
+                            <div class="form-group booking-night-field">
+                                <label for="mb-nights">Nights</label>
+                                <input type="text" id="mb-nights" class="form-input-text" readonly value="1">
+                            </div>
+                        </div>
+                        <div class="form-row-flex booking-time-row" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 16px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-check-in-time">Check-in Time</label>
+                                <input type="time" id="mb-check-in-time" class="form-input-text" value="13:00" onchange="refreshManualRoomAvailability(); calculateBookingTotal();">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-check-out-time">Check-out Time</label>
+                                <input type="time" id="mb-check-out-time" class="form-input-text" value="11:00" onchange="refreshManualRoomAvailability(); calculateBookingTotal();">
+                            </div>
+                        </div>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 140px; gap:12px; margin-bottom:16px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-room-type">Room Type</label>
+                                <select id="mb-room-type" class="form-select">
+                                    <option value="">Select type</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-room-quantity">No. of Rooms</label>
+                                <select id="mb-room-quantity" class="form-select" onchange="calculateBookingTotal()">
+                                    <option value="">Select</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row-flex booking-person-row" style="margin-top:0;">
+                            <div class="form-group">
+                                <label for="mb-adults">Adults</label>
+                                <select id="mb-adults" class="form-select">
+                                    <option value="1">1 Adult</option>
+                                    <option value="2" selected>2 Adults</option>
+                                    <option value="3">3 Adults</option>
+                                    <option value="4">4 Adults</option>
+                                    <option value="5">5 Adults</option>
+                                    <option value="6">6 Adults</option>
+                                    <option value="7">7 Adults</option>
+                                    <option value="8">8 Adults</option>
+                                    <option value="9">9 Adults</option>
+                                    <option value="10">10 Adults</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-children">Children</label>
+                                <select id="mb-children" class="form-select">
+                                    <option value="0" selected>0 Children</option>
+                                    <option value="1">1 Child</option>
+                                    <option value="2">2 Children</option>
+                                    <option value="3">3 Children</option>
+                                    <option value="4">4 Children</option>
+                                    <option value="5">5 Children</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- RIGHT COLUMN: 02 GUEST DETAILS & 03 AGENT DETAILS -->
+                <div class="booking-col-right">
+                    <!-- 02 GUEST DETAILS -->
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">02</span><span>Guest Details<small>Primary guest contact &amp; ID info</small></span></h3>
+                        <div class="form-row-flex booking-guest-top-row" style="display:grid; grid-template-columns: 1fr 1.25fr; gap:12px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-guest-name">Guest Name *</label>
+                                <input type="text" id="mb-guest-name" class="form-input-text" placeholder="Full name">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-guest-contact">Mobile Number</label>
+                                <div class="booking-phone-combo">
+                                    <select id="mb-country-code" class="form-select" aria-label="Country code">
+                                        <option value="+91" selected>IN +91</option>
+                                        <option value="+1">US +1</option>
+                                        <option value="+44">UK +44</option>
+                                        <option value="+971">AE +971</option>
+                                        <option value="+65">SG +65</option>
+                                        <option value="+61">AU +61</option>
+                                        <option value="+49">DE +49</option>
+                                        <option value="+33">FR +33</option>
+                                        <option value="+81">JP +81</option>
+                                        <option value="+977">NP +977</option>
+                                        <option value="+880">BD +880</option>
+                                        <option value="+94">LK +94</option>
+                                        <option value="+66">TH +66</option>
+                                        <option value="+60">MY +60</option>
+                                        <option value="+966">SA +966</option>
+                                        <option value="+974">QA +974</option>
+                                        <option value="+62">ID +62</option>
+                                        <option value="+63">PH +63</option>
+                                        <option value="+86">CN +86</option>
+                                        <option value="+39">IT +39</option>
+                                        <option value="+34">ES +34</option>
+                                        <option value="+7">RU +7</option>
+                                        <option value="+27">ZA +27</option>
+                                        <option value="+55">BR +55</option>
+                                    </select>
+                                    <input type="tel" id="mb-guest-contact" class="form-input-text" placeholder="Mobile number">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 140px 1fr; gap:12px; margin-top:12px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-id-type">ID Type</label>
+                                <select id="mb-id-type" class="form-select">
+                                    <option value="Aadhaar Card">Aadhaar Card</option>
+                                    <option value="Passport">Passport</option>
+                                    <option value="Driving License">Driving License</option>
+                                    <option value="Voter ID">Voter ID</option>
+                                    <option value="PAN Card">PAN Card</option>
+                                    <option value="Other">Other ID</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-id-number">ID Number</label>
+                                <input type="text" id="mb-id-number" class="form-input-text" placeholder="Enter ID number">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 03 AGENT DETAILS -->
+                    <section class="form-section-card booking-section">
+                        <h3><span class="booking-section-number">03</span><span>Agent Details<small>Source &amp; commission parameters</small></span></h3>
+                        <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:end;">
+                            <div class="form-group">
+                                <label for="mb-booking-source">Booking Source</label>
+                                <select id="mb-booking-source" class="form-select">
+                                    <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
+                                    <option value="Website">Website</option>
+                                    <option value="Agoda">Agoda</option>
+                                    <option value="Booking.com">Booking.com</option>
+                                    <option value="MakeMyTrip">MakeMyTrip</option>
+                                    <option value="Goibibo">Goibibo</option>
+                                    <option value="Expedia">Expedia</option>
+                                    <option value="Travel Agent">Travel Agent</option>
+                                    <option value="Phone Booking">Phone Booking</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-commission">Commission (% or ₹)</label>
+                                <input type="text" id="mb-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="0%">
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- FULL WIDTH: 04 PAYMENT DETAILS -->
+                <div class="booking-col-full">
+                    <section class="form-section-card booking-section booking-payment-section">
+                        <h3><span class="booking-section-number">04</span><span>Payment Details<small>Room price, GST included total &amp; advance</small></span></h3>
+                        <div class="form-row-flex booking-payment-row">
+                            <div class="form-group">
+                                <label for="mb-rent">Room Price (₹ / night)</label>
+                                <input type="number" id="mb-rent" class="form-input-text" value="1500" oninput="calculateBookingTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-discount">Discount (%)</label>
+                                <input type="number" id="mb-discount" class="form-input-text" value="0" oninput="calculateBookingTotal()">
+                            </div>
+                        </div>
+                        <div class="form-row-flex booking-payment-summary" style="margin-top:14px;">
+                            <div class="form-group booking-total-field">
+                                <label for="mb-total" style="color:#1e40af;">Total (GST Tax Included)</label>
+                                <input type="text" id="mb-total" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #93c5fd; color:#1d4ed8; font-weight:700; font-size:1.05rem;">
+                            </div>
+                            <div class="form-group">
+                                <label for="mb-advance">Advance Pay (₹)</label>
+                                <input type="number" id="mb-advance" class="form-input-text" value="0" oninput="calculateBookingTotal()" style="background:#ffffff; border:1px solid #dfe5ef; color:#0f172a; font-weight:700;">
+                            </div>
+                            <div class="form-group">
+                                <div class="booking-remaining-head">
+                                    <label for="mb-remaining" style="color:#991b1b; margin:0;">Remaining Balance (₹)</label>
+                                    <label class="checkbox-item booking-full-pay-inline" for="mb-full-pay">
+                                        <input type="checkbox" id="mb-full-pay" onchange="toggleFullPay()"> Full Pay (Pay now)
+                                    </label>
+                                </div>
+                                <input type="text" id="mb-remaining" class="form-input-text" readonly value="1500" style="background:#ffffff; border:1px solid #fca5a5; color:#dc2626; font-weight:700; font-size:1.05rem;">
+                            </div>
+                        </div>
+                        <small id="mb-tax-breakdown" class="booking-tax-breakdown" role="status" aria-live="polite" style="margin-top:8px; display:block; color:#475569;"></small>
+                    </section>
+                </div>
+
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:20px; padding:16px 24px; background:#ffffff; border-radius:14px; border:1px solid rgba(148, 163, 184, 0.22);">
+                <button class="btn btn-outline" type="button" onclick="closeManualBooking()">Cancel</button>
+                <button id="mb-confirm-booking" class="btn btn-primary" type="button" onclick="submitManualBooking()">Confirm Booking</button>
+            </div>
+        </section>
+
+        <!-- SECTION: RESERVATIONS / BOOKINGS (ADMIN APK DESIGN) -->
+        <section id="tab-reservations" class="tab-pane hidden">
+            <!-- FILTER BAR -->
+            <div class="res-filter-bar">
+                <div class="filter-group-top" style="flex:1; min-width:200px;">
+                    <label for="res-search-input">Search</label>
+                    <input type="search" class="filter-input" id="res-search-input" autocomplete="off" placeholder="Guest name, phone, or BK#" oninput="applyReservationFilters()">
+                </div>
+                <div class="filter-group-top">
+                    <label for="res-status-select">Status</label>
+                    <select class="filter-input" id="res-status-select" onchange="applyReservationFilters()">
+                        <option value="ALL">All Statuses</option>
+                        <option value="BOOKED">Confirmed</option>
+                        <option value="CHECKED_IN">Checked In</option>
+                        <option value="COMPLETED">Checked Out</option>
+                        <option value="CANCELLED">Cancelled</option>
+                        <option value="NO_SHOW">No show</option>
+                    </select>
+                </div>
+                <div class="filter-group-top">
+                    <label for="res-from-date">From</label>
+                    <input type="text" class="filter-input" id="res-from-date" placeholder="Check-in">
+                </div>
+                <div class="filter-group-top">
+                    <label for="res-to-date">Until</label>
+                    <input type="text" class="filter-input" id="res-to-date" placeholder="Check-out">
+                </div>
+                <button class="btn btn-outline" style="height:38px; padding:0 14px;" onclick="toggleMoreFilters()">More filters ⌄</button>
+                <button class="btn btn-outline" style="height:38px; padding:0 14px;" type="button" onclick="clearReservationFilters()">Reset</button>
+                <button class="btn btn-primary" style="height:38px; padding:0 20px;" onclick="applyReservationFilters()">Show</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding: 6px 2px 10px;">
+                <span id="res-count-badge" style="background:rgba(255,255,255,0.92); color:#1E293B; border:1px solid #E2E8F0; border-radius:999px; padding:4px 12px; font-size:0.78rem; font-weight:700;">Total bookings: 0</span>
+            </div>
+
+            <!-- EXPANDED FILTERS PANEL -->
+            <div id="filters-expanded-panel" class="filters-expanded-panel hidden">
+                <div class="filter-col">
+                    <h5>Date Field</h5>
+                    <select id="res-date-type" class="filter-input" onchange="applyReservationFilters()">
+                        <option value="checkInDate">Check-in Date</option>
+                        <option value="checkOutDate">Check-out Date</option>
+                        <option value="timestamp">Booked Date</option>
+                    </select>
+                </div>
+                <div class="filter-col">
+                    <h5>Quick Actions</h5>
+                    <button class="btn btn-outline btn-sm" type="button" onclick="clearReservationFilters()">Reset All Filters</button>
+                </div>
+                <div class="filter-col">
+                    <h5>Print / Export</h5>
+                    <button class="btn btn-outline btn-sm" type="button" onclick="window.print()">🖨️ Print List</button>
+                </div>
+            </div>
+
+            <!-- RESERVATIONS TABLE -->
+            <div class="card-ui ledger-card">
+                <div class="ledger-table-wrap">
+                    <table class="table-reservations">
+                        <thead>
+                            <tr>
+                                <th>Guest Name</th>
+                                <th>Check-in</th>
+                                <th>Check-out</th>
+                                <th>Rooms</th>
+                                <th>Booked on</th>
+                                <th>Status</th>
+                                <th>Price</th>
+                                <th>Commission / GST</th>
+                                <th>Booking number &amp; Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reservations-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PROPERTY DETAIL (SYNCED WITH ANDROID APK) -->
+        <section id="tab-property-detail" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PROPERTY MANAGEMENT</span>
+                <h1 id="property-detail-header">Property Detail</h1>
+                <p>Manage your property profile, status, tax settings, room amenities, and rooms.</p>
+                <div class="sub-tabs property-sub-tabs">
+                    <button type="button" class="sub-tab active" data-subtab="general-info" onclick="switchSubTab('general-info')">General Info</button>
+                    <button type="button" class="sub-tab" data-subtab="room-details" onclick="switchSubTab('room-details')">Room Details</button>
+                    <button type="button" class="sub-tab" data-subtab="vat-tax" onclick="switchSubTab('vat-tax')">Tax</button>
+                    <button type="button" class="sub-tab" data-subtab="amenities" onclick="switchSubTab('amenities')">Room Amenities</button>
+                    <button type="button" class="sub-tab" data-subtab="your-profile" onclick="switchSubTab('your-profile')">Your Profile</button>
+                    <button type="button" class="sub-tab" data-subtab="messaging" onclick="switchSubTab('messaging')">Messaging</button>
+                </div>
+            </div>
+
+            <!-- SUB: GENERAL INFO -->
+            <div id="sub-general-info" class="sub-pane">
+                <div class="card-ui-simple property-setup-card">
+                    <div class="info-group-v2">
+                        <label>Property setup</label>
+                        <p id="property-setup-status">Property setup is not complete. You can finish it now or come back later.</p>
+                        <button id="property-setup-action" class="btn btn-primary" type="button" onclick="openHotelSetupFromProperty()">Complete property setup</button>
+                    </div>
+                </div>
+                <div class="card-ui-simple">
+                    <div class="info-group-v2">
+                        <label>Property name:</label>
+                        <p id="gi-hotel-name">—</p>
+                    </div>
+                    <div class="info-group-v2">
+                        <label>Property address:</label>
+                        <p id="gi-hotel-address">—</p>
+                    </div>
+                    <div class="info-group-v2">
+                        <label>Contact phone &amp; email:</label>
+                        <p id="gi-hotel-contact">—</p>
+                    </div>
+                    <div class="info-group-v2">
+                        <label>Hotel ID:</label>
+                        <p id="gi-hotel-id">—</p>
+                    </div>
+                </div>
+
+                <div class="card-ui-simple">
+                    <div class="info-group-v2">
+                        <label>Property status</label>
+                        <div id="gi-property-status-badge" class="status-badge-v2 status-green">Open/Bookable</div>
+                        <p class="text-muted-sm">Guests can see and book your property. If you want to pause, you can close your property temporarily without changing anything in your calendar.</p>
+                        <button id="gi-toggle-status-btn" class="btn btn-primary" type="button" style="margin-top: 15px;" onclick="togglePropertyOpenStatus()">Close temporarily</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: TAX -->
+            <div id="sub-vat-tax" class="sub-pane hidden">
+                <div class="card-ui">
+                    <div class="card-head">Tax</div>
+                    <div class="card-body">
+                        <p style="color:var(--text-muted); margin-bottom: 10px;">
+                            Hotel room GST is determined <strong>per room, per night</strong> (India rules effective 22 Sep 2025). Tax is <strong>included in the total bill amount</strong> and will not be added separately on printed bills.
+                        </p>
+                        <div class="tax-slab-table" role="table" aria-label="GST rates based on room rent per room per night">
+                            <div class="tax-slab-row tax-slab-header" role="row">
+                                <span role="columnheader">Room rent (per room, per night)</span>
+                                <span role="columnheader">GST rate</span>
+                                <span role="columnheader">ITC</span>
+                            </div>
+                            <div class="tax-slab-row" role="row">
+                                <span role="cell">Up to ₹7,500</span>
+                                <span role="cell">5% (CGST 2.5% + SGST 2.5%)</span>
+                                <span role="cell">Not available</span>
+                            </div>
+                            <div class="tax-slab-row" role="row">
+                                <span role="cell">Above ₹7,500</span>
+                                <span role="cell">18% (CGST 9% + SGST 9%)</span>
+                                <span role="cell">Available</span>
+                            </div>
+                        </div>
+                        <form id="tax-settings-form" class="tax-settings-form" onsubmit="saveTaxSettings(event)">
+                            <div class="tax-settings-grid">
+                                <div class="form-group">
+                                    <label for="tax-gstin">GSTIN (optional)</label>
+                                    <input id="tax-gstin" type="text" maxlength="15" autocomplete="off" placeholder="15-character GSTIN">
+                                </div>
+                                <div class="form-group">
+                                    <label for="tax-other-charge-percent">Service Charge (%)</label>
+                                    <input id="tax-other-charge-percent" type="number" min="0" max="100" step="0.01" value="0">
+                                    <small>Included within the booking total calculation.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="tax-price-inclusion">Bill tax mode</label>
+                                    <select id="tax-price-inclusion" disabled>
+                                        <option value="included" selected>Tax included in total amount (not added separately)</option>
+                                    </select>
+                                    <small>On printed bills, GST (CGST + SGST) is shown inside the total amount.</small>
+                                </div>
+                            </div>
+                            <p id="tax-settings-error" class="tax-settings-error" role="alert" aria-live="assertive"></p>
+                            <p id="tax-settings-status" class="tax-settings-status" role="status" aria-live="polite"></p>
+                            <button id="save-tax-settings" class="btn btn-primary" type="submit">Save tax settings</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- SUB: AMENITIES -->
+            <div id="sub-amenities" class="sub-pane hidden">
+                <div class="card-ui">
+                    <div class="card-head">Room Amenities</div>
+                    <div class="card-body">
+                        <p class="room-amenities-intro">Select the amenities available in your rooms. Saved selections will appear on the guest website.</p>
+                        <div id="amenities-list" class="room-amenities-list">
+                            <p class="room-amenities-status">Loading saved room amenities…</p>
+                        </div>
+                        <p id="room-amenities-status" class="room-amenities-status" role="status" aria-live="polite"></p>
+                        <button id="save-room-amenities" class="btn btn-primary" type="button" disabled>Save Room Amenities</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: ROOM DETAILS (HIGH FIDELITY) -->
+            <div id="sub-room-details" class="sub-pane hidden">
+                <div class="room-details-grid" id="room-details-container"></div>
+            </div>
+
+            <!-- SUB: YOUR PROFILE -->
+            <div id="sub-your-profile" class="sub-pane hidden">
+                <div class="card-ui">
+                    <div class="card-head">Your Profile</div>
+                    <div class="card-body">
+                        <div class="apk-profile-detail-box">
+                            <div>
+                                <label>Login Name</label>
+                                <strong id="profile-tab-name">—</strong>
+                            </div>
+                            <div>
+                                <label>Email / Login ID</label>
+                                <strong id="profile-tab-email">—</strong>
+                            </div>
+                            <div>
+                                <label>Hotel ID</label>
+                                <strong id="profile-tab-hotel-id">—</strong>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
+                            <button class="btn btn-primary" type="button" onclick="openHotelSetupFromProperty()">Edit Property Setup</button>
+                            <button class="btn btn-danger" type="button" onclick="logoutFromApp()">Sign Out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: MESSAGING -->
+            <div id="sub-messaging" class="sub-pane hidden">
+                <div class="card-ui">
+                    <div class="card-head">Messaging Preferences</div>
+                    <div class="card-body">
+                        <p style="color:var(--text-muted);">Configure how you want to communicate with your guests across StayDesk.</p>
+                        <button class="btn btn-outline" style="margin-top:20px;" type="button" onclick="openHotelSetupFromProperty()">Update Contact Info</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: NOTIFICATIONS (SYNCED WITH ADMIN APK) -->
+        <section id="tab-notifications" class="tab-pane hidden">
+            <div class="page-header apk-glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="ledger-eyebrow">ALERTS &amp; ACTIVITY</span>
+                    <h1>Notifications</h1>
+                    <p>Live booking alerts, cancellations, and guest updates.</p>
+                </div>
+                <button class="btn btn-outline btn-sm" type="button" onclick="markAllNotificationsAsRead()">Mark all as read</button>
+            </div>
+            <div id="notifications-list-container" class="apk-notifications-list">
+                <div class="apk-glass-panel" style="padding:24px; text-align:center; color:var(--text-muted);">No notifications yet.</div>
+            </div>
+        </section>
+
+
+
+        <!-- SECTION: PROFILE (FROM PROFILE ICON) -->
+        <section id="tab-profile" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">ACCOUNT</span>
+                <h1>My Profile</h1>
+                <p>Manage your admin account details, locked Hotel ID, and login security.</p>
+            </div>
+
+            <div class="ps-grid">
+                <div class="card-ui ps-card">
+                    <div class="card-head">Account Overview</div>
+                    <div class="card-body">
+                        <div class="ps-profile-hero">
+                            <div id="pf-avatar" class="ps-avatar-lg" aria-hidden="true">A</div>
+                            <div class="ps-profile-hero-text">
+                                <h2 id="pf-summary-name">Admin</h2>
+                                <p id="pf-summary-email">—</p>
+                                <div class="ps-badges-row">
+                                    <span class="ps-role-badge">Property Admin</span>
+                                    <span class="ps-id-copy-row">
+                                        <span id="pf-summary-hotel-id">ID: —</span>
+                                        <button type="button" id="pf-copy-id-btn" class="ps-mini-btn" onclick="copyProfileHotelId()">Copy</button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="account-profile-form" class="ps-form" onsubmit="saveAccountProfile(event)">
+                            <div class="ps-form-grid">
+                                <div class="form-group">
+                                    <label for="pf-display-name">Full / Display Name</label>
+                                    <input type="text" id="pf-display-name" class="form-input-text" placeholder="Enter your name" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-phone">Phone Number</label>
+                                    <input type="tel" id="pf-phone" class="form-input-text" placeholder="e.g. +91 9876543210">
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-email">Email / Login ID</label>
+                                    <input type="text" id="pf-email" class="form-input-text" readonly>
+                                </div>
+                                <div class="form-group">
+                                    <label for="pf-hotel-id">Hotel ID (Locked)</label>
+                                    <input type="text" id="pf-hotel-id" class="form-input-text" readonly>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label for="pf-property-name">Property Name</label>
+                                    <input type="text" id="pf-property-name" class="form-input-text" readonly>
+                                </div>
+                            </div>
+                            <div class="ps-actions-row">
+                                <button type="submit" id="pf-save-btn" class="btn btn-primary btn-sm">Save Profile</button>
+                                <span id="pf-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card-ui ps-card">
+                    <div class="card-head">Security &amp; Actions</div>
+                    <div class="card-body ps-stack">
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Password Reset</strong>
+                                <p>Send a password reset link to your registered email address.</p>
+                            </div>
+                            <button type="button" id="pf-reset-pw-btn" class="btn btn-outline btn-sm" onclick="sendProfilePasswordReset()">Send Reset Link</button>
+                        </div>
+                        <p id="pf-security-status" class="ps-status-text" role="status" aria-live="polite"></p>
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Property Setup</strong>
+                                <p>Edit hotel name, address, contact info, and listing details.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openHotelSetupFromProperty()">Edit Property Setup</button>
+                        </div>
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Portal Settings</strong>
+                                <p>Configure default check-in/out times, country code, and alerts.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openSettingsSection()">Open Settings</button>
+                        </div>
+                        <div class="ps-action-item ps-danger-row">
+                            <div>
+                                <strong>Sign Out</strong>
+                                <p>Log out of your StayDesk admin account on this browser.</p>
+                            </div>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="logoutFromApp()">Sign Out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: SETTINGS (FROM PROFILE ICON) -->
+        <section id="tab-settings" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PREFERENCES &amp; CONFIGURATION</span>
+                <h1>Settings</h1>
+                <p>Customize New Booking defaults, notifications, property status, and quick links.</p>
+            </div>
+
+            <div class="ps-grid">
+                <div class="card-ui ps-card">
+                    <div class="card-head">Booking Defaults &amp; Alerts</div>
+                    <div class="card-body">
+                        <form id="portal-settings-form" class="ps-form" onsubmit="savePortalSettings(event)">
+                            <div class="ps-form-grid">
+                                <div class="form-group">
+                                    <label for="set-default-checkin">Default Check-in Time</label>
+                                    <input type="time" id="set-default-checkin" class="form-input-text" value="13:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-checkout">Default Check-out Time</label>
+                                    <input type="time" id="set-default-checkout" class="form-input-text" value="11:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-country-code">Default Country Code</label>
+                                    <select id="set-default-country-code" class="form-select">
+                                        <option value="+91" selected>IN +91</option>
+                                        <option value="+1">US +1</option>
+                                        <option value="+44">UK +44</option>
+                                        <option value="+971">AE +971</option>
+                                        <option value="+65">SG +65</option>
+                                        <option value="+61">AU +61</option>
+                                        <option value="+49">DE +49</option>
+                                        <option value="+33">FR +33</option>
+                                        <option value="+81">JP +81</option>
+                                        <option value="+977">NP +977</option>
+                                        <option value="+880">BD +880</option>
+                                        <option value="+94">LK +94</option>
+                                        <option value="+66">TH +66</option>
+                                        <option value="+60">MY +60</option>
+                                        <option value="+966">SA +966</option>
+                                        <option value="+974">QA +974</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-default-booking-source">Default Booking Source</label>
+                                    <select id="set-default-booking-source" class="form-select">
+                                        <option value="Direct / Walk-in" selected>Direct / Walk-in</option>
+                                        <option value="Website">Website</option>
+                                        <option value="Agoda">Agoda</option>
+                                        <option value="Booking.com">Booking.com</option>
+                                        <option value="MakeMyTrip">MakeMyTrip</option>
+                                        <option value="Goibibo">Goibibo</option>
+                                        <option value="Expedia">Expedia</option>
+                                        <option value="Travel Agent">Travel Agent</option>
+                                        <option value="Phone Booking">Phone Booking</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label>GST / Tax Mode</label>
+                                    <input type="text" class="form-input-text" readonly value="Tax included in total bill amount (India GST slabs: 5% / 18%)">
+                                </div>
+                            </div>
+
+                            <div class="ps-toggles-box">
+                                <label class="ps-toggle-row">
+                                    <input type="checkbox" id="set-notif-bookings" checked>
+                                    <span><strong>New Booking Alerts</strong><small>Show unread badge alerts for newly created bookings.</small></span>
+                                </label>
+                                <label class="ps-toggle-row">
+                                    <input type="checkbox" id="set-notif-cancels" checked>
+                                    <span><strong>Cancellation Alerts</strong><small>Keep cancellation notifications highlighted in the alert bell.</small></span>
+                                </label>
+                            </div>
+
+                            <div class="ps-actions-row">
+                                <button type="submit" id="set-save-btn" class="btn btn-primary btn-sm">Save Settings</button>
+                                <span id="set-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card-ui ps-card">
+                    <div class="card-head">Property Status &amp; Quick Links</div>
+                    <div class="card-body ps-stack">
+                        <div class="ps-action-item">
+                            <div>
+                                <strong>Property Booking Status</strong>
+                                <div style="margin-top:6px;">
+                                    <span id="set-property-status-badge" class="status-badge-v2 status-green">Open/Bookable</span>
+                                </div>
+                            </div>
+                            <button type="button" id="set-toggle-status-btn" class="btn btn-outline btn-sm" onclick="togglePropertyOpenStatus()">Close temporarily</button>
+                        </div>
+
+                        <div class="ps-quick-links">
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('vat-tax');">
+                                <strong>Tax &amp; GST Settings</strong>
+                                <small>Update GSTIN, service charge &amp; slab info</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('general-info');">
+                                <strong>General Property Info</strong>
+                                <small>View address, phone, Hotel ID &amp; setup</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('amenities');">
+                                <strong>Room Amenities</strong>
+                                <small>Manage amenities shown on guest site</small>
+                            </button>
+                            <button type="button" class="ps-quick-link-btn" onclick="switchTab('property-detail'); switchSubTab('messaging');">
+                                <strong>Messaging Preferences</strong>
+                                <small>Manage guest communication details</small>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: FINANCE -->
+        <section id="tab-finance" class="tab-pane hidden">
+            <div class="page-header apk-glass-card">
+                <span class="ledger-eyebrow">PAYMENTS &amp; REPORTS</span>
+                <h1>Finance &amp; Guest Ledger</h1>
+                <p>Revenue summary, advance collections, pending balances, guest ledger, and GST overview.</p>
+                <div class="sub-tabs finance-sub-tabs" style="margin-top:14px;">
+                    <button type="button" class="sub-tab active" data-finance-subtab="overview" onclick="switchFinanceSubTab('overview')">Overview &amp; Transactions</button>
+                    <button type="button" class="sub-tab" data-finance-subtab="guest-ledger" onclick="switchFinanceSubTab('guest-ledger')">Guest Ledger</button>
+                    <button type="button" class="sub-tab" data-finance-subtab="settings" onclick="switchFinanceSubTab('settings')">Finance Settings</button>
+                </div>
+            </div>
+
+            <!-- SUB: FINANCE OVERVIEW & TRANSACTIONS -->
+            <div id="sub-finance-overview" class="finance-sub-pane">
+                <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+                    <div class="finance-range-chips" role="group" aria-label="Finance date range">
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Today" onclick="setFinanceRange('Today')">Today</button>
+                        <button type="button" class="btn btn-primary btn-sm finance-range-btn is-active" data-range="This Month" onclick="setFinanceRange('This Month')">This Month</button>
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="Last 30 Days" onclick="setFinanceRange('Last 30 Days')">Last 30 Days</button>
+                        <button type="button" class="btn btn-outline btn-sm finance-range-btn" data-range="All Time" onclick="setFinanceRange('All Time')">All Time</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid" style="margin-bottom: 20px;">
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-blue">📈</div>
+                        <div class="stat-content">
+                            <label>Total Revenue</label>
+                            <h3 id="finance-total-revenue">₹ 0</h3>
+                            <span class="trend-neutral">Gross bookings</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-green">✓</div>
+                        <div class="stat-content">
+                            <label>Collected</label>
+                            <h3 id="finance-total-collected">₹ 0</h3>
+                            <span class="trend-up">Payments received</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-red">⏳</div>
+                        <div class="stat-content">
+                            <label>Outstanding</label>
+                            <h3 id="finance-total-pending">₹ 0</h3>
+                            <span class="trend-down">Balance due</span>
+                        </div>
+                    </div>
+                    <div class="stat-card apk-glass-card">
+                        <div class="stat-icon icon-indigo">🧾</div>
+                        <div class="stat-content">
+                            <label>Estimated GST</label>
+                            <h3 id="finance-total-gst">₹ 0</h3>
+                            <span class="trend-neutral">Tax component</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-ui ledger-card">
+                    <div class="ledger-toolbar">
+                        <div>
+                            <h2>Transactions</h2>
+                            <p>Booking payments and settlement status.</p>
+                        </div>
+                    </div>
+                    <div class="ledger-table-wrap">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Booking #</th>
+                                    <th>Guest</th>
+                                    <th>Room</th>
+                                    <th>Check-in</th>
+                                    <th>Total</th>
+                                    <th>Paid</th>
+                                    <th>Balance Due</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="finance-transactions-body">
+                                <tr><td colspan="8" class="ledger-empty-state">No transactions found.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: GUEST LEDGER -->
+            <div id="sub-finance-guest-ledger" class="finance-sub-pane hidden">
+                <div class="ledger-summary-grid">
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-blue">G</span>
+                        <div><label>Active reservations</label><strong id="ledger-active-count">0</strong></div>
+                    </div>
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-green">I</span>
+                        <div><label>Currently checked in</label><strong id="ledger-checked-in-count">0</strong></div>
+                    </div>
+                    <div class="ledger-summary-card">
+                        <span class="ledger-summary-icon ledger-icon-amber">₹</span>
+                        <div><label>Outstanding balance</label><strong id="ledger-balance-total">₹0</strong></div>
+                    </div>
+                </div>
+
+                <div class="card-ui ledger-card">
+                    <div class="ledger-toolbar">
+                        <div>
+                            <h2>Guest records</h2>
+                            <p>Bookings are updated in real time.</p>
+                        </div>
+                        <div class="ledger-filters">
+                            <label class="sr-only" for="guest-ledger-search">Search guest records</label>
+                            <input id="guest-ledger-search" type="search" placeholder="Search guest, room or booking" oninput="filterGuestLedger()">
+                            <label class="sr-only" for="guest-ledger-status">Filter by booking status</label>
+                            <select id="guest-ledger-status" onchange="filterGuestLedger()">
+                                <option value="ALL">All statuses</option>
+                                <option value="BOOKED">Confirmed</option>
+                                <option value="CHECKED_IN">Checked in</option>
+                                <option value="CHECKED_OUT">Checked out</option>
+                                <option value="CANCELLED">Cancelled</option>
+                                <option value="NO_SHOW">No show</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="ledger-table-wrap">
+                        <table class="table-reservations ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Guest</th>
+                                    <th>Room</th>
+                                    <th>Stay</th>
+                                    <th>Status</th>
+                                    <th>Booking total</th>
+                                    <th>Paid</th>
+                                    <th>Balance due</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guest-ledger-table-body">
+                                <tr><td colspan="8" class="ledger-empty-state">Loading guest records…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB: FINANCE SETTINGS -->
+            <div id="sub-finance-settings" class="finance-sub-pane hidden">
+                <div class="ps-grid">
+                    <div class="card-ui ps-card">
+                        <div class="card-head">Bank &amp; UPI Details</div>
+                        <div class="card-body">
+                            <form id="finance-settings-form" class="ps-form" onsubmit="saveFinanceSettings(event)">
+                                <div class="fs-section-label">Bank Account Details</div>
+                                <div class="ps-form-grid">
+                                    <div class="form-group">
+                                        <label for="fs-account-holder">Account Holder Name</label>
+                                        <input type="text" id="fs-account-holder" class="form-input-text" placeholder="e.g. Ganga Homestays">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-bank-name">Bank Name</label>
+                                        <input type="text" id="fs-bank-name" class="form-input-text" placeholder="e.g. State Bank of India">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-account-number">Account Number</label>
+                                        <input type="text" id="fs-account-number" class="form-input-text" placeholder="Enter account number">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-ifsc-code">IFSC Code</label>
+                                        <input type="text" id="fs-ifsc-code" class="form-input-text" placeholder="e.g. SBIN0001234" style="text-transform:uppercase;">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-branch-name">Branch Name</label>
+                                        <input type="text" id="fs-branch-name" class="form-input-text" placeholder="e.g. Varanasi Main Branch">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-account-type">Account Type</label>
+                                        <select id="fs-account-type" class="form-select">
+                                            <option value="Current">Current</option>
+                                            <option value="Savings">Savings</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="fs-section-label" style="margin-top:18px;">UPI Details</div>
+                                <div class="ps-form-grid">
+                                    <div class="form-group">
+                                        <label for="fs-upi-id">UPI ID</label>
+                                        <input type="text" id="fs-upi-id" class="form-input-text" placeholder="e.g. hotelname@okaxis" oninput="updateFinanceQrPreview()">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="fs-upi-name">UPI Payee Name</label>
+                                        <input type="text" id="fs-upi-name" class="form-input-text" placeholder="Displayed when scanning QR" oninput="updateFinanceQrPreview()">
+                                    </div>
+                                </div>
+
+                                <div class="ps-toggles-box">
+                                    <label class="ps-toggle-row">
+                                        <input type="checkbox" id="fs-show-on-invoice" checked>
+                                        <span>
+                                            <strong>Show on Printed Bills</strong>
+                                            <small>Display bank details, UPI ID, and scannable QR code on printed Tax Invoices.</small>
+                                        </span>
+                                    </label>
+                                </div>
+
+                                <div class="ps-actions-row">
+                                    <button type="submit" id="fs-save-btn" class="btn btn-primary btn-sm">Save Finance Settings</button>
+                                    <span id="fs-save-status" class="ps-status-text" role="status" aria-live="polite"></span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card-ui ps-card">
+                        <div class="card-head">UPI QR Code</div>
+                        <div class="card-body">
+                            <div class="fs-qr-card">
+                                <div id="fs-qr-preview" class="fs-qr-box">
+                                    <div class="fs-qr-empty">Enter a UPI ID or upload your QR image</div>
+                                </div>
+                                <div class="fs-qr-meta">
+                                    <strong id="fs-qr-payee-label">No UPI QR configured</strong>
+                                    <span id="fs-qr-id-label">—</span>
+                                    <small id="fs-qr-source-badge" class="fs-qr-badge">Not set</small>
+                                </div>
+                                <input type="file" id="fs-qr-file" accept="image/*" class="hidden" onchange="handleFinanceQrUpload(event)">
+                                <div class="fs-qr-actions">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('fs-qr-file')?.click()">Upload QR Image</button>
+                                    <button type="button" id="fs-qr-remove-btn" class="btn btn-outline btn-sm hidden" onclick="removeFinanceCustomQr()">Remove Uploaded QR</button>
+                                    <button type="button" id="fs-qr-download-btn" class="btn btn-outline btn-sm hidden" onclick="downloadFinanceQr()">Download QR</button>
+                                </div>
+                                <p class="fs-qr-hint">Enter your UPI ID on the left to auto-generate a scannable QR code, or upload your own PhonePe / GPay / Paytm QR image.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MOBILE BOTTOM BAR (5-SLOT NAVIGATION) -->
+    <nav id="mobile-bottom-nav" class="apk-mobile-bottom-nav hidden" aria-label="Mobile Navigation">
+        <button type="button" class="apk-bottom-item active" data-nav="dashboard" onclick="switchTab('dashboard')">
+            <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            <span>Home</span>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="reservations" onclick="switchTab('reservations')">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <span>Bookings</span>
+        </button>
+        <button type="button" class="apk-bottom-fab" onclick="openManualBooking()" aria-label="New Booking">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="finance" onclick="switchTab('finance')">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            <span>Finance</span>
+        </button>
+        <button type="button" class="apk-bottom-item" data-nav="property-detail" onclick="switchTab('property-detail'); switchSubTab('general-info')">
+            <svg viewBox="0 0 24 24"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path></svg>
+            <span>Property</span>
+        </button>
+    </nav>
+
+    <!-- MODAL: ADD ROOM DETAILS -->
+    <div id="add-room-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="add-room-modal-title">Create a new room</h2>
+                <button id="close-add-room-modal" type="button" class="modal-close" onclick="closeAddRoomModal()" aria-label="Close room details">×</button>
+            </div>
+            <div class="modal-content" id="add-room-form-container"></div>
+            <div class="modal-footer">
+                <div class="info-alert">Set the room category, number of rooms, guest capacity, beds, bathroom privacy, and amenities.</div>
+                <p id="room-form-status" class="room-form-status" role="status" aria-live="polite" style="margin: 0 0 10px;"></p>
+                <button id="save-new-room-button" class="btn btn-primary btn-block" onclick="saveNewRoom()" style="width: 100%;">Save Room</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD AGENT -->
+    <div id="add-agent-modal" class="modal-overlay hidden">
+        <div class="modal-container" style="max-width: 520px; border-radius: 14px;">
+            <div class="modal-header">
+                <h2>Add New Travel Agent / Source</h2>
+                <button type="button" class="modal-close" onclick="closeAddAgentModal()" aria-label="Close modal">×</button>
+            </div>
+            <div class="modal-content" style="padding: 20px;">
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label for="ag-name">Agent / Company Name *</label>
+                    <input type="text" id="ag-name" class="form-input-text" placeholder="e.g. MakeMyTrip, Sharma Travels">
+                </div>
+                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
+                    <div class="form-group">
+                        <label for="ag-type">Category</label>
+                        <select id="ag-type" class="form-select">
+                            <option value="OTA">OTA (Online Travel Agency)</option>
+                            <option value="Travel Agent">Travel Agent</option>
+                            <option value="Corporate">Corporate Partner</option>
+                            <option value="Direct / Walk-in">Direct / Walk-in</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ag-commission">Commission Rate</label>
+                        <input type="text" id="ag-commission" class="form-input-text" placeholder="e.g. 10% or ₹200" value="10%">
+                    </div>
+                </div>
+                <div class="form-row-flex" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom: 14px; align-items:end;">
+                    <div class="form-group">
+                        <label for="ag-phone">Contact Phone</label>
+                        <input type="tel" id="ag-phone" class="form-input-text" placeholder="+91 Mobile">
+                    </div>
+                    <div class="form-group">
+                        <label for="ag-email">Email (Optional)</label>
+                        <input type="email" id="ag-email" class="form-input-text" placeholder="agent@example.com">
+                    </div>
+                </div>
+                <p id="ag-save-status" class="rates-save-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="closeAddAgentModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveAgentPartner()">Save Agent</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- MODAL: BOOKING / RESERVATION ACTIONS -->
+    <div id="booking-actions-modal" class="modal-overlay hidden">
+        <div class="modal-container ba-modal-container">
+            <div class="modal-header">
+                <h2>Reservation actions</h2>
+                <button type="button" class="modal-close" onclick="closeBookingActionsModal()" aria-label="Close reservation actions">×</button>
+            </div>
+            <div class="modal-content ba-modal-content">
+                <div id="ba-summary" class="ba-summary-card"></div>
+
+                <div class="ba-actions-stack">
+                    <button type="button" id="ba-date-change-btn" class="ba-action-btn" onclick="toggleBookingDateChangeForm()">Request date change</button>
+                    <div id="ba-date-change-panel" class="ba-subpanel hidden">
+                        <div class="rates-form-grid">
+                            <div class="form-group">
+                                <label for="ba-new-checkin">New check-in date</label>
+                                <input id="ba-new-checkin" type="date" class="form-input-text">
+                            </div>
+                            <div class="form-group">
+                                <label for="ba-new-checkout">New check-out date</label>
+                                <input id="ba-new-checkout" type="date" class="form-input-text">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top:8px;">
+                            <label for="ba-date-note">Reason / note (optional)</label>
+                            <input id="ba-date-note" type="text" class="form-input-text" placeholder="e.g. Guest requested late arrival">
+                        </div>
+                        <div class="ba-subpanel-actions">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleBookingDateChangeForm(false)">Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="submitBookingDateChange()">Apply Date Change</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="ba-cancel-btn" class="ba-action-btn" onclick="toggleBookingCancelConfirm()">Request to cancel reservation</button>
+                    <div id="ba-cancel-panel" class="ba-subpanel hidden">
+                        <div class="form-group">
+                            <label for="ba-cancel-reason">Cancellation reason (optional)</label>
+                            <input id="ba-cancel-reason" type="text" class="form-input-text" placeholder="e.g. Guest requested cancellation">
+                        </div>
+                        <div class="ba-subpanel-actions">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="toggleBookingCancelConfirm(false)">Keep Booking</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="submitBookingCancelRequest()">Confirm Cancel</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="ba-noshow-btn" class="ba-action-btn" onclick="submitBookingNoShow()">Mark as a no-show</button>
+                    <p id="ba-noshow-hint" class="ba-noshow-hint"></p>
+                </div>
+
+                <p id="ba-action-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- RATES & AVAILABILITY: BULK EDIT RIGHT-SIDE DRAWER -->
+    <div id="ra-bulk-edit-modal" class="ra-bulk-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ra-bulk-title" onclick="if(event.target===this) closeRaBulkEdit()">
+        <aside class="ra-bulk-drawer" onclick="event.stopPropagation()">
+            <div class="ra-bulk-drawer-head">
+                <h2 id="ra-bulk-title">Bulk edit</h2>
+                <button type="button" class="ra-bulk-close-btn" onclick="closeRaBulkEdit()" aria-label="Close bulk edit">&times;</button>
+            </div>
+
+            <div class="ra-bulk-drawer-body">
+                <div class="ra-bulk-room-ctx hidden" id="ra-bulk-room-ctx">
+                    <label for="ra-bulk-room">Room type</label>
+                    <select id="ra-bulk-room" class="ra-bulk-select"></select>
+                </div>
+
+                <div class="ra-bulk-dates-row">
+                    <div class="ra-bulk-field">
+                        <label for="ra-bulk-from">From:</label>
+                        <input id="ra-bulk-from" type="date" class="ra-bulk-date-input" onchange="raBulkUpdateRangeText()">
+                    </div>
+                    <div class="ra-bulk-field">
+                        <label for="ra-bulk-to">Up to and including:</label>
+                        <input id="ra-bulk-to" type="date" class="ra-bulk-date-input" onchange="raBulkUpdateRangeText()">
+                    </div>
+                </div>
+
+                <div class="ra-bulk-dow-section">
+                    <div class="ra-bulk-dow-label">Which days of the week do you want to apply changes to?</div>
+                    <div id="ra-bulk-weekdays" class="ra-bulk-weekdays">
+                        <label><input type="checkbox" value="1" checked><span>Mon</span></label>
+                        <label><input type="checkbox" value="2" checked><span>Tue</span></label>
+                        <label><input type="checkbox" value="3" checked><span>Wed</span></label>
+                        <label><input type="checkbox" value="4" checked><span>Thu</span></label>
+                        <label><input type="checkbox" value="5" checked><span>Fri</span></label>
+                        <label><input type="checkbox" value="6" checked><span>Sat</span></label>
+                        <label><input type="checkbox" value="0" checked><span>Sun</span></label>
+                    </div>
+                </div>
+
+                <div class="ra-bulk-cards-stack">
+                    <!-- 1. ROOMS TO SELL -->
+                    <section class="ra-bulk-card" data-bulk-card="rooms">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('rooms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('rooms');}">
+                            <div>
+                                <h3>Rooms to Sell</h3>
+                                <p>Update the number of rooms to sell for this room type</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-combo-input ra-bulk-rooms-combo">
+                                <input id="ra-bulk-rooms-to-sell" type="number" min="0" max="99" step="1" aria-label="Rooms to sell" oninput="raBulkSyncDirty()">
+                                <span class="ra-bulk-input-suffix">Room(s)</span>
+                            </div>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-rooms" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('rooms')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('rooms')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. PRICES -->
+                    <section class="ra-bulk-card" data-bulk-card="prices">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('prices')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('prices');}">
+                            <div>
+                                <h3>Prices</h3>
+                                <p>Edit the prices of any rate plans for this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-price-row">
+                                <select id="ra-bulk-rate-plan" class="ra-bulk-select" aria-label="Rate plan" onchange="raBulkSyncDirty()"></select>
+                                <div class="ra-bulk-combo-input ra-bulk-price-combo">
+                                    <input id="ra-bulk-price" type="number" min="0" step="1" aria-label="Rate plan price" oninput="raBulkSyncDirty()">
+                                    <span class="ra-bulk-input-suffix">₹</span>
+                                </div>
+                            </div>
+                            <p class="ra-bulk-helper-text">Your occupancy-based prices for this rate plan will automatically be updated.</p>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-prices" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('prices')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('prices')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. ROOM STATUS -->
+                    <section class="ra-bulk-card" data-bulk-card="status">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('status')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('status');}">
+                            <div>
+                                <h3>Room Status</h3>
+                                <p>Open or close this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <div class="ra-bulk-radios">
+                                <label>
+                                    <input type="radio" name="ra-bulk-status-radio" value="open" onchange="raBulkSyncDirty()">
+                                    <span>Open Room</span>
+                                </label>
+                                <label>
+                                    <input type="radio" name="ra-bulk-status-radio" value="closed" onchange="raBulkSyncDirty()">
+                                    <span>Close Room</span>
+                                </label>
+                            </div>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-status" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('status')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('status')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 4. RESTRICTIONS -->
+                    <section class="ra-bulk-card" data-bulk-card="restrictions">
+                        <div class="ra-bulk-card-head" role="button" tabindex="0" onclick="raBulkToggleCard('restrictions')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();raBulkToggleCard('restrictions');}">
+                            <div>
+                                <h3>Restrictions</h3>
+                                <p>Edit, add or remove restrictions for any rate plan for this room</p>
+                            </div>
+                            <span class="ra-bulk-chev" aria-hidden="true">^</span>
+                        </div>
+                        <div class="ra-bulk-card-body">
+                            <select id="ra-bulk-res-plan" class="ra-bulk-select" aria-label="Select a rate plan for restrictions" onchange="raBulkRestrictionPlanChange()"></select>
+                            <div id="ra-bulk-res-rows" class="ra-bulk-res-rows"></div>
+                            <button type="button" class="ra-bulk-add-more-btn" onclick="raBulkAddRestrictionRow()">
+                                <span class="ra-bulk-plus-circle">+</span>
+                                <span>Add more</span>
+                            </button>
+                            <p class="ra-bulk-range-note" data-bulk-range-note></p>
+                            <div class="ra-bulk-card-actions">
+                                <button type="button" id="ra-bulk-save-restrictions" class="ra-bulk-save-btn" disabled onclick="raBulkSaveSection('restrictions')">Save changes</button>
+                                <button type="button" class="ra-bulk-cancel-btn" onclick="raBulkResetCard('restrictions')">Cancel</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <p id="ra-bulk-status-msg" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+            </div>
+
+            <div class="ra-bulk-drawer-foot">
+                <span>Share your feedback</span>
+                <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(true)" title="Helpful" aria-label="Thumbs up">👍</button>
+                <button type="button" class="ra-thumb-btn" onclick="raFeedbackHelpful(false)" title="Needs work" aria-label="Thumbs down">👎</button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Availability Settings Modal -->
+    <div id="ra-availability-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ra-avail-settings-title" onclick="if(event.target===this) closeRaAvailabilitySettings()">
+        <div class="modal-container ra-modal-box">
+            <div class="modal-header">
+                <h2 id="ra-avail-settings-title">Availability Settings</h2>
+                <button type="button" class="modal-close" onclick="closeRaAvailabilitySettings()" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-content">
+                <div class="rates-form-grid">
+                    <div class="form-group">
+                        <label for="ra-set-min-stay">Default minimum stay (nights)</label>
+                        <input id="ra-set-min-stay" type="number" min="1" max="365" class="form-input-text" value="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-max-stay">Default maximum stay (nights)</label>
+                        <input id="ra-set-max-stay" type="number" min="1" max="365" class="form-input-text" value="30">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-cutoff">Same-day booking cutoff (hours before 12 PM)</label>
+                        <input id="ra-set-cutoff" type="number" min="0" max="48" class="form-input-text" value="2">
+                    </div>
+                    <div class="form-group">
+                        <label for="ra-set-lead-days">Default advance notice (days)</label>
+                        <input id="ra-set-lead-days" type="number" min="0" max="365" class="form-input-text" value="0">
+                    </div>
+                </div>
+                <div class="ra-settings-checks">
+                    <label class="ra-checkbox-label">
+                        <input id="ra-set-auto-close" type="checkbox" checked>
+                        <span>Automatically mark date as Sold out when inventory reaches 0</span>
+                    </label>
+                    <label class="ra-checkbox-label">
+                        <input id="ra-set-show-bookings" type="checkbox" checked>
+                        <span>Display booking bars on Monthly calendar</span>
+                    </label>
+                </div>
+                <p id="ra-set-status" class="rates-save-status" role="status" aria-live="polite" style="margin-top:10px;"></p>
+                <div class="ra-modal-footer">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeRaAvailabilitySettings()">Cancel</button>
+                    <button type="button" class="ra-blue-primary-btn" onclick="raSaveAvailabilitySettings()">Save settings</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Inline Quick Toast -->
+    <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="../js/admin_main.js?v=rates-suite-54"></script>
+</body>
+
+</html>

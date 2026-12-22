@@ -35,6 +35,22 @@ export const UI = {
         }
 
         return `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;
+    },
+    sourceBadge: (booking) => {
+        const raw = String(booking?.externalChannel || booking?.source || booking?.bookingSource || booking?.bookingAgent || '').trim();
+        const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+        let label = 'Direct';
+        let color = '#1976D2';
+        if (key.includes('airbnb')) { label = 'Airbnb'; color = '#FF5A5F'; }
+        else if (key.includes('booking')) { label = 'Booking.com'; color = '#003580'; }
+        else if (key.includes('agoda')) { label = 'Agoda'; color = '#5392F9'; }
+        else if (key.includes('google')) { label = 'Google Calendar'; color = '#0F9D58'; }
+        else if (key.includes('makemytrip') || key === 'mmt') { label = 'MakeMyTrip'; color = '#E7352B'; }
+        else if (key.includes('goibibo')) { label = 'Goibibo'; color = '#EA580C'; }
+        else if (booking?.isExternalSync === true) { label = raw || 'External iCal'; color = '#64748B'; }
+        else if (!key || key.includes('direct') || key.includes('website') || key.includes('walk')) { label = 'Direct'; color = '#1976D2'; }
+        else { label = raw.slice(0, 18); color = '#475569'; }
+        return `<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:0.7rem;font-weight:700;letter-spacing:0.01em;color:#fff;background:${color};white-space:nowrap;">${escapeRoomField(label)}</span>`;
     }
 };
 
@@ -232,6 +248,7 @@ export function renderDashBookings(container, bookings, rooms = [], activeFilter
                 <div class="apk-booking-card-top">
                     <div class="apk-bk-meta">
                         <span class="apk-bk-chip">BK# ${bkNum}</span>
+                        ${UI.sourceBadge(b)}
                         <span class="apk-bk-date">Booked: ${bookedDate}</span>
                     </div>
                     <div class="apk-card-top-right">
@@ -321,7 +338,7 @@ export function renderReservationsTable(container, bookings, searchFilter = '', 
         return `
             <tr>
                 <td>
-                    <strong>${escapeRoomField(b.guestName || 'Guest')}</strong><br>
+                    <strong>${escapeRoomField(b.guestName || 'Guest')}</strong> ${UI.sourceBadge(b)}<br>
                     <small style="color:#666">${escapeRoomField(b.guestPhone || 'No contact')}</small>
                 </td>
                 <td>${b.checkInDate ? new Date(b.checkInDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}${b.checkInTimeLabel ? `<br><small style="color:#64748B;">${escapeRoomField(b.checkInTimeLabel)}</small>` : ''}</td>
@@ -509,11 +526,13 @@ export function renderRoomDetails(allRooms, container) {
                     </div>
                 </div>
                 <div class="room-card-content" style="padding: 16px;">
+                    ${room.roomNumber && room.roomNumber !== roomCategoryId ? `<div class="stat-row" style="margin-bottom: 6px;">Room No: <b>${escapeRoomField(room.roomNumber)}</b></div>` : ''}
+                    ${Number(room.basePrice ?? room.price) > 0 ? `<div class="stat-row" style="margin-bottom: 6px;">Base Price: <b>₹${Number(room.basePrice ?? room.price).toLocaleString('en-IN')}/night</b></div>` : ''}
                     <div class="stat-row" style="margin-bottom: 6px;">Total Units: <b>${room.totalUnits || 1} rooms</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Max Guests: <b>${room.maxGuests || 2} guests per room</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Bed Type: <b>${bedType}</b></div>
                     <div class="stat-row" style="margin-bottom: 6px;">Room Size: <b>${room.roomSize ? `${room.roomSize} sq. ft.` : 'Not set'}</b></div>
-                    <div class="stat-row" style="margin-bottom: 6px;">Bathrooms: <b>${room.numberOfBathrooms ?? 'Not set'}${room.bathroomPrivate ? ' (private)' : ''}</b></div>
+                    <div class="stat-row" style="margin-bottom: 6px;">Bathrooms: <b>${room.numberOfBathrooms ?? room.numBathrooms ?? 'Not set'}${(room.bathroomPrivate ?? room.isBathroomPrivate) ? ' (private)' : ''}</b></div>
                     <div class="room-detail-amenities">${amenityMarkup}</div>
                     <div class="stat-row" style="margin-bottom: 12px;">Status: <b style="color: ${available ? '#10B981' : '#EF4444'}">${available ? 'Available' : 'Closed/Blocked'}</b></div>
 

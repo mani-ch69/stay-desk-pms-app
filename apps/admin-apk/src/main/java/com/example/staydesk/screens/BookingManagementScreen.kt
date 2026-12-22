@@ -57,6 +57,7 @@ fun BookingManagementScreen(
             
             val matchesStatus = when (selectedStatusFilter) {
                 "Booked" -> b.status == BookingStatus.BOOKED
+                "CheckedIn" -> b.status == BookingStatus.CHECKED_IN
                 "Completed" -> b.status == BookingStatus.COMPLETED
                 "Cancelled" -> b.status == BookingStatus.CANCELLED
                 else -> true
@@ -66,7 +67,10 @@ fun BookingManagementScreen(
                     b.guestName.contains(searchQuery, ignoreCase = true) ||
                     b.guestPhone.contains(searchQuery, ignoreCase = true) ||
                     b.bookingNumber.contains(searchQuery, ignoreCase = true) ||
-                    b.roomNumber.contains(searchQuery, ignoreCase = true)
+                    b.roomNumber.contains(searchQuery, ignoreCase = true) ||
+                    b.roomType.contains(searchQuery, ignoreCase = true) ||
+                    b.bookingAgent.contains(searchQuery, ignoreCase = true) ||
+                    b.bookingSource.contains(searchQuery, ignoreCase = true)
 
             inDateRange && matchesStatus && matchesSearch
         }.sortedWith(
@@ -192,7 +196,8 @@ fun BookingManagementScreen(
                     ) {
                         val statusOptions = listOf(
                             Pair("All", "All"),
-                            Pair("Booked", "Active"),
+                            Pair("Booked", "Confirmed"),
+                            Pair("CheckedIn", "Checked In"),
                             Pair("Completed", "Checked Out"),
                             Pair("Cancelled", "Cancelled")
                         )
@@ -284,11 +289,16 @@ fun BookingManagementScreen(
         }
 
         if (filteredBookings.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.SearchOff, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
-                    Spacer(Modifier.height(8.dp))
-                    Text("No bookings found", color = Color.Gray, fontWeight = FontWeight.Bold)
+            val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
+            if (bookingsLoading) {
+                com.example.staydesk.ui.common.StayDeskLoadingView(message = "Loading bookings...")
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.SearchOff, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
+                        Spacer(Modifier.height(8.dp))
+                        Text("No bookings found", color = Color.Gray, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         } else {
@@ -326,11 +336,16 @@ fun BookingManagementScreen(
                             initialBooking = booking,
                             onDismiss = { showEditDialog = false },
                             onConfirm = { updated ->
-                                val targetHotelId = updated.hotelId.ifBlank { booking.hotelId.ifBlank { com.example.staydesk.data.HotelSession.hotelId.value ?: "Ganga_Homes_001" } }
+                                val targetHotelId = updated.hotelId.ifBlank {
+                                    booking.hotelId.ifBlank {
+                                        com.example.staydesk.data.HotelSession.hotelId.value ?: "Ganga_Homes_001"
+                                    }
+                                }
                                 val bookingKey = updated.id.ifBlank { booking.id }
                                 if (bookingKey.isNotBlank()) {
-                                    com.google.firebase.database.FirebaseDatabase.getInstance().getReference("hotels")
-                                        .child(targetHotelId).child("bookings").child(bookingKey).setValue(updated)
+                                    com.example.staydesk.data.BookingRepository.addBooking(
+                                        updated.copy(id = bookingKey, hotelId = targetHotelId)
+                                    )
                                 }
                                 showEditDialog = false
                             },

@@ -270,4 +270,101 @@ class StayDeskUnitTests {
         assertTrue(hotelB.startsWith("hotel_"))
         assertNotEquals(hotelA, hotelB)
     }
+
+    @Test
+    fun icalChannelMappingAndModelDefaults() {
+        assertEquals("Airbnb", com.example.staydesk.data.RoomRepository.channelDisplayLabel("airbnb"))
+        assertEquals("Booking.com", com.example.staydesk.data.RoomRepository.channelDisplayLabel("bookingCom"))
+        assertEquals("Agoda", com.example.staydesk.data.RoomRepository.channelDisplayLabel("Agoda"))
+        assertEquals("Google Calendar", com.example.staydesk.data.RoomRepository.channelDisplayLabel("googleCalendar"))
+        assertEquals("MakeMyTrip", com.example.staydesk.data.RoomRepository.channelDisplayLabel("mmt"))
+        assertEquals("Direct", com.example.staydesk.data.RoomRepository.channelDisplayLabel("Direct / Walk-in"))
+        assertEquals(0xFFFF5A5FL, com.example.staydesk.data.RoomRepository.channelColorHex("airbnb"))
+        assertEquals(0xFF003580L, com.example.staydesk.data.RoomRepository.channelColorHex("booking.com"))
+        assertEquals(0xFF1976D2L, com.example.staydesk.data.RoomRepository.channelColorHex(""))
+
+        val room = com.example.staydesk.data.model.Room(
+            roomNumber = "101",
+            externalIcalUrls = mapOf("airbnb" to "https://www.airbnb.com/calendar/ical/123.ics")
+        )
+        assertEquals("https://www.airbnb.com/calendar/ical/123.ics", room.externalIcalUrls["airbnb"])
+
+        val directBooking = Booking(guestName = "A")
+        assertFalse(directBooking.isExternalSync)
+        assertEquals("Direct", directBooking.source)
+        assertEquals("", directBooking.externalUid)
+    }
+
+    @Test
+    fun propertyConfig_defaultAgentsIncludesDirectAndBookingCom() {
+        val agents = PropertyConfig.defaultAgents()
+        assertTrue(agents.isNotEmpty())
+        assertTrue(agents.any { it.name == "Direct / Walk-in" && it.isDefault })
+        assertTrue(agents.any { it.name == "Booking.com" && it.category == "OTA" })
+        assertTrue(agents.all { it.id.isNotBlank() && it.name.isNotBlank() })
+    }
+
+    @Test
+    fun channelManagerDefaults_matchesWebChannelsAndBuildsExportUrl() {
+        val channels = com.example.staydesk.screens.ChannelManagerDefaults.OTA_CHANNELS
+        assertEquals(6, channels.size)
+        assertEquals(
+            listOf("booking_com", "makemytrip", "goibibo", "agoda", "airbnb", "expedia"),
+            channels.map { it.key }
+        )
+        val allUrl = com.example.staydesk.screens.ChannelManagerDefaults.buildExportUrl("hotel_1", "tok123")
+        assertTrue(allUrl.contains("hotel=hotel_1"))
+        assertTrue(allUrl.contains("token=tok123"))
+        assertFalse(allUrl.contains("room="))
+
+        val roomUrl = com.example.staydesk.screens.ChannelManagerDefaults.buildExportUrl("hotel_1", "tok123", "cat_101")
+        assertTrue(roomUrl.contains("room=cat_101"))
+    }
+
+    @Test
+    fun financeCalculations_matchesWebInclusiveGstAndSummary() {
+        val booking5 = Booking(
+            id = "b1",
+            roomRent = 2000.0,
+            roomQuantity = 1,
+            checkInDate = 1000L,
+            checkOutDate = 1000L + 2 * 86400000L,
+            totalAmount = 4200.0,
+            advancePaid = 1200.0,
+            gstAmount = 0.0,
+            status = BookingStatus.BOOKED
+        )
+        val bd5 = com.example.staydesk.screens.FinanceCalculations.calculateBookingBreakdown(booking5)
+        assertEquals(5.0, bd5.gstRatePct, 0.01)
+        assertEquals(200.0, bd5.gstAmount, 0.01) // 4200 * 5 / 105 = 200 (strictly included)
+        assertEquals(3000.0, bd5.due, 0.01)
+
+        val booking18 = Booking(
+            id = "b2",
+            roomRent = 10000.0,
+            roomQuantity = 1,
+            checkInDate = 1000L,
+            checkOutDate = 1000L + 86400000L,
+            totalAmount = 11800.0,
+            advancePaid = 11800.0,
+            gstAmount = 0.0,
+            status = BookingStatus.COMPLETED
+        )
+        val cancelled = Booking(id = "b3", totalAmount = 9999.0, status = BookingStatus.CANCELLED)
+
+        val filtered = com.example.staydesk.screens.FinanceCalculations.filterBookingsByRange(
+            listOf(booking5, booking18, cancelled),
+            range = "All Time"
+        )
+        val summary = com.example.staydesk.screens.FinanceCalculations.calculateSummary(filtered)
+        assertEquals(2, summary.count)
+        assertEquals(16000.0, summary.totalRevenue, 0.01)
+        assertEquals(13000.0, summary.totalCollected, 0.01)
+        assertEquals(3000.0, summary.totalPending, 0.01)
+        assertEquals(2000.0, summary.totalGst, 0.01) // 200 + 1800
+
+        val upi = com.example.staydesk.screens.FinanceCalculations.buildUpiPayUri("hotel@okaxis", "Ganga Homes", 500.0)
+        assertTrue(upi.startsWith("upi://pay?pa=hotel%40okaxis"))
+        assertTrue(upi.contains("am=500.00"))
+    }
 }

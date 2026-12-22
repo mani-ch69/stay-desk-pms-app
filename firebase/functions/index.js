@@ -4,12 +4,20 @@ const crypto = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const { HttpsError, onCall, onRequest } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const ical = require('node-ical');
 const {
     bookingsFromValue,
     getRoomAvailableUnits,
     normalizeRoomIdentifier,
     roomCanFitGuests
 } = require('./availability');
+const {
+    buildIcalCalendar,
+    computeExternalSyncDiff,
+    extractVeventsFromParsedIcal,
+    normalizeChannelKey
+} = require('./icalSync');
 
 initializeApp({
     databaseURL: 'https://stay-desk-pms-app-default-rtdb.asia-southeast1.firebasedatabase.app'
@@ -780,32 +788,83 @@ exports.createGuestBooking = onCall({ region: REGION }, async request => {
     };
 });
 
-function formatIcalDateValue(ms) {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Kolkata',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-    }).formatToParts(new Date(ms));
-    const y = parts.find(p => p.type === 'year')?.value || '1970';
-    const m = parts.find(p => p.type === 'month')?.value || '01';
-    const d = parts.find(p => p.type === 'day')?.value || '01';
-    return `${y}${m}${d}`;
-}
+async function runInboundSyncForHotel(hotelId, targetRoomId = '') {
+    const [roomsSnap, bookingsSnap, cmSnap] = await Promise.all([
+        database.ref(`hotels/${hotelId}/rooms`).once('value'),
+        database.ref(`hotels/${hotelId}/bookings`).once('value'),
+        database.ref(`hotels/${hotelId}/channel_manager`).once('value')
+    ]);
+    const roomsObj = roomsSnap.val() || {};
+    const existingBookingsMap = bookingsSnap.val() || {};
+    const cmChannels = cmSnap.val()?.channels || {};
 
-function addDaysToYmdKey(ymd, days) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
-    if (!m) return '';
-    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
-    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
-}
+    let addedTotal = 0;
+    let updatedTotal = 0;
+    let cancelledTotal = 0;
+    let feedsFetched = 0;
+    const errors = [];
+    const bookingUpdates = {};
 
-function escapeIcalText(value) {
-    return String(value ?? '')
-        .replace(/\\/g, '\\\\')
-        .replace(/\r?\n/g, '\\n')
-        .replace(/,/g, '\\,')
-        .replace(/;/g, '\\;');
+    for (const [roomKey, roomObj] of Object.entries(roomsObj)) {
+        if (!roomObj || typeof roomObj !== 'object') continue;
+        const canonicalRoomKey = String(roomObj.roomCategoryId || roomKey);
+        if (targetRoomId && canonicalRoomKey !== targetRoomId && roomKey !== targetRoomId) continue;
+
+        const roomUrls = (roomObj.externalIcalUrls && typeof roomObj.externalIcalUrls === 'object')
+            ? { ...roomObj.externalIcalUrls }
+            : {};
+
+        // Also support property-level channel_manager iCal URLs if no per-room override is present
+        for (const [chKey, chCfg] of Object.entries(cmChannels)) {
+            if (!roomUrls[chKey] && chCfg && typeof chCfg.icalUrl === 'string' && chCfg.icalUrl.trim()) {
+                roomUrls[chKey] = chCfg.icalUrl.trim();
+            }
+        }
+
+        for (const [rawChannelKey, rawUrl] of Object.entries(roomUrls)) {
+            const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+            if (!url || !/^https?:\/\//i.test(url)) continue;
+            const channelKey = normalizeChannelKey(rawChannelKey) || rawChannelKey;
+            try {
+                const parsed = await ical.async.fromURL(url);
+                feedsFetched += 1;
+                const incomingEvents = extractVeventsFromParsedIcal(parsed);
+                const diff = computeExternalSyncDiff({
+                    hotelId,
+                    roomKey: canonicalRoomKey,
+                    roomObj,
+                    channelKey,
+                    existingBookingsMap,
+                    incomingEvents,
+                    nowMs: Date.now()
+                });
+                addedTotal += diff.added;
+                updatedTotal += diff.updated;
+                cancelledTotal += diff.cancelled;
+                Object.entries(diff.updates).forEach(([bkKey, bkVal]) => {
+                    bookingUpdates[bkKey] = bkVal;
+                });
+            } catch (err) {
+                errors.push(`${canonicalRoomKey}/${channelKey}: ${err.message}`);
+            }
+        }
+    }
+
+    if (Object.keys(bookingUpdates).length > 0) {
+        await database.ref(`hotels/${hotelId}/bookings`).update(bookingUpdates);
+    }
+
+    const meta = {
+        lastSyncedAt: Date.now(),
+        feedsFetched,
+        added: addedTotal,
+        updated: updatedTotal,
+        cancelled: cancelledTotal,
+        errors: errors.slice(0, 10),
+        lastStatus: errors.length > 0 ? 'partial_error' : 'ok'
+    };
+    await database.ref(`hotels/${hotelId}/channel_manager/icalSyncMeta`).set(meta);
+    return meta;
 }
 
 function safeTokenEquals(a, b) {
@@ -815,130 +874,95 @@ function safeTokenEquals(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
+/**
+ * Outbound Sync: GET /exportIcal?hotel={hotelId}&token={token}&room={roomId}&channel={optionalExcludeChannel}
+ */
 exports.exportIcal = onRequest({ region: REGION, cors: true }, async (req, res) => {
     try {
-        const hotelId = typeof req.query.hotel === 'string' ? req.query.hotel.trim() : '';
-        const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
-        const roomFilter = typeof req.query.room === 'string' ? req.query.room.trim() : '';
+        const hotelId = String(req.query.hotel || req.query.hotelId || '').trim();
+        const token = String(req.query.token || '').trim();
+        const roomKey = String(req.query.room || req.query.roomId || '').trim();
+        const excludeChannel = String(req.query.channel || '').trim();
 
-        if (!/^[A-Za-z0-9_-]{1,80}$/.test(hotelId) || !token) {
-            res.status(400).send('Invalid hotel or token parameter.');
+        if (!hotelId || !/^[A-Za-z0-9_-]{1,80}$/.test(hotelId)) {
+            res.status(400).send('Invalid hotel ID.');
             return;
         }
-
-        const tokenSnap = await database.ref(`hotels/${hotelId}/channel_manager/icalExportToken`).once('value');
-        const savedToken = tokenSnap.val();
-        if (!savedToken || !safeTokenEquals(token, savedToken)) {
-            res.status(403).send('Invalid or expired iCal export token.');
-            return;
-        }
-
-        const [detailsSnap, roomsSnap, bookingsSnap, calSnap] = await Promise.all([
+        const [tokenSnap, detailsSnap, roomsSnap, bookingsSnap, calSnap] = await Promise.all([
+            database.ref(`hotels/${hotelId}/channel_manager/icalExportToken`).once('value'),
             database.ref(`hotels/${hotelId}/business_details`).once('value'),
             database.ref(`hotels/${hotelId}/rooms`).once('value'),
             database.ref(`hotels/${hotelId}/bookings`).once('value'),
             database.ref(`hotels/${hotelId}/property_config/calendarDates`).once('value')
         ]);
 
+        const storedToken = String(tokenSnap.val() || '').trim();
+        if (!storedToken || !token || !safeTokenEquals(token, storedToken)) {
+            res.status(403).send('Invalid or missing iCal export token.');
+            return;
+        }
+
         const details = detailsSnap.val() || {};
         const roomsObj = roomsSnap.val() || {};
-        const bookings = bookingsFromValue(bookingsSnap.val());
-        const calDates = calSnap.val() || {};
-
-        const normFilter = normalizeRoomIdentifier(roomFilter);
-        const matchingRoom = roomFilter
-            ? Object.entries(roomsObj).map(([k, v]) => ({ ...(v || {}), roomCategoryId: v?.roomCategoryId || k }))
-                .find(r => normalizeRoomIdentifier(r.roomCategoryId) === normFilter || normalizeRoomIdentifier(r.roomType) === normFilter)
-            : null;
-        const calName = matchingRoom
-            ? `${details.hotelName || 'StayDesk'} - ${matchingRoom.roomType || roomFilter}`
-            : `${details.hotelName || 'StayDesk'} - Availability`;
-
-        const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-        const lines = [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:-//StayDesk PMS//iCal Export//EN',
-            'CALSCALE:GREGORIAN',
-            'METHOD:PUBLISH',
-            `X-WR-CALNAME:${escapeIcalText(calName)}`,
-            'X-WR-TIMEZONE:Asia/Kolkata'
-        ];
-
-        const inactiveStatuses = new Set(['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED']);
-
-        bookings.forEach(b => {
-            if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return;
-            const status = String(b?.status || 'BOOKED').trim().toUpperCase();
-            if (inactiveStatuses.has(status)) return;
-
-            if (normFilter) {
-                const catMatch = normalizeRoomIdentifier(b.roomCategoryId) === normFilter;
-                const numMatch = normalizeRoomIdentifier(b.roomNumber) === normFilter;
-                const typeMatch = matchingRoom && normalizeRoomIdentifier(b.roomType) === normalizeRoomIdentifier(matchingRoom.roomType);
-                if (!catMatch && !numMatch && !typeMatch) return;
-            }
-
-            const ciMs = Number(b.checkInDate);
-            const coMs = Number(b.checkOutDate);
-            if (!Number.isFinite(ciMs) || !Number.isFinite(coMs) || coMs <= ciMs) return;
-
-            const startYmd = formatIcalDateValue(ciMs);
-            let endYmd = formatIcalDateValue(coMs);
-            if (endYmd <= startYmd) {
-                endYmd = addDaysToYmdKey(`${startYmd.slice(0, 4)}-${startYmd.slice(4, 6)}-${startYmd.slice(6, 8)}`, 1).replace(/-/g, '');
-            }
-
-            const uid = `${String(b.id || b.bookingNumber || crypto.randomUUID())}@staydesk.local`;
-            const roomLabel = b.roomType || b.roomCategoryId || 'Room';
-            lines.push(
-                'BEGIN:VEVENT',
-                `UID:${escapeIcalText(uid)}`,
-                `DTSTAMP:${dtStamp}`,
-                `DTSTART;VALUE=DATE:${startYmd}`,
-                `DTEND;VALUE=DATE:${endYmd}`,
-                `SUMMARY:${escapeIcalText(normFilter ? 'Reserved' : `Reserved - ${roomLabel}`)}`,
-                'DESCRIPTION:StayDesk Reservation',
-                'STATUS:CONFIRMED',
-                'TRANSP:OPAQUE',
-                'END:VEVENT'
-            );
+        const roomObj = roomKey ? (roomsObj[roomKey] || Object.values(roomsObj).find(r => r && (r.roomCategoryId === roomKey || r.roomNumber === roomKey))) : null;
+        const { ics } = buildIcalCalendar({
+            hotelId,
+            hotelName: details.hotelName || hotelId,
+            roomKey,
+            roomObj,
+            bookings: bookingsFromValue(bookingsSnap.val()),
+            calendarDates: calSnap.val() || {},
+            excludeChannel
         });
 
-        // Include manually closed calendar dates
-        Object.entries(calDates).forEach(([dateKey, dayEntry]) => {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !dayEntry || typeof dayEntry !== 'object') return;
-            const roomKeys = normFilter
-                ? Object.keys(dayEntry).filter(k => normalizeRoomIdentifier(k) === normFilter)
-                : Object.keys(dayEntry);
-            roomKeys.forEach(rk => {
-                const state = dayEntry[rk];
-                const isClosed = state && (state.isClosed === true || state.open === false || state.status === 'closed' || (state.roomsToSell !== undefined && Number(state.roomsToSell) <= 0));
-                if (!isClosed) return;
-                const nextKey = addDaysToYmdKey(dateKey, 1);
-                lines.push(
-                    'BEGIN:VEVENT',
-                    `UID:${escapeIcalText(`closed-${hotelId}-${rk}-${dateKey}@staydesk.local`)}`,
-                    `DTSTAMP:${dtStamp}`,
-                    `DTSTART;VALUE=DATE:${dateKey.replace(/-/g, '')}`,
-                    `DTEND;VALUE=DATE:${nextKey.replace(/-/g, '')}`,
-                    `SUMMARY:${escapeIcalText('Not available (Closed)')}`,
-                    'DESCRIPTION:Blocked in StayDesk Calendar',
-                    'STATUS:CONFIRMED',
-                    'TRANSP:OPAQUE',
-                    'END:VEVENT'
-                );
-            });
-        });
-
-        lines.push('END:VCALENDAR', '');
-        const safeFile = (matchingRoom ? `${hotelId}-${matchingRoom.roomCategoryId}` : hotelId).replace(/[^A-Za-z0-9_-]/g, '_');
+        const safeFile = `${hotelId}${roomKey ? `-${roomKey}` : ''}`.replace(/[^A-Za-z0-9_-]/g, '_');
         res.set('Content-Type', 'text/calendar; charset=utf-8');
         res.set('Content-Disposition', `inline; filename="${safeFile}.ics"`);
-        res.set('Cache-Control', 'no-cache, max-age=300');
-        res.status(200).send(lines.join('\r\n'));
+        res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.status(200).send(ics);
     } catch (err) {
-        console.error('exportIcal failed:', err);
-        res.status(500).send('Failed to generate iCal calendar.');
+        console.error('exportIcal error:', err);
+        res.status(500).send('Failed to generate iCal feed.');
+    }
+});
+
+/**
+ * Manual Inbound Sync Trigger: POST/GET /syncNow?hotel={hotelId}&token={token}&room={optionalRoomId}
+ */
+exports.syncNow = onRequest({ region: REGION, cors: true }, async (req, res) => {
+    try {
+        const hotelId = String(req.query.hotel || req.body?.hotelId || '').trim();
+        const token = String(req.query.token || req.body?.token || '').trim();
+        const roomId = String(req.query.room || req.body?.roomId || '').trim();
+        if (!hotelId || !/^[A-Za-z0-9_-]{1,80}$/.test(hotelId)) {
+            res.status(400).json({ ok: false, error: 'Invalid hotel ID.' });
+            return;
+        }
+        const tokenSnap = await database.ref(`hotels/${hotelId}/channel_manager/icalExportToken`).once('value');
+        const storedToken = String(tokenSnap.val() || '').trim();
+        if (!storedToken || !token || !safeTokenEquals(token, storedToken)) {
+            res.status(403).json({ ok: false, error: 'Unauthorized sync token.' });
+            return;
+        }
+        const meta = await runInboundSyncForHotel(hotelId, roomId);
+        res.status(200).json({ ok: true, ...meta });
+    } catch (err) {
+        console.error('syncNow error:', err);
+        res.status(500).json({ ok: false, error: err.message || 'Sync failed.' });
+    }
+});
+
+/**
+ * Scheduled Inbound Sync Cron Job: runs every 30 minutes across all properties.
+ */
+exports.syncIcalCron = onSchedule({ region: REGION, schedule: 'every 30 minutes' }, async () => {
+    const hotelsSnap = await database.ref('hotels').once('value');
+    const hotelsObj = hotelsSnap.val() || {};
+    for (const hotelId of Object.keys(hotelsObj)) {
+        try {
+            await runInboundSyncForHotel(hotelId);
+        } catch (err) {
+            console.error(`syncIcalCron failed for ${hotelId}:`, err);
+        }
     }
 });

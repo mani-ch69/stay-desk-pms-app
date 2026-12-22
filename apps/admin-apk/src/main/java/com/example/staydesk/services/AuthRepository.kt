@@ -14,7 +14,9 @@ object AuthRepository {
         email: String = ""
     ): String {
         val cleanExisting = existingHotelId?.trim().orEmpty()
-        if (cleanExisting.isNotEmpty()) return cleanExisting
+        if (cleanExisting.isNotEmpty() && !cleanExisting.equals("hotel_default", ignoreCase = true)) {
+            return cleanExisting
+        }
         val cleanUid = uid.trim().replace(Regex("[^A-Za-z0-9_-]"), "")
         if (cleanUid.isNotEmpty()) return "hotel_${cleanUid.take(16)}"
         val cleanEmail = email.trim().lowercase().replace(Regex("[^a-z0-9]"), "_").trim('_')
@@ -246,16 +248,18 @@ object AuthRepository {
         onSuccess: (Map<String, Any>) -> Unit,
         onFailure: (String) -> Unit
     ) {
-        android.util.Log.d("StayDeskAuth", "Attempting login for: $userId")
-        val isEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(userId).matches()
+        val cleanInput = userId.trim()
+        android.util.Log.d("StayDeskAuth", "Attempting login for: $cleanInput")
+        val isEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(cleanInput).matches()
         
         if (isEmail) {
             android.util.Log.d("StayDeskAuth", "Input identified as Email")
-            auth.signInWithEmailAndPassword(userId, pass)
+            auth.signInWithEmailAndPassword(cleanInput, pass)
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
-                        android.util.Log.d("StayDeskAuth", "Firebase Auth successful for email")
-                        fetchAdminData(auth.currentUser?.uid ?: "", userId, onSuccess, onFailure)
+                        val uid = auth.currentUser?.uid ?: ""
+                        android.util.Log.d("StayDeskAuth", "Firebase Auth successful for email (uid=$uid)")
+                        fetchAdminData(uid, auth.currentUser?.email ?: cleanInput, onSuccess, onFailure)
                     } else {
                         val error = task.exception?.message ?: "Login Failed"
                         android.util.Log.e("StayDeskAuth", "Firebase Auth failed: $error")
@@ -299,7 +303,13 @@ object AuthRepository {
                                     auth.signInWithEmailAndPassword(email, pass)
                                         .addOnCompleteListener { task ->
                                             if (task.isSuccessful) {
-                                                onSuccess(staffData)
+                                                val staffHotel = resolveOrGenerateHotelId(
+                                                    staffData["hotelId"]?.toString(),
+                                                    auth.currentUser?.uid ?: staffData["id"]?.toString().orEmpty(),
+                                                    email
+                                                )
+                                                HotelSession.setHotelId(staffHotel)
+                                                onSuccess(staffData + ("hotelId" to staffHotel))
                                             } else {
                                                 onFailure(task.exception?.message ?: "Login Failed")
                                             }
@@ -449,12 +459,17 @@ object AuthRepository {
             return
         }
         db.child(uid).child("hotelId").get().addOnSuccessListener { snap ->
-            val resolved = resolveOrGenerateHotelId(
-                snap.getValue(String::class.java) ?: fallbackHotelId,
-                uid,
-                email
-            )
-            if (!snap.exists() || snap.getValue(String::class.java).isNullOrBlank()) {
+            val serverHotelId = snap.getValue(String::class.java)?.trim().orEmpty()
+            val hasValidServerId = serverHotelId.isNotEmpty() &&
+                !serverHotelId.equals("hotel_default", ignoreCase = true)
+            // Always prefer server hotelId; if missing, generate deterministic hotel_<uid>
+            // (matching Admin HTML exactly) instead of writing a stale local cache ID.
+            val resolved = if (hasValidServerId) {
+                serverHotelId
+            } else {
+                resolveOrGenerateHotelId(null, uid, email)
+            }
+            if (!hasValidServerId && resolved.isNotBlank() && !resolved.equals("hotel_default", ignoreCase = true)) {
                 db.child(uid).child("hotelId").setValue(resolved)
             }
             onResolved(resolved)
@@ -473,10 +488,22 @@ object AuthRepository {
         db.child(uid).get().addOnSuccessListener { snapshot ->
             val data = snapshot.value as? Map<String, Any>
             if (data != null) {
-                val resolvedHotelId = resolveOrGenerateHotelId(data["hotelId"]?.toString(), uid, email)
-                if (data["hotelId"]?.toString().isNullOrBlank()) {
-                    db.child(uid).child("hotelId").setValue(resolvedHotelId)
+                val rawServerHotelId = data["hotelId"]?.toString()?.trim().orEmpty()
+                val resolvedHotelId = resolveOrGenerateHotelId(rawServerHotelId, uid, email)
+                val needsHotelWrite = rawServerHotelId.isBlank() ||
+                    rawServerHotelId.equals("hotel_default", ignoreCase = true) ||
+                    rawServerHotelId != resolvedHotelId
+                val adminPatch = mutableMapOf<String, Any>(
+                    "id" to uid,
+                    "lastLoginAt" to System.currentTimeMillis()
+                )
+                if (needsHotelWrite) adminPatch["hotelId"] = resolvedHotelId
+                if (data["email"]?.toString().isNullOrBlank() && email.isNotBlank()) {
+                    adminPatch["email"] = email
                 }
+                if (data["role"]?.toString().isNullOrBlank()) adminPatch["role"] = "ADMIN"
+                db.child(uid).updateChildren(adminPatch)
+
                 syncHotelAdminLink(
                     resolvedHotelId,
                     uid,
@@ -485,18 +512,22 @@ object AuthRepository {
                     data["phone"]?.toString() ?: ""
                 )
                 com.example.staydesk.data.HotelSession.setHotelId(resolvedHotelId)
-                onSuccess(data + ("hotelId" to resolvedHotelId))
+                onSuccess(data + ("id" to uid) + ("hotelId" to resolvedHotelId))
             } else {
                 val resolvedHotelId = resolveOrGenerateHotelId(null, uid, email)
+                val fallbackName = auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
+                    ?: email.substringBefore("@").ifBlank { "Admin" }
                 val fallbackData = mapOf(
                     "id" to uid,
-                    "name" to "Admin",
+                    "name" to fallbackName,
                     "email" to email,
                     "hotelId" to resolvedHotelId,
-                    "role" to "ADMIN"
+                    "role" to "ADMIN",
+                    "loginType" to "email",
+                    "lastLoginAt" to System.currentTimeMillis()
                 )
-                db.child(uid).setValue(fallbackData)
-                syncHotelAdminLink(resolvedHotelId, uid, "Admin", email, "")
+                db.child(uid).updateChildren(fallbackData)
+                syncHotelAdminLink(resolvedHotelId, uid, fallbackName, email, "")
                 com.example.staydesk.data.HotelSession.setHotelId(resolvedHotelId)
                 onSuccess(fallbackData)
             }

@@ -112,6 +112,10 @@
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                     <span>Rates &amp; Availability</span>
                 </div>
+                <div class="nav-item" data-nav="calendar" onclick="switchTab('calendar')">
+                    <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
+                    <span>Calendar</span>
+                </div>
                 <div class="nav-item" data-nav="reservations" onclick="switchTab('reservations')">
                     <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path></svg>
                     <span>Bookings</span>
@@ -153,71 +157,18 @@
             </div>
             <div class="auth-required-card">
                 <h1 id="auth-required-title">Welcome!</h1>
-                <p id="auth-required-description">Sign in to manage your hotel property.</p>
-                <div class="auth-login-tabs" role="tablist" aria-label="Sign in method">
-                    <button type="button" class="auth-login-tab active" data-auth-tab="login" onclick="switchAuthMode('login')">Email Login</button>
-                    <button type="button" class="auth-login-tab" data-auth-tab="qr" onclick="switchAuthMode('qr')">QR Scan Login</button>
-                </div>
+                <p id="auth-required-description">Sign in with your Google account to manage your hotel property.</p>
                 <div id="auth-page-message" class="auth-page-message hidden" role="status" aria-live="polite" style="margin-bottom:12px;"></div>
                 <div id="auth-login-panel" class="auth-mode-panel">
-                    <button type="button" class="btn auth-google-button" onclick="loginWithGoogle()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; color: #1e293b; font-weight: 700; font-size: 0.88rem; cursor: pointer; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-                        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                    <button type="button" class="btn auth-google-button" onclick="loginWithGoogle()" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; color: #1e293b; font-weight: 700; font-size: 0.92rem; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
+                        <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
                             <path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"></path>
                             <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.41-1.57-5.13-3.74L.97 13.01C2.47 15.98 5.48 18 9 18z"></path>
                             <path fill="#FBBC05" d="M3.87 10.78A5.54 5.54 0 0 1 3.57 9c0-.62.11-1.22.3-1.78L.97 4.99C.35 6.22 0 7.57 0 9s.35 2.78.97 4.01l2.9-2.23z"></path>
                             <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.46 3.44 1.34l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.47 2.02.97 4.99l2.9 2.23C4.59 5.05 6.62 3.58 9 3.58z"></path>
                         </svg>
-                        <span>Sign in with Google</span>
+                        <span>Continue with Google</span>
                     </button>
-
-                    <div class="auth-divider" style="display: flex; align-items: center; text-align: center; margin: 14px 0; color: #94a3b8; font-size: 0.75rem; font-weight: 600;">
-                        <span style="flex:1; border-bottom: 1px solid #e2e8f0;"></span>
-                        <span style="padding: 0 10px;">OR EMAIL</span>
-                        <span style="flex:1; border-bottom: 1px solid #e2e8f0;"></span>
-                    </div>
-
-                    <form class="auth-form" onsubmit="loginWithEmail(event)">
-                        <label for="login-email">Email</label>
-                        <input id="login-email" type="email" autocomplete="username" placeholder="Enter your email" required>
-                        <div class="auth-password-label-row">
-                            <label for="login-password">Password</label>
-                            <button type="button" class="auth-forgot-link" onclick="sendForgotPassword()">Forgot password?</button>
-                        </div>
-                        <div class="auth-password-wrap">
-                            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-                            <button type="button" class="auth-pw-toggle" onclick="togglePasswordVisibility('login-password', this)" aria-label="Show password">Show</button>
-                        </div>
-                        <button class="btn btn-primary auth-submit-button" type="submit">Log in</button>
-                    </form>
-                    <p class="auth-mode-switch">Don’t have an account? <button type="button" onclick="switchAuthMode('signup')">Create account</button></p>
-                </div>
-                <div id="auth-qr-panel" class="auth-mode-panel hidden">
-                    <div class="auth-qr-card">
-                        <div id="auth-qr-box" class="auth-qr-box" aria-label="QR Code for Admin App Login">
-                            <span class="auth-qr-loading">Generating QR code…</span>
-                        </div>
-                        <p id="auth-qr-status" class="auth-qr-status" role="status" aria-live="polite">Waiting for StayDesk Admin App scan…</p>
-                        <ol class="auth-qr-steps">
-                            <li>Open <strong>StayDesk Admin App</strong> on your phone</li>
-                            <li>Open <strong>Menu → Link Admin Web</strong></li>
-                            <li>Point camera at this QR code to log in</li>
-                        </ol>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="refreshQrLoginSession()">Refresh QR Code</button>
-                    </div>
-                </div>
-                <div id="auth-signup-panel" class="auth-mode-panel hidden">
-                    <form class="auth-form" onsubmit="createAccountWithEmail(event)">
-                        <label for="signup-name">Admin Full Name</label>
-                        <input id="signup-name" type="text" autocomplete="name" maxlength="100" placeholder="Enter your name" required>
-                        <label for="signup-email">Email</label>
-                        <input id="signup-email" type="email" autocomplete="email" placeholder="Enter your email" required>
-                        <label for="signup-password">Password</label>
-                        <input id="signup-password" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" required>
-                        <label for="signup-confirm-password">Confirm password</label>
-                        <input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter password" required>
-                        <button class="btn btn-primary auth-submit-button" type="submit">Create account</button>
-                    </form>
-                    <p class="auth-mode-switch">Already have an account? <button type="button" onclick="switchAuthMode('login')">Log in</button></p>
                 </div>
             </div>
         </div>
@@ -426,7 +377,7 @@
                                     <span class="apk-qa-circle is-blue">+</span>
                                     <span>New Booking</span>
                                 </button>
-                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('pms-grid')">
+                                <button type="button" class="apk-quick-action-btn" onclick="switchTab('calendar')">
                                     <span class="apk-qa-circle is-indigo">📅</span>
                                     <span>Calendar</span>
                                 </button>
@@ -495,6 +446,7 @@
                         <p>Export your StayDesk bookings &amp; closed dates as an <code>.ics</code> link for Airbnb, Booking.com, Agoda, MakeMyTrip, or Google Calendar.</p>
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline btn-sm" id="cm-ical-sync-now-btn" onclick="triggerIcalSyncNow('')">↻ Sync Now</button>
                         <button type="button" class="btn btn-outline btn-sm" onclick="regenerateIcalExportToken()">Regenerate Link</button>
                         <button type="button" class="btn btn-primary btn-sm" onclick="downloadIcalExport('')">Download All (.ics)</button>
                     </div>
@@ -506,6 +458,7 @@
                         <button type="button" class="btn btn-primary btn-sm" onclick="copyIcalExportUrl('')">Copy Link</button>
                     </div>
                     <small id="cm-ical-export-status" class="cm-ical-status" role="status" aria-live="polite"></small>
+                    <small id="cm-ical-sync-status" class="cm-ical-status" role="status" aria-live="polite" style="display:block; margin-top:4px; color:#475569;"></small>
 
                     <div class="ledger-table-wrap" style="margin-top: 14px;">
                         <table class="table-reservations ledger-table">
@@ -522,8 +475,21 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(148,163,184,0.28);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                            <div>
+                                <h3 style="margin:0; font-size:1rem;">Per-Room Inbound iCal Sync (Import from OTAs)</h3>
+                                <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-muted);">Paste external <code>.ics</code> links from Airbnb, Booking.com, Agoda, Google Calendar, or MakeMyTrip per room to block double bookings automatically every 30 min (or click <strong>Sync Now</strong>).</p>
+                            </div>
+                        </div>
+                        <div id="cm-room-ical-imports-container" style="display:grid; gap:12px;">
+                            <div class="ledger-empty-state">Add rooms to configure inbound iCal URLs.</div>
+                        </div>
+                    </div>
+
                     <p class="cm-ical-note">
-                        <strong>How to use:</strong> Click <strong>Copy Link</strong> and paste into your OTA → <em>Calendar Sync / Import Calendar</em>. Active reservations and closed calendar dates are included automatically (guest phone/email/price are kept private). For instant offline backup, click <strong>Download .ics</strong>.
+                        <strong>How to use:</strong> Click <strong>Copy Link</strong> and paste into your OTA → <em>Calendar Sync / Import Calendar</em>. Active Direct bookings and closed calendar dates are exported (external synced bookings are excluded automatically to prevent sync loops; guest phone/email/price stay private). For instant offline backup, click <strong>Download .ics</strong>.
                     </p>
                 </div>
             </div>
@@ -2004,7 +1970,7 @@
     <div id="add-room-modal" class="modal-overlay hidden">
         <div class="modal-container">
             <div class="modal-header">
-                <h2 id="add-room-modal-title">Room details</h2>
+                <h2 id="add-room-modal-title">Create a new room</h2>
                 <button id="close-add-room-modal" type="button" class="modal-close" onclick="closeAddRoomModal()" aria-label="Close room details">×</button>
             </div>
             <div class="modal-content" id="add-room-form-container"></div>
@@ -2318,7 +2284,7 @@
     <!-- Floating Inline Quick Toast -->
     <div id="ra-toast" class="ra-toast hidden" role="status" aria-live="polite"></div>
 
-    <script type="module" src="../js/admin_main.js?v=rates-suite-50"></script>
+    <script type="module" src="../js/admin_main.js?v=rates-suite-54"></script>
 </body>
 
 </html>

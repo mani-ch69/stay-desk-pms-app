@@ -182,7 +182,7 @@ fun PricingPerGuestScreen(
                             .putFloat("pricePct_$selectedRoomType", updatedPct.toFloat())
                             .commit()
 
-                        Toast.makeText(context, "Pricing rules saved: ₹ ${updatedPrice.toInt()} Base Rate!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Pricing rules saved: ₹ ${updatedPrice.toInt()} Standard Rate!", Toast.LENGTH_SHORT).show()
                     }
                 )
             } else {
@@ -356,7 +356,7 @@ fun PricingDetailArea(
                                     basePrice = input
                                 }
                             },
-                            label = { Text("Base Rate", fontWeight = FontWeight.Bold) },
+                            label = { Text("Standard Rate", fontWeight = FontWeight.Bold) },
                             placeholder = { Text("e.g. 2000", fontSize = 13.sp) },
                             prefix = { Text("₹ ", fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) },
                             singleLine = true,
@@ -451,7 +451,7 @@ fun PricingDetailArea(
                             i == currentBase -> {
                                 PricingRow(
                                     occupancy = "$i ${if (i > 1) "Guests" else "Guest"}",
-                                    label = "Normal Base Price (Set above)",
+                                    label = "Standard Price (Set above)",
                                     defaultValue = "",
                                     calcPriceText = "₹ ${basePriceNum.toInt()} / night",
                                     isSwitchOn = null,

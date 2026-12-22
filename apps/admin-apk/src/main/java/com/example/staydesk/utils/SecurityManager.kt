@@ -133,6 +133,8 @@ class SecurityManager(context: Context) {
             .remove(KEY_USER_NAME)
             .remove(KEY_USER_PHOTO)
             .remove(KEY_USER_PHONE)
+            .remove(KEY_USER_ROLE)
+            .remove(KEY_HOTEL_ID)
             .remove(KEY_USER_UID)
             .apply()
     }

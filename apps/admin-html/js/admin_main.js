@@ -20,7 +20,7 @@ import {
     renderGuestLedger,
     renderRoomDetails,
     getNoShowEligibility
-} from './components/adminUI.js?v=rates-suite-47';
+} from './components/adminUI.js?v=rates-suite-48';
 import {
     DEFAULT_TAX_SETTINGS,
     calculateBookingAmounts,
@@ -54,6 +54,7 @@ let financeLastQrDataUrl = '';
 let activeBookingActionId = null;
 let editingRoomCategoryId = null;
 let activeFirebaseUserId = null;
+let activeSyncedHotelId = null;
 let hotelSetupUserId = null;
 let hotelSetupRequestInProgress = false;
 let hotelSetupComplete = false;
@@ -157,6 +158,7 @@ function getVisibleAdminEmail(user, adminProfile = null, qrSession = getStoredQr
 
 function startQrLoginSession() {
     stopQrLoginListener();
+    return;
     qrLoginInProgress = false;
 
     const sessionId = `qr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -308,7 +310,7 @@ async function resolveAdminSession(user) {
         }
     }
 
-    setActiveHotelId(hotelId, false);
+    setActiveHotelId(hotelId, true);
     const loginName = resolveLoginName(user, profile);
     updateHeaderIdentity(user, loginName, hotelId, hotelSetupDetails);
     updateProfileMenu(user);
@@ -341,6 +343,7 @@ async function resolveAdminSession(user) {
 function showAuthRequiredView(message = '', isError = false) {
     stopRealtimeSync();
     activeFirebaseUserId = null;
+    activeSyncedHotelId = null;
     currentAdminProfile = null;
     resetHotelSetupState();
     setActiveHotelId(null, true);
@@ -545,9 +548,10 @@ function showDashboardForUser(user) {
     applyTaxSettingsFromDetails(hotelSetupDetails);
     updatePropertySetupCard();
 
-    if (activeFirebaseUserId !== user.uid) {
+    if (activeFirebaseUserId !== user.uid || activeSyncedHotelId !== hotelId) {
         stopRealtimeSync();
         activeFirebaseUserId = user.uid;
+        activeSyncedHotelId = hotelId;
         startRealtimeSync();
     }
 }
@@ -939,7 +943,13 @@ async function findAdminProfile(user) {
             }
             : uidProfile;
     }
-    if (uidProfile?.phone && uidProfile?.hotelId) return uidProfile;
+    // Always trust this UID's own valid hotelId first (matches Android APK AuthRepository).
+    // Previously requiring `uidProfile.phone` caused Email/Password accounts without a phone
+    // to fall through to an arbitrary email query and pick a different UID's hotelId.
+    const ownHotelId = typeof uidProfile?.hotelId === 'string' ? uidProfile.hotelId.trim() : '';
+    if (ownHotelId && ownHotelId.toLowerCase() !== 'hotel_default') {
+        return uidProfile;
+    }
     if (!user.email) return uidProfile;
 
     try {
@@ -954,7 +964,9 @@ async function findAdminProfile(user) {
                 emailProfile = child.val();
                 return true;
             });
-            if (emailProfile) return emailProfile;
+            if (emailProfile && emailProfile.hotelId && emailProfile.hotelId !== 'hotel_default') {
+                return { ...(uidProfile || {}), ...emailProfile, id: user.uid };
+            }
         }
     } catch (err) {
         console.warn('Read admin profile by email query failed:', err);
@@ -1519,6 +1531,15 @@ const OTA_CHANNELS = [
 ];
 
 const ICAL_EXPORT_ENDPOINT = 'https://asia-southeast1-stay-desk-pms-app.cloudfunctions.net/exportIcal';
+const ICAL_SYNC_ENDPOINT = 'https://asia-southeast1-stay-desk-pms-app.cloudfunctions.net/syncNow';
+const ROOM_ICAL_CHANNELS = [
+    { key: 'airbnb', label: 'Airbnb', color: '#FF5A5F' },
+    { key: 'bookingCom', label: 'Booking.com', color: '#003580' },
+    { key: 'agoda', label: 'Agoda', color: '#5392F9' },
+    { key: 'googleCalendar', label: 'Google Calendar', color: '#0F9D58' },
+    { key: 'makeMyTrip', label: 'MakeMyTrip', color: '#E7352B' },
+    { key: 'other', label: 'Other (.ics)', color: '#64748B' }
+];
 let icalTokenInitInProgress = false;
 
 function generateIcalToken() {
@@ -1589,6 +1610,8 @@ function getIcalEventsForRoom(roomFilterId = '') {
 
     (allBookings || []).forEach(b => {
         if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return;
+        // Loop prevention: do not export bookings imported from external iCal channels
+        if (b?.isExternalSync === true) return;
         const st = String(b?.status || 'BOOKED').trim().toUpperCase();
         if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st)) return;
 
@@ -1688,6 +1711,27 @@ function renderIcalExportSection() {
         allInput.value = allUrl || (hotelId ? 'Sign in to generate your private iCal link' : '—');
     }
 
+    const syncStatusEl = document.getElementById('cm-ical-sync-status');
+    const syncMeta = channelManagerConfig?.icalSyncMeta;
+    if (syncStatusEl) {
+        if (syncMeta?.lastSyncedAt) {
+            const when = new Date(Number(syncMeta.lastSyncedAt)).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            const errSuffix = Array.isArray(syncMeta.errors) && syncMeta.errors.length > 0
+                ? ` · ${syncMeta.errors.length} error(s)`
+                : '';
+            syncStatusEl.textContent = `Last auto/manual sync: ${when} · ${syncMeta.feedsFetched || 0} feed(s) · +${syncMeta.added || 0} added, ${syncMeta.updated || 0} updated, ${syncMeta.cancelled || 0} cancelled${errSuffix}`;
+            syncStatusEl.classList.toggle('is-error', syncMeta.lastStatus === 'partial_error');
+        } else {
+            syncStatusEl.textContent = 'Auto-sync runs every 30 minutes once Cloud Functions are deployed.';
+            syncStatusEl.classList.remove('is-error');
+        }
+    }
+
     if (tbody) {
         if (allRooms.length === 0) {
             tbody.innerHTML = `<tr><td colspan="4" class="ledger-empty-state">Add rooms to generate per-room iCal export links.</td></tr>`;
@@ -1709,6 +1753,54 @@ function renderIcalExportSection() {
                             </div>
                         </td>
                     </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    const importsContainer = document.getElementById('cm-room-ical-imports-container');
+    if (importsContainer) {
+        if (allRooms.length === 0) {
+            importsContainer.innerHTML = `<div class="ledger-empty-state">Add rooms to configure inbound iCal URLs.</div>`;
+        } else {
+            importsContainer.innerHTML = allRooms.map(r => {
+                const catId = getRoomCategoryId(r);
+                const catEsc = esc(catId);
+                const safeDomId = String(catId).replace(/[^A-Za-z0-9_-]/g, '_');
+                const extUrls = (r.externalIcalUrls && typeof r.externalIcalUrls === 'object') ? r.externalIcalUrls : {};
+                const configuredRows = Object.entries(extUrls)
+                    .filter(([, u]) => typeof u === 'string' && u.trim())
+                    .map(([chKey, u]) => {
+                        const meta = ROOM_ICAL_CHANNELS.find(c => c.key === chKey) || { key: chKey, label: chKey, color: '#64748B' };
+                        return `
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; border-radius:8px; background:rgba(241,245,249,0.75); border:1px solid rgba(148,163,184,0.22);">
+                                <span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; color:#fff; background:${meta.color};">${esc(meta.label)}</span>
+                                <input id="cm-room-ical-${safeDomId}-${esc(chKey)}" type="url" class="form-input-text cm-ical-url-input cm-ical-url-input-sm" style="flex:1; min-width:200px;" value="${esc(u)}" placeholder="https://...">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="saveRoomExternalIcalUrl('${catEsc}', '${esc(chKey)}', 'cm-room-ical-${safeDomId}-${esc(chKey)}')">Update</button>
+                                <button type="button" class="btn btn-outline btn-sm" style="color:#b91c1c; border-color:#fecaca;" onclick="deleteRoomExternalIcalUrl('${catEsc}', '${esc(chKey)}')">Delete</button>
+                            </div>
+                        `;
+                    }).join('');
+
+                const channelOpts = ROOM_ICAL_CHANNELS.map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+                const roomLabel = r.roomNumber ? `Room ${r.roomNumber} · ${r.roomType || 'Standard Room'}` : (r.roomType || catId);
+                return `
+                    <div class="apk-glass-panel" style="padding:12px 14px; border-radius:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <strong>${esc(roomLabel)}</strong>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="triggerIcalSyncNow('${catEsc}')">↻ Sync Room</button>
+                        </div>
+                        <div style="display:grid; gap:6px; margin-bottom:10px;">
+                            ${configuredRows || '<small style="color:var(--text-muted);">No external iCal links added for this room yet.</small>'}
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <select id="cm-add-ch-${safeDomId}" class="form-input-text" style="width:auto; min-width:155px;">
+                                ${channelOpts}
+                            </select>
+                            <input id="cm-add-url-${safeDomId}" type="url" class="form-input-text" style="flex:1; min-width:220px;" placeholder="Paste .ics calendar URL from OTA...">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addRoomExternalIcalUrl('${catEsc}', 'cm-add-ch-${safeDomId}', 'cm-add-url-${safeDomId}')">+ Add Link</button>
+                        </div>
+                    </div>
                 `;
             }).join('');
         }
@@ -1913,19 +2005,83 @@ function startRealtimeSync() {
 
     // Rooms
     watchRealtime(db.ref(`hotels/${hotelId}/rooms`), snap => {
-        allRooms = [];
+        const nextRooms = [];
         if (snap.exists()) {
-            snap.forEach(c => allRooms.push({ ...c.val(), roomCategoryId: c.val().roomCategoryId || c.key }));
+            snap.forEach(c => {
+                const raw = c.val() || {};
+                const key = String(c.key || '').trim();
+                if (!key) return;
+                nextRooms.push({
+                    ...raw,
+                    roomCategoryId: raw.roomCategoryId || raw.roomNumber || key,
+                    roomNumber: raw.roomNumber || raw.roomCategoryId || key,
+                    roomType: raw.roomType || `Room ${raw.roomNumber || key}`,
+                    basePrice: Number(raw.basePrice ?? raw.price ?? 1500),
+                    totalUnits: Math.max(1, Number(raw.totalUnits) || 1),
+                    isAvailable: raw.isAvailable !== false
+                });
+            });
+        }
+        allRooms = nextRooms;
+
+        // Always update Room Details immediately first so no secondary widget error can hide rooms
+        try {
+            renderRoomDetails(allRooms, document.getElementById('room-details-container'));
+        } catch (err) {
+            console.error('renderRoomDetails failed:', err);
         }
 
-        renderRoomDetails(allRooms, document.getElementById('room-details-container'));
-        renderMonthlyCalendar();
-        renderDashboardStats(allBookings, allRooms);
-        renderDashboardFeed();
-        renderChannelManager();
-        syncRatesToolsUI();
-        populateRoomSelectModal();
+        // Re-link any APK bookings missing roomCategoryId once rooms load
+        if (allBookings.length > 0 && allRooms.length > 0) {
+            try {
+                allBookings = allBookings.map(b => normalizeIncomingBooking(b));
+            } catch (err) {
+                console.warn('Re-link bookings warning:', err);
+            }
+        }
+
+        const safeRun = (label, fn) => {
+            try { fn(); } catch (err) { console.error(`${label} failed:`, err); }
+        };
+        safeRun('renderMonthlyCalendar', () => renderMonthlyCalendar());
+        safeRun('renderDashboardStats', () => renderDashboardStats(allBookings, allRooms));
+        safeRun('renderDashboardFeed', () => renderDashboardFeed());
+        safeRun('renderChannelManager', () => renderChannelManager());
+        safeRun('syncRatesToolsUI', () => syncRatesToolsUI());
+        safeRun('populateRoomSelectModal', () => populateRoomSelectModal());
+        safeRun('applyReservationFilters', () => applyReservationFilters());
+        safeRun('filterGuestLedger', () => filterGuestLedger());
+    }, error => {
+        console.error('Rooms realtime sync failed:', error);
+        setRoomFormStatus(`Could not sync rooms: ${error.message}`, true);
     });
+
+    function normalizeIncomingBooking(val, fallbackKey = '') {
+        const matchedRoom = allRooms.find(r =>
+            (val.roomCategoryId && (r.roomCategoryId === val.roomCategoryId || r.roomNumber === val.roomCategoryId)) ||
+            (val.roomNumber && (r.roomNumber === val.roomNumber || r.roomCategoryId === val.roomNumber)) ||
+            (val.roomType && String(r.roomType || '').toLowerCase() === String(val.roomType || '').toLowerCase())
+        );
+        const resolvedCategoryId = val.roomCategoryId || matchedRoom?.roomCategoryId || val.roomNumber || '';
+        const resolvedRoomType = val.roomType || matchedRoom?.roomType || (val.roomNumber ? `Room ${val.roomNumber}` : 'Standard Room');
+        const resolvedStatus = String(val.status || 'BOOKED').toUpperCase();
+        const checkIn = Number(val.checkInDate) || Date.parse(val.checkInDate || '') || 0;
+        const checkOut = Number(val.checkOutDate) || Date.parse(val.checkOutDate || '') || 0;
+        const ts = Number(val.timestamp) || Date.parse(val.timestamp || '') || Date.now();
+        return {
+            ...val,
+            id: val.id || fallbackKey,
+            roomCategoryId: resolvedCategoryId,
+            roomType: resolvedRoomType,
+            roomQuantity: Math.max(1, Number(val.roomQuantity) || 1),
+            checkInDate: Number.isFinite(checkIn) ? checkIn : 0,
+            checkOutDate: Number.isFinite(checkOut) ? checkOut : 0,
+            totalAmount: Number(val.totalAmount) || 0,
+            advancePaid: Number(val.advancePaid) || 0,
+            status: resolvedStatus,
+            timestamp: Number.isFinite(ts) ? ts : Date.now()
+        };
+    }
 
     // Bookings
     watchRealtime(db.ref(`hotels/${hotelId}/bookings`), snap => {
@@ -1934,7 +2090,7 @@ function startRealtimeSync() {
             snap.forEach(c => {
                 const val = c.val();
                 if (val && typeof val === 'object') {
-                    allBookings.push({ ...val, id: val.id || c.key });
+                    allBookings.push(normalizeIncomingBooking(val, c.key));
                 }
             });
         }
@@ -3299,43 +3455,17 @@ function makeRoomCategoryId(roomType) {
 }
 
 function bindGlobalFunctions() {
-    window.switchAuthMode = mode => {
-        const isSignup = mode === 'signup';
-        const isQr = mode === 'qr';
-        const isLogin = mode === 'login' || (!isSignup && !isQr);
-
-        document.getElementById('auth-login-panel')?.classList.toggle('hidden', !isLogin);
-        document.getElementById('auth-qr-panel')?.classList.toggle('hidden', !isQr);
-        document.getElementById('auth-signup-panel')?.classList.toggle('hidden', !isSignup);
-
-        document.querySelectorAll('.auth-login-tab').forEach(btn => {
-            const activeTab = isQr ? 'qr' : isSignup ? 'signup' : 'login';
-            btn.classList.toggle('active', btn.dataset.authTab === activeTab);
-        });
-
+    window.switchAuthMode = () => {
         const title = document.getElementById('auth-required-title');
         const description = document.getElementById('auth-required-description');
-        if (title) {
-            title.textContent = isSignup
-                ? 'Create your Stay Desk account'
-                : isQr
-                    ? 'Scan QR to Log in'
-                    : 'Welcome!';
-        }
-        if (description) {
-            description.textContent = isSignup
-                ? 'Create an account with your email and password.'
-                : isQr
-                    ? 'Link your browser securely using the StayDesk Admin mobile app.'
-                    : 'Sign in to manage your hotel property.';
-        }
+        if (title) title.textContent = 'Welcome!';
+        if (description) description.textContent = 'Sign in with your Google account to manage your hotel property.';
         showProfileAuthMessage('');
-        if (isQr) startQrLoginSession();
-        else stopQrLoginListener();
+        stopQrLoginListener();
     };
 
     window.refreshQrLoginSession = () => {
-        startQrLoginSession();
+        stopQrLoginListener();
     };
 
     window.loginWithGoogle = async () => {
@@ -3391,7 +3521,35 @@ function bindGlobalFunctions() {
             if (auth.currentUser?.isAnonymous) {
                 await auth.signOut().catch(() => {});
             }
-            await signInWithEmail(email, password);
+            const cred = await signInWithEmail(email, password);
+            const user = cred?.user;
+            if (user) {
+                let existingHotelId = null;
+                let existingName = '';
+                try {
+                    const snap = await db.ref(`admins/${user.uid}`).once('value');
+                    const val = snap.val() || {};
+                    existingHotelId = val.hotelId || null;
+                    existingName = val.name || '';
+                } catch (_) { /* ignore */ }
+                const resolvedId = resolveOrGenerateHotelId(existingHotelId, user.uid, user.email || email);
+                setActiveHotelId(resolvedId, true);
+                const resolvedName = existingName || user.displayName || email.split('@')[0] || 'Admin';
+                await db.ref(`admins/${user.uid}`).update({
+                    id: user.uid,
+                    name: resolvedName,
+                    email: user.email || email,
+                    hotelId: resolvedId,
+                    role: 'ADMIN',
+                    loginType: 'email',
+                    lastLoginAt: Date.now()
+                }).catch(() => {});
+                // Force re-sync if hotelId resolved after initial auth listener
+                if (activeSyncedHotelId !== resolvedId) {
+                    activeFirebaseUserId = null;
+                    void continueAfterPhoneVerification(user);
+                }
+            }
             showProfileAuthMessage('');
         } catch (error) {
             console.error('Email Sign-In Error:', error);
@@ -3472,14 +3630,21 @@ function bindGlobalFunctions() {
                     } catch (_) { /* optional */ }
                 }
                 const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
+                setActiveHotelId(resolvedId, true);
                 await db.ref(`admins/${cred.user.uid}`).update({
                     id: cred.user.uid,
                     name: name || email.split('@')[0],
                     email,
                     hotelId: resolvedId,
                     role: 'ADMIN',
-                    createdAt: Date.now()
+                    loginType: 'email',
+                    createdAt: Date.now(),
+                    lastLoginAt: Date.now()
                 });
+                if (activeSyncedHotelId !== resolvedId) {
+                    activeFirebaseUserId = null;
+                    void continueAfterPhoneVerification(cred.user);
+                }
             }
             showProfileAuthMessage('');
         } catch (error) {
@@ -3867,6 +4032,10 @@ function bindGlobalFunctions() {
             window.switchRatesTool(activeRatesTool || 'calendar');
             return;
         }
+        if (tabId === 'calendar') {
+            window.switchRatesTool('calendar');
+            return;
+        }
         if (tabId === 'profile') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
             document.getElementById('tab-profile')?.classList.remove('hidden');
@@ -4105,6 +4274,91 @@ function bindGlobalFunctions() {
     function roomFilterOrEmpty(v) {
         return String(v || '').trim();
     }
+
+    window.saveRoomExternalIcalUrl = async (roomCategoryId, channelKey, inputId) => {
+        const hotelId = getHotelId();
+        const url = document.getElementById(inputId)?.value.trim() || '';
+        if (!url || !/^https?:\/\//i.test(url)) {
+            alert('Please enter a valid http(s) .ics calendar URL.');
+            return;
+        }
+        try {
+            await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}/externalIcalUrls/${channelKey}`).set(url);
+            const room = allRooms.find(r => getRoomCategoryId(r) === roomCategoryId);
+            if (room) {
+                room.externalIcalUrls = { ...(room.externalIcalUrls || {}), [channelKey]: url };
+            }
+            renderIcalExportSection();
+            const statusEl = document.getElementById('cm-ical-export-status');
+            if (statusEl) {
+                statusEl.textContent = `Saved ${channelKey} iCal link for ${roomCategoryId}.`;
+                statusEl.classList.remove('is-error');
+            }
+        } catch (err) {
+            alert(`Could not save iCal URL: ${err.message}`);
+        }
+    };
+
+    window.addRoomExternalIcalUrl = async (roomCategoryId, selectId, inputId) => {
+        const channelKey = document.getElementById(selectId)?.value.trim() || 'other';
+        await window.saveRoomExternalIcalUrl(roomCategoryId, channelKey, inputId);
+    };
+
+    window.deleteRoomExternalIcalUrl = async (roomCategoryId, channelKey) => {
+        const hotelId = getHotelId();
+        if (!confirm(`Remove ${channelKey} iCal link for ${roomCategoryId}?`)) return;
+        try {
+            await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}/externalIcalUrls/${channelKey}`).remove();
+            const room = allRooms.find(r => getRoomCategoryId(r) === roomCategoryId);
+            if (room && room.externalIcalUrls) {
+                delete room.externalIcalUrls[channelKey];
+            }
+            renderIcalExportSection();
+        } catch (err) {
+            alert(`Could not delete iCal URL: ${err.message}`);
+        }
+    };
+
+    window.triggerIcalSyncNow = async (roomCategoryId = '') => {
+        const hotelId = getHotelId();
+        const statusEl = document.getElementById('cm-ical-sync-status');
+        const btn = document.getElementById('cm-ical-sync-now-btn');
+        if (!hotelId) return;
+        const token = await ensureIcalExportToken(false);
+        if (!token) {
+            if (statusEl) {
+                statusEl.textContent = 'Sign in and generate an iCal token before syncing.';
+                statusEl.classList.add('is-error');
+            }
+            return;
+        }
+        if (btn) btn.disabled = true;
+        if (statusEl) {
+            statusEl.textContent = roomCategoryId ? `Syncing ${roomCategoryId}...` : 'Syncing all room iCal feeds...';
+            statusEl.classList.remove('is-error');
+        }
+        try {
+            const params = new URLSearchParams({ hotel: hotelId, token });
+            if (roomCategoryId) params.set('room', roomCategoryId);
+            const resp = await fetch(`${ICAL_SYNC_ENDPOINT}?${params.toString()}`, { method: 'POST' });
+            const json = await resp.json().catch(() => ({}));
+            if (!resp.ok || json.ok === false) {
+                throw new Error(json.error || `HTTP ${resp.status}`);
+            }
+            channelManagerConfig = {
+                ...(channelManagerConfig || {}),
+                icalSyncMeta: json
+            };
+            renderIcalExportSection();
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = `Sync failed: ${err.message} (Deploy Cloud Functions to enable live server sync.)`;
+                statusEl.classList.add('is-error');
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
 
     window.saveChannelConfig = async (channelKey) => {
         const hotelId = getHotelId();
@@ -4389,6 +4643,9 @@ function bindGlobalFunctions() {
 
         document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
         document.querySelectorAll('[data-nav="pms-grid"]').forEach(i => i.classList.add('active'));
+        if (activeRatesTool === 'calendar') {
+            document.querySelectorAll('[data-nav="calendar"]').forEach(i => i.classList.add('active'));
+        }
     };
 
     window.openManualBooking = () => {
@@ -5010,7 +5267,7 @@ function bindGlobalFunctions() {
         const modalTitleEl = document.getElementById('add-room-modal-title');
         const saveBtnEl = document.getElementById('save-new-room-button');
         if (modalTitleEl) {
-            modalTitleEl.textContent = existingRoom ? `Edit room: ${existingRoom.roomType || 'Room'}` : 'Room details';
+            modalTitleEl.textContent = existingRoom ? `Edit room: ${existingRoom.roomType || 'Room'}` : 'Create a new room';
         }
         if (saveBtnEl) {
             saveBtnEl.textContent = existingRoom ? 'Update Room' : 'Save Room';
@@ -5233,18 +5490,29 @@ function bindGlobalFunctions() {
             ? allRooms.find(room => getRoomCategoryId(room) === editingRoomCategoryId)
             : null;
         const baseCategoryId = makeRoomCategoryId(roomType);
-        const roomCategoryId = editingRoomCategoryId || (
-            allRooms.some(room => getRoomCategoryId(room) === baseCategoryId)
-                ? `${baseCategoryId}-${Date.now().toString(36)}`
-                : baseCategoryId
-        );
+        let roomCategoryId = editingRoomCategoryId || baseCategoryId;
+        const hotelId = getHotelId();
+
+        // Check both local state and live server keys to prevent overwriting an existing room
+        if (!editingRoomCategoryId) {
+            const existingLocalIds = new Set(allRooms.map(room => getRoomCategoryId(room)));
+            if (existingLocalIds.has(roomCategoryId)) {
+                roomCategoryId = `${baseCategoryId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+            } else {
+                try {
+                    const liveSnap = await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).once('value');
+                    if (liveSnap.exists()) {
+                        roomCategoryId = `${baseCategoryId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+                    }
+                } catch (_) { /* ignore check failure; write proceeds */ }
+            }
+        }
 
         const saveButton = document.getElementById('save-new-room-button');
         const closeButton = document.getElementById('close-add-room-modal');
         if (saveButton) saveButton.disabled = true;
         if (closeButton) closeButton.disabled = true;
 
-        const hotelId = getHotelId();
         const amenities = normalizeRoomAmenities(Object.fromEntries(
             ROOM_AMENITIES.map(amenity => [
                 amenity.id,
@@ -5254,7 +5522,7 @@ function bindGlobalFunctions() {
 
         try {
             const bedType = bedArrangements.map(bed => `${bed.count} x ${bed.type}`).join(' + ');
-            const roomObj = {
+            const rawRoomObj = {
                 ...(existingRoom || {}),
                 roomCategoryId,
                 roomType,
@@ -5274,9 +5542,42 @@ function bindGlobalFunctions() {
                 roomSize,
                 amenities
             };
+            // Remove any undefined values so Firebase set() never rejects the payload
+            const roomObj = Object.fromEntries(
+                Object.entries(rawRoomObj).filter(([, val]) => val !== undefined)
+            );
 
             setRoomFormStatus('Saving room details…');
             await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}`).set(roomObj);
+
+            // Optimistically update local state & re-render immediately
+            const normalizedSaved = {
+                ...roomObj,
+                roomCategoryId,
+                roomNumber: roomObj.roomNumber || roomCategoryId,
+                roomType: roomObj.roomType || `Room ${roomCategoryId}`,
+                basePrice: Number(roomObj.basePrice ?? roomObj.price ?? 1500),
+                totalUnits: Math.max(1, Number(roomObj.totalUnits) || 1),
+                isAvailable: roomObj.isAvailable !== false
+            };
+            const existingIdx = allRooms.findIndex(r => getRoomCategoryId(r) === roomCategoryId);
+            if (existingIdx >= 0) allRooms[existingIdx] = normalizedSaved;
+            else allRooms.push(normalizedSaved);
+
+            try {
+                renderRoomDetails(allRooms, document.getElementById('room-details-container'));
+            } catch (err) {
+                console.error('Immediate renderRoomDetails failed:', err);
+            }
+            const safeRefresh = (label, fn) => {
+                try { fn(); } catch (err) { console.error(`${label} failed:`, err); }
+            };
+            safeRefresh('renderMonthlyCalendar', () => renderMonthlyCalendar());
+            safeRefresh('renderDashboardStats', () => renderDashboardStats(allBookings, allRooms));
+            safeRefresh('renderChannelManager', () => renderChannelManager());
+            safeRefresh('syncRatesToolsUI', () => syncRatesToolsUI());
+            safeRefresh('populateRoomSelectModal', () => populateRoomSelectModal());
+
             setRoomFormStatus('Room details saved successfully.');
             window.closeAddRoomModal();
         } catch (error) {

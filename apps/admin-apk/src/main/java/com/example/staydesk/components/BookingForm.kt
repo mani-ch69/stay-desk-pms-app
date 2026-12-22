@@ -234,6 +234,7 @@ fun AddBookingDialog(
                         val finalBooking = currentBookingData.copy(
                             id = bId,
                             bookingNumber = bNum,
+                            invoiceNumber = if (currentBookingData.invoiceNumber.isNotBlank()) currentBookingData.invoiceNumber else "INV-${bNum.takeLast(6)}",
                             hotelId = if (currentBookingData.hotelId.isNotBlank()) currentBookingData.hotelId else activeHotelId,
                             roomNumber = rNum
                         )

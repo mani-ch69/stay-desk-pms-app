@@ -12,6 +12,7 @@ data class BedItem(
 
 @IgnoreExtraProperties
 data class Room(
+    var roomCategoryId: String = "", // Canonical Firebase node key (matches Admin Web)
     var roomNumber: String = "", // Primary Room Number / ID (e.g. "101")
     var totalUnits: Int = 1,
     var hotelId: String = "Ganga_Homes_001",
@@ -34,12 +35,14 @@ data class Room(
     var hasGeyser: Boolean = true,
     var hasKettle: Boolean = true,
     var selectedAmenities: List<String> = listOf("Air Conditioning (AC)", "Free High-Speed Wi-Fi", "Geyser / Hot Water", "Private Attached Bathroom"),
+    var amenities: Map<String, Boolean> = emptyMap(),
     var basePrice: Double = 1500.0,
     var baseOccupancy: Int = 2,
     var pricingMode: String = "Recommended",
     var priceAdjustmentPct: Double = 10.0,
     var imageUrl: String = "",
-    var isAvailable: Boolean = true
+    var isAvailable: Boolean = true,
+    var externalIcalUrls: Map<String, String> = emptyMap()
 ) {
     fun generateWebPortalLink(): String {
         val baseUrl = "https://stay-desk-admin.onrender.com/pages/user.html"
