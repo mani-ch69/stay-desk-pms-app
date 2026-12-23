@@ -26,33 +26,37 @@ export function bookingsFromValue(value) {
 
 export function getEffectiveBookingStatus(booking, nowMs = Date.now()) {
     const rawStatus = String(booking.status || 'BOOKED').trim().toUpperCase();
-    if (booking.isManualStatus === true || ['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(rawStatus)) {
-        if (rawStatus === 'COMPLETED') return 'CHECKED_OUT';
-        if (rawStatus === 'CANCELED' || rawStatus === 'CANCEL') return 'CANCELLED';
-        return rawStatus;
+    if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(rawStatus) || booking.isCancelled) {
+        if (rawStatus === 'NO_SHOW' || rawStatus === 'NOSHOW') return 'No-Show';
+        return 'Cancelled';
     }
 
     const ciDate = new Date(Number(booking.checkInDate) || 0);
     const coDate = new Date(Number(booking.checkOutDate) || 0);
-    if (Number.isNaN(ciDate.getTime()) || Number.isNaN(coDate.getTime()) || ciDate.getTime() <= 0) return rawStatus;
+    if (Number.isNaN(ciDate.getTime()) || Number.isNaN(coDate.getTime()) || ciDate.getTime() <= 0) return 'Confirmed';
 
-    // Standard 12:00 PM cutoff based on local time
-    ciDate.setHours(12, 0, 0, 0);
-    coDate.setHours(12, 0, 0, 0);
+    const ci0 = new Date(ciDate); ci0.setHours(0, 0, 0, 0);
+    const co0 = new Date(coDate); co0.setHours(0, 0, 0, 0);
+    const now0 = new Date(nowMs); now0.setHours(0, 0, 0, 0);
+    const currentHour = new Date(nowMs).getHours();
 
-    const ci12PM = ciDate.getTime();
-    const co12PM = coDate.getTime();
-    const co10AM = co12PM - (2 * 60 * 60 * 1000);
+    const ci0Time = ci0.getTime();
+    const co0Time = co0.getTime();
+    const now0Time = now0.getTime();
 
-    if (nowMs >= co12PM) {
-        return 'AUTO_CHECKED_OUT';
-    } else if (nowMs >= co10AM && nowMs < co12PM) {
-        return 'CHECK_OUT_DUE';
-    } else if (nowMs >= ci12PM && nowMs < co10AM) {
-        const todayStart = new Date(nowMs); todayStart.setHours(0, 0, 0, 0);
-        const ciStart = new Date(ci12PM); ciStart.setHours(0, 0, 0, 0);
-        if (todayStart.getTime() > ciStart.getTime()) {
-            return 'STAYOVER';
+    if (now0Time < ci0Time) {
+        return 'Confirmed';
+    } else if (now0Time === ci0Time && currentHour < 12) {
+        return 'Check-In';
+    } else if ((now0Time === ci0Time && currentHour >= 12) || (now0Time > ci0Time && now0Time < co0Time)) {
+        return 'Stayover';
+    } else if (now0Time === co0Time && currentHour < 12) {
+        return 'Check-Out';
+    } else if ((now0Time === co0Time && currentHour >= 12) || now0Time > co0Time) {
+        return 'Completed';
+    }
+    return 'Confirmed';
+}
         }
         return rawStatus === 'CHECKED_IN' ? 'CHECKED_IN' : 'CHECK_IN_DUE';
     }

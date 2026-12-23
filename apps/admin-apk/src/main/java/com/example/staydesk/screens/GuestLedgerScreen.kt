@@ -63,17 +63,17 @@ fun GuestLedgerScreen(
     val activeCount = remember(bookings) {
         bookings.count { b -> 
             val eff = b.effectiveStatus
-            eff == "CONFIRMED" || eff == "CHECK_IN_DUE" || eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE" 
+            eff == "Confirmed" || eff == "Check-In" || eff == "Stayover" || eff == "Check-Out" 
         }
     }
     val checkedInCount = remember(bookings) {
         bookings.count { b -> 
             val eff = b.effectiveStatus
-            eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE" 
+            eff == "Check-In" || eff == "Stayover" || eff == "Check-Out" 
         }
     }
     val outstandingBalance = remember(bookings) {
-        bookings.filter { b -> b.effectiveStatus != "CANCELLED" }.sumOf { b ->
+        bookings.filter { b -> b.effectiveStatus != "Cancelled" && b.effectiveStatus != "No-Show" }.sumOf { b ->
             val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
             val fallbackTotal = b.roomRent * nights * b.roomQuantity + b.extraServices.sumOf { it.amount }
             val total = (if (b.totalAmount > 0.0) b.totalAmount + b.extraServices.sumOf { it.amount } else fallbackTotal)
@@ -86,10 +86,10 @@ fun GuestLedgerScreen(
             val eff = b.effectiveStatus
             val statusMatches = when (selectedStatusFilter) {
                 "ALL" -> true
-                "BOOKED" -> eff == "CONFIRMED" || eff == "CHECK_IN_DUE"
-                "CHECKED_IN" -> eff == "CHECKED_IN" || eff == "STAYOVER" || eff == "CHECK_OUT_DUE"
-                "CHECKED_OUT" -> eff == "CHECKED_OUT" || eff == "AUTO_CHECKED_OUT"
-                "CANCELLED" -> eff == "CANCELLED"
+                "BOOKED" -> eff == "Confirmed" || eff == "Check-In"
+                "CHECKED_IN" -> eff == "Stayover" || eff == "Check-Out"
+                "CHECKED_OUT" -> eff == "Completed"
+                "CANCELLED" -> eff == "Cancelled" || eff == "No-Show"
                 else -> true
             }
             val query = searchQuery.trim()
@@ -235,15 +235,14 @@ fun GuestLedgerScreen(
                 val remBalance = (totalGuestCharges - booking.advancePaid).coerceAtLeast(0.0)
 
                 val (statusLabel, statusBg, statusFg) = when (booking.effectiveStatus) {
-                    "CONFIRMED" -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
-                    "CHECK_IN_DUE" -> Triple("Check-In Due", Color(0xFFFEF3C7), Color(0xFFB45309))
-                    "CHECKED_IN" -> Triple("Checked in", Color(0xFFD1FAE5), Color(0xFF047857))
-                    "STAYOVER" -> Triple("Stayover", Color(0xFFE0E7FF), Color(0xFF4338CA))
-                    "CHECK_OUT_DUE" -> Triple("Check-Out Due", Color(0xFFF3E8FF), Color(0xFF7E22CE))
-                    "CHECKED_OUT", "AUTO_CHECKED_OUT" -> Triple(if(booking.effectiveStatus == "AUTO_CHECKED_OUT") "Auto Checked-Out" else "Checked out", Color(0xFFE2E8F0), Color(0xFF334155))
-                    "CANCELLED" -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C))
-                    "NO_SHOW" -> Triple("No-show", Color(0xFFFEE2E2), Color(0xFFB91C1C))
-                    else -> Triple(booking.effectiveStatus, Color(0xFFFEF3C7), Color(0xFFB45309))
+                    "Confirmed" -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
+                    "Check-In" -> Triple("Check-In", Color(0xFFD1FAE5), Color(0xFF047857)) // Green
+                    "Stayover" -> Triple("Stayover", Color(0xFFE0E7FF), Color(0xFF4338CA)) // Indigo
+                    "Check-Out" -> Triple("Check-Out", Color(0xFFFEF3C7), Color(0xFFB45309)) // Amber/Orange
+                    "Completed" -> Triple("Completed", Color(0xFFE2E8F0), Color(0xFF334155)) // Gray
+                    "Cancelled" -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C)) // Red
+                    "No-Show" -> Triple("No-Show", Color(0xFFFEE2E2), Color(0xFFB91C1C)) // Red
+                    else -> Triple(booking.effectiveStatus, Color(0xFFF3E8FF), Color(0xFF7E22CE))
                 }
                 val bkRef = booking.bookingNumber.ifBlank { booking.id.take(8) }
                 val invRef = booking.invoiceNumber.ifBlank { "INV-${bkRef.takeLast(6).uppercase(Locale.ROOT)}" }

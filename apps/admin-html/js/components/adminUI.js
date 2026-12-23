@@ -28,30 +28,32 @@ export const UI = {
         let colorClass = 'status-gray';
         let displayText = text || 'Unknown';
 
-        if (normalized === 'BOOKED' || normalized === 'CONFIRMED') {
-            colorClass = 'status-green';
-            displayText = 'Confirmed';
-        } else if (normalized === 'CHECKED_IN') {
+        if (normalized === 'CONFIRMED') {
             colorClass = 'status-blue';
-            displayText = 'Checked In';
-        } else if (normalized === 'CHECK_IN_DUE') {
-            colorClass = 'status-orange';
-            displayText = 'Check-In Due';
+            displayText = 'Confirmed';
+        } else if (normalized === 'CHECK-IN' || normalized === 'CHECK_IN') {
+            colorClass = 'status-green';
+            displayText = 'Check-In';
         } else if (normalized === 'STAYOVER') {
             colorClass = 'status-indigo';
             displayText = 'Stayover';
-        } else if (normalized === 'CHECK_OUT_DUE') {
-            colorClass = 'status-purple';
-            displayText = 'Check-Out Due';
-        } else if (normalized === 'AUTO_CHECKED_OUT' || normalized === 'CHECKED_OUT' || normalized === 'COMPLETED') {
+        } else if (normalized === 'CHECK-OUT' || normalized === 'CHECK_OUT') {
+            colorClass = 'status-orange';
+            displayText = 'Check-Out';
+        } else if (normalized === 'COMPLETED') {
             colorClass = 'status-gray';
-            displayText = normalized === 'AUTO_CHECKED_OUT' ? 'Auto Checked-Out' : 'Checked Out';
+            displayText = 'Completed';
         } else if (normalized === 'CANCELLED' || normalized === 'CANCELED' || normalized === 'CANCEL') {
             colorClass = 'status-red';
             displayText = 'Cancelled';
-        } else if (normalized === 'NO_SHOW' || normalized === 'NOSHOW') {
+        } else if (normalized === 'NO-SHOW' || normalized === 'NO_SHOW' || normalized === 'NOSHOW') {
             colorClass = 'status-red';
-            displayText = 'No-show';
+            displayText = 'No-Show';
+        }
+
+        let badgeHtml = `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;
+        if (isUnpaid && (normalized === 'COMPLETED' || normalized === 'CHECK-OUT')) {
+            badgeHtml += ` <span class="status-badge-v2 status-red">Unpaid</span>`;
         }
 
         let badgeHtml = `<span class="status-badge-v2 ${colorClass}">${escapeRoomField(displayText)}</span>`;

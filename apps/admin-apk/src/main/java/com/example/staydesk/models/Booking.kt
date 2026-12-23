@@ -66,28 +66,31 @@ data class Booking(
     val effectiveStatus: String
         get() {
             val raw = status.name
-            if (isManualStatus || raw == "CANCELLED" || raw == "COMPLETED" || raw == "CHECKED_OUT" || raw == "NO_SHOW") {
-                return if (raw == "COMPLETED") "CHECKED_OUT" else raw
+            if (raw == "CANCELLED" || raw == "NO_SHOW") {
+                return if (raw == "NO_SHOW") "No-Show" else "Cancelled"
             }
-            if (checkInDate == 0L || checkOutDate == 0L) return raw
+            if (checkInDate == 0L || checkOutDate == 0L) return "Confirmed"
             
             val nowMs = System.currentTimeMillis()
-            val calCi = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
-            val calCo = java.util.Calendar.getInstance().apply { timeInMillis = checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
+            val calNow = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+            val currentHour = calNow.get(java.util.Calendar.HOUR_OF_DAY)
             
-            val ci12PM = calCi.timeInMillis
-            val co12PM = calCo.timeInMillis
-            val co10AM = co12PM - (2 * 60 * 60 * 1000)
+            val ci0 = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            val co0 = java.util.Calendar.getInstance().apply { timeInMillis = checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            val now0 = java.util.Calendar.getInstance().apply { timeInMillis = nowMs; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
             
-            return when {
-                nowMs >= co12PM -> "AUTO_CHECKED_OUT"
-                nowMs in co10AM until co12PM -> "CHECK_OUT_DUE"
-                nowMs in ci12PM until co10AM -> {
-                    val calToday = java.util.Calendar.getInstance().apply { timeInMillis = nowMs; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                    val calCiStart = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                    if (calToday.timeInMillis > calCiStart.timeInMillis) "STAYOVER" else "CHECK_IN_DUE"
-                }
-                else -> "CONFIRMED"
+            return if (now0 < ci0) {
+                "Confirmed"
+            } else if (now0 == ci0 && currentHour < 12) {
+                "Check-In"
+            } else if ((now0 == ci0 && currentHour >= 12) || (now0 > ci0 && now0 < co0)) {
+                "Stayover"
+            } else if (now0 == co0 && currentHour < 12) {
+                "Check-Out"
+            } else if ((now0 == co0 && currentHour >= 12) || now0 > co0) {
+                "Completed"
+            } else {
+                "Confirmed"
             }
         }
 }
