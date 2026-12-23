@@ -223,8 +223,6 @@ fun AdminMenuScreen(
                             "calendar" -> "Calendar"
                             "guest_ledger" -> "Guest Ledger"
                             "reservations" -> "Bookings"
-                            "orders" -> "Restaurant Orders"
-                            "calls" -> "Housekeeping Calls"
                             else -> when (moreTabSubScreen) {
                                 "main" -> "More"
                                 "notifications" -> "Notifications"
