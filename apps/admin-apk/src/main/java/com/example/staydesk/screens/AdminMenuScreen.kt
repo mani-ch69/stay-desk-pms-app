@@ -46,9 +46,9 @@ import android.widget.Toast
 @OptIn(androidx.camera.core.ExperimentalGetImage::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AdminMenuScreen(
-    staffName: String = "Admin Profile",
-    staffIdLabel: String = "Admin ID",
-    staffPhoto: String? = null,
+    adminName: String = "Admin Profile",
+    adminIdLabel: String = "Admin ID",
+    adminPhoto: String? = null,
     requestedTab: String? = null,
     onRequestedTabConsumed: () -> Unit = {},
     onProfileClick: () -> Unit = {},
@@ -467,7 +467,7 @@ fun AdminMenuScreen(
                 "settings" -> {
                     when (moreTabSubScreen) {
                         "main" -> AdminMoreContent(
-                            staffName = staffName, staffIdLabel = staffIdLabel, staffPhoto = staffPhoto,
+                            adminName = adminName, adminIdLabel = adminIdLabel, adminPhoto = adminPhoto,
                             onRatesAvailabilityClick = { moreTabSubScreen = "hotel_rates_menu" },
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
@@ -650,9 +650,9 @@ fun AdminMenuScreen(
 
 @Composable
 fun AdminMoreContent(
-    staffName: String, 
-    staffIdLabel: String, 
-    staffPhoto: String?, 
+    adminName: String, 
+    adminIdLabel: String, 
+    adminPhoto: String?, 
     onRatesAvailabilityClick: () -> Unit = {},
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
@@ -667,9 +667,9 @@ fun AdminMoreContent(
 ) {
     val context = LocalContext.current
     val currentUser = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
-    val effectivePhoto = staffPhoto?.ifBlank { null } ?: currentUser?.photoUrl?.toString()
-    val effectiveName = staffName.ifBlank { currentUser?.displayName ?: "Admin Profile" }
-    val effectiveId = staffIdLabel.ifBlank { currentUser?.email ?: currentUser?.phoneNumber ?: "" }
+    val effectivePhoto = adminPhoto?.ifBlank { null } ?: currentUser?.photoUrl?.toString()
+    val effectiveName = adminName.ifBlank { currentUser?.displayName ?: "Admin Profile" }
+    val effectiveId = adminIdLabel.ifBlank { currentUser?.email ?: currentUser?.phoneNumber ?: "" }
 
     Column(
         modifier = Modifier
