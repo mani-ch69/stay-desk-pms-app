@@ -235,14 +235,12 @@ fun GuestLedgerScreen(
                 val remBalance = (totalGuestCharges - booking.advancePaid).coerceAtLeast(0.0)
 
                 val (statusLabel, statusBg, statusFg) = when (booking.effectiveStatus) {
-                    "Confirmed" -> Triple("Confirmed", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
-                    "Check-In" -> Triple("Check-In", Color(0xFFD1FAE5), Color(0xFF047857)) // Green
+                    "Confirmed" -> Triple("OK", Color(0xFFE8F5E9), Color(0xFF2E7D32)) // Greenish for OK
+                    "Check-In" -> Triple("Check In", Color(0xFFD1FAE5), Color(0xFF047857)) // Emerald
                     "Stayover" -> Triple("Stayover", Color(0xFFE0E7FF), Color(0xFF4338CA)) // Indigo
-                    "Check-Out" -> Triple("Check-Out", Color(0xFFFEF3C7), Color(0xFFB45309)) // Amber/Orange
-                    "Completed" -> Triple("Completed", Color(0xFFE2E8F0), Color(0xFF334155)) // Gray
-                    "Cancelled" -> Triple("Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C)) // Red
-                    "No-Show" -> Triple("No-Show", Color(0xFFFEE2E2), Color(0xFFB91C1C)) // Red
-                    else -> Triple(booking.effectiveStatus, Color(0xFFF3E8FF), Color(0xFF7E22CE))
+                    "Check-Out", "Completed" -> Triple("Check Out", Color(0xFFFEF3C7), Color(0xFFB45309)) // Amber
+                    "Cancelled", "No-Show" -> Triple("Cancel", Color(0xFFFEE2E2), Color(0xFFDC2626)) // Red
+                    else -> Triple("OK", Color(0xFFE8F5E9), Color(0xFF2E7D32))
                 }
                 val bkRef = booking.bookingNumber.ifBlank { booking.id.take(8) }
                 val invRef = booking.invoiceNumber.ifBlank { "INV-${bkRef.takeLast(6).uppercase(Locale.ROOT)}" }
