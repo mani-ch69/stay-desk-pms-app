@@ -15,12 +15,12 @@ export const getStorage = () => firebase.storage();
 
 export const googleProvider = new firebase.auth.GoogleAuthProvider();
 
-export const signInWithGoogle = async () => {
-    try {
-        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    } catch (e) {
+export const signInWithGoogle = () => {
+    // DO NOT await setPersistence here to prevent popup blocking.
+    // Setting persistence asynchronously before popup breaks the user gesture.
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e => {
         console.warn('Set persistence failed:', e);
-    }
+    });
     return auth.signInWithPopup(googleProvider);
 };
 
