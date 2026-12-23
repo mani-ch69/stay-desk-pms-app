@@ -112,7 +112,7 @@ function setQrLoginStatus(message) {
 
 function renderQrCodeIntoBox(qrText) {
     const box = document.getElementById('auth-qr-box');
-    if (!box) return;
+    if (!box)
     box.replaceChildren();
 
     if (typeof window.qrcode === 'function') {
@@ -127,7 +127,7 @@ function renderQrCodeIntoBox(qrText) {
                 img.style.height = '180px';
                 img.style.borderRadius = '8px';
             }
-            return;
+
         } catch (err) {
             console.warn('Local QR render error:', err);
         }
@@ -158,7 +158,7 @@ function getVisibleAdminEmail(user, adminProfile = null, qrSession = getStoredQr
 
 function startQrLoginSession() {
     stopQrLoginListener();
-    return;
+
     qrLoginInProgress = false;
 
     const sessionId = `qr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
@@ -174,7 +174,7 @@ function startQrLoginSession() {
     const sessionRef = db.ref(`web_sessions/${sessionId}`);
     const listener = async snapshot => {
         const val = snapshot.val();
-        if (!val || val.authenticated !== true || !val.hotelId || qrLoginInProgress) return;
+        if (!val || val.authenticated !== true || !val.hotelId || qrLoginInProgress)
 
         qrLoginInProgress = true;
         stopQrLoginListener();
@@ -357,12 +357,17 @@ function showAuthRequiredView(message = '', isError = false) {
     if (message) {
         showProfileAuthMessage(message, isError);
     }
+
+    // Start QR login when showing the auth view
+    if (typeof startQrLoginSession === 'function') {
+        startQrLoginSession();
+    }
 }
 
 function initializeDirectAdminAccess(user = null) {
     if (!user) {
         showAuthRequiredView();
-        return;
+
     }
     void continueAfterPhoneVerification(user);
 }
@@ -453,10 +458,10 @@ function resetHotelSetupState() {
 }
 
 async function continueAfterPhoneVerification(user) {
-    if (!user) return;
+    if (!user)
     if (activeFirebaseUserId === user.uid) {
         showDashboardForUser(user);
-        return;
+
     }
 
     if (activeFirebaseUserId) {
@@ -470,7 +475,7 @@ async function continueAfterPhoneVerification(user) {
 
     try {
         const { hotelId } = await resolveAdminSession(user);
-        if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid) return;
+        if (attempt !== hotelSetupAttempt || auth.currentUser?.uid !== user.uid)
 
         try {
             const detailsSnapshot = await db.ref(`hotels/${hotelId}/business_details`).once('value');
@@ -497,7 +502,7 @@ async function continueAfterPhoneVerification(user) {
 
 function showHotelSetupForm(user, details) {
     const setupView = document.getElementById('hotel-setup-view');
-    if (!setupView) return;
+    if (!setupView)
     document.querySelector('.header-main')?.classList.add('hidden');
     document.querySelector('main.container')?.classList.add('hidden');
     document.getElementById('mobile-bottom-nav')?.classList.add('hidden');
@@ -558,7 +563,7 @@ function showDashboardForUser(user) {
 
 function setDashboardDateTime() {
     const display = document.getElementById('dash-current-date');
-    if (!display) return;
+    if (!display)
 
     const now = new Date();
     display.dateTime = now.toISOString();
@@ -590,7 +595,7 @@ async function saveHotelSetup(event) {
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId) {
         setHotelSetupError('Your sign-in session expired. Please sign in again.');
-        return;
+
     }
 
     const hotelName = document.getElementById('setup-hotel-name').value.trim();
@@ -605,7 +610,7 @@ async function saveHotelSetup(event) {
     if (!hotelName || !ownerName || !phone || !email || !address || !city || !state ||
         !/^\d{6}$/.test(pinCode) || !hotelType) {
         setHotelSetupError('Please complete all fields with a valid Indian phone and 6-digit PIN code.');
-        return;
+
     }
 
     const saveButton = document.getElementById('save-hotel-setup');
@@ -664,7 +669,7 @@ async function skipHotelSetup() {
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId) {
         setHotelSetupError('Your sign-in session expired. Please sign in again.');
-        return;
+
     }
 
     const skipButton = document.getElementById('skip-hotel-setup');
@@ -675,7 +680,7 @@ async function skipHotelSetup() {
     try {
         const hotelId = getHotelId();
         await db.ref(`hotels/${hotelId}/business_details`).update({ isSetupSkipped: true });
-        if (auth.currentUser?.uid !== user.uid || hotelSetupUserId !== user.uid) return;
+        if (auth.currentUser?.uid !== user.uid || hotelSetupUserId !== user.uid)
 
         hotelSetupDetails = { ...hotelSetupDetails, isSetupSkipped: true };
         hotelSetupSkipped = true;
@@ -693,7 +698,7 @@ function openHotelSetupFromProperty() {
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId) {
         showProfileAuthMessage('Your sign-in session expired. Please sign in again.');
-        return;
+
     }
     showHotelSetupForm(user, hotelSetupDetails);
 }
@@ -762,7 +767,7 @@ async function saveTaxSettings(event) {
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId) {
         setTaxSettingsError('Your sign-in session expired. Please sign in again.');
-        return;
+
     }
 
     const gstNumber = document.getElementById('tax-gstin').value.trim().toUpperCase();
@@ -770,15 +775,15 @@ async function saveTaxSettings(event) {
     const priceMode = document.getElementById('tax-price-inclusion').value;
     if (gstNumber && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(gstNumber)) {
         setTaxSettingsError('Enter a valid 15-character GSTIN, or leave the field blank.');
-        return;
+
     }
     if (!Number.isFinite(otherChargePercent) || otherChargePercent < 0 || otherChargePercent > 100) {
         setTaxSettingsError('Service charge must be between 0 and 100 percent.');
-        return;
+
     }
     if (!['included', 'exclusive'].includes(priceMode)) {
         setTaxSettingsError('Choose whether room prices include GST.');
-        return;
+
     }
 
     const saveButton = document.getElementById('save-tax-settings');
@@ -826,7 +831,7 @@ function updateProfileMenu(user) {
     if (menuLinks) menuLinks.classList.toggle('hidden', !user);
 
     const fillAvatar = el => {
-        if (!el) return;
+        if (!el)
         el.textContent = '';
         if (user?.photoURL) {
             const image = document.createElement('img');
@@ -1073,7 +1078,7 @@ function renderNotificationsPanel(notifications) {
 
 function renderInboxPanel() {
     const container = document.getElementById('inbox-list-container');
-    if (!container) return;
+    if (!container)
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
     const combined = [
@@ -1097,7 +1102,7 @@ function renderInboxPanel() {
 
     if (combined.length === 0) {
         container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No messages or alerts yet.</div>`;
-        return;
+
     }
 
     container.innerHTML = combined.map(item => {
@@ -1131,10 +1136,10 @@ function renderReviewsPanel(reviews) {
     if (totalEl) totalEl.textContent = String(total);
     if (fiveEl) fiveEl.textContent = String(fiveStars);
 
-    if (!container) return;
+    if (!container)
     if (total === 0) {
         container.innerHTML = `<div class="apk-glass-panel" style="padding:28px; text-align:center; color:var(--text-muted);">No guest reviews submitted yet.</div>`;
-        return;
+
     }
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1216,10 +1221,10 @@ function renderFinanceTab() {
         btn.classList.toggle('btn-outline', !active);
     });
 
-    if (!tbody) return;
+    if (!tbody)
     if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="ledger-empty-state">No transactions found for ${financeRange}.</td></tr>`;
-        return;
+
     }
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1304,7 +1309,7 @@ function ensureCalendarSelectionDefaults() {
 
 function populateCalendarMonthSelect() {
     const select = document.getElementById('cal-month-select');
-    if (!select) return;
+    if (!select)
 
     const currentVal = `${calBaseMonth.getFullYear()}-${String(calBaseMonth.getMonth() + 1).padStart(2, '0')}`;
     const startYear = calBaseMonth.getFullYear();
@@ -1321,7 +1326,7 @@ function populateCalendarMonthSelect() {
 
 function populateCalendarRoomsToSellOptions(maxUnits) {
     const select = document.getElementById('cal-edit-rooms-to-sell');
-    if (!select) return;
+    if (!select)
     const prev = select.value;
     const opts = [`<option value="">All (${maxUnits} rooms)</option>`];
     for (let i = 0; i <= maxUnits; i++) {
@@ -1386,7 +1391,7 @@ function renderMonthlyCalendar() {
     ensureCalendarSelectionDefaults();
     populateCalendarMonthSelect();
     const container = document.getElementById('cal-monthly-container');
-    if (!container) return;
+    if (!container)
 
     const totalUnits = getTotalInventoryUnits();
     const defaultPrice = getDefaultRoomBasePrice();
@@ -1628,21 +1633,21 @@ function getIcalEventsForRoom(roomFilterId = '') {
     let closedCount = 0;
 
     (allBookings || []).forEach(b => {
-        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) return;
+        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0)
         // Loop prevention: do not export bookings imported from external iCal channels
-        if (b?.isExternalSync === true) return;
+        if (b?.isExternalSync === true)
         const st = String(b?.status || 'BOOKED').trim().toUpperCase();
-        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st)) return;
+        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED'].includes(st))
 
         if (normFilter) {
             const catMatch = norm(b.roomCategoryId) === normFilter;
             const numMatch = norm(b.roomNumber) === normFilter;
             const typeMatch = matchingRoom && norm(b.roomType) === norm(matchingRoom.roomType);
-            if (!catMatch && !numMatch && !typeMatch) return;
+            if (!catMatch && !numMatch && !typeMatch)
         }
         const ciMs = Number(b.checkInDate);
         const coMs = Number(b.checkOutDate);
-        if (!Number.isFinite(ciMs) || !Number.isFinite(coMs) || coMs <= ciMs) return;
+        if (!Number.isFinite(ciMs) || !Number.isFinite(coMs) || coMs <= ciMs)
 
         const startKey = formatDateKeyLocal(new Date(ciMs));
         let endKey = formatDateKeyLocal(new Date(coMs));
@@ -1658,14 +1663,14 @@ function getIcalEventsForRoom(roomFilterId = '') {
     });
 
     Object.entries(calDates).forEach(([dateKey, dayEntry]) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !dayEntry || typeof dayEntry !== 'object') return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !dayEntry || typeof dayEntry !== 'object')
         const roomKeys = normFilter
             ? Object.keys(dayEntry).filter(k => norm(k) === normFilter)
             : Object.keys(dayEntry);
         roomKeys.forEach(rk => {
             const state = dayEntry[rk];
             const isClosed = state && (state.isClosed === true || state.open === false || state.status === 'closed' || (state.roomsToSell !== undefined && Number(state.roomsToSell) <= 0));
-            if (!isClosed) return;
+            if (!isClosed)
             const nextKey = addDaysToDateKey(dateKey, 1);
             closedCount += 1;
             events.push({
@@ -1910,7 +1915,7 @@ function renderChannelManager() {
 }
 
 async function seedDefaultHotelDataIfEmpty(hotelId) {
-    if (!hotelId) return;
+    if (!hotelId)
     try {
         const roomsRef = db.ref(`hotels/${hotelId}/rooms`);
         const roomsSnap = await roomsRef.once('value');
@@ -2029,7 +2034,7 @@ function startRealtimeSync() {
             snap.forEach(c => {
                 const raw = c.val() || {};
                 const key = String(c.key || '').trim();
-                if (!key) return;
+                if (!key)
                 nextRooms.push({
                     ...raw,
                     roomCategoryId: raw.roomCategoryId || raw.roomNumber || key,
@@ -2186,7 +2191,7 @@ function watchRealtime(reference, callback, cancelCallback) {
 
 function renderPropertyPhotos(snapshot) {
     const gallery = document.getElementById('main-gallery-grid');
-    if (!gallery) return;
+    if (!gallery)
 
     gallery.replaceChildren();
     if (!snapshot.exists()) {
@@ -2194,24 +2199,24 @@ function renderPropertyPhotos(snapshot) {
         emptyState.className = 'gallery-empty-state';
         emptyState.textContent = 'No property photos uploaded yet.';
         gallery.appendChild(emptyState);
-        return;
+
     }
 
     let renderedPhotoCount = 0;
     snapshot.forEach(photoSnapshot => {
         const photo = photoSnapshot.val();
-        if (!photo || typeof photo.downloadURL !== 'string' || typeof photo.storagePath !== 'string') return;
+        if (!photo || typeof photo.downloadURL !== 'string' || typeof photo.storagePath !== 'string')
 
         let imageUrl;
         try {
             imageUrl = new URL(photo.downloadURL);
         } catch {
             console.error('Skipping property photo with an invalid download URL:', photoSnapshot.key);
-            return;
+
         }
         if (imageUrl.protocol !== 'https:') {
             console.error('Skipping property photo with an unsupported download URL:', photoSnapshot.key);
-            return;
+
         }
 
         const box = document.createElement('div');
@@ -2245,7 +2250,7 @@ function renderPropertyPhotos(snapshot) {
 
 function renderRoomAmenities(savedAmenities) {
     const container = document.getElementById('amenities-list');
-    if (!container) return;
+    if (!container)
 
     currentRoomAmenities = normalizeRoomAmenities(savedAmenities);
     container.replaceChildren();
@@ -2285,7 +2290,7 @@ function renderRoomAmenities(savedAmenities) {
 
 function setRoomAmenitiesStatus(message, isError = false) {
     const status = document.getElementById('room-amenities-status');
-    if (!status) return;
+    if (!status)
     status.textContent = message;
     status.classList.toggle('is-error', isError);
 }
@@ -2293,13 +2298,13 @@ function setRoomAmenitiesStatus(message, isError = false) {
 async function saveRoomAmenities() {
     if (!roomAmenitiesLoaded) {
         setRoomAmenitiesStatus('Room amenities are still loading. Please wait before saving.', true);
-        return;
+
     }
 
     const user = auth.currentUser;
     if (!user || user.uid !== hotelSetupUserId) {
         setRoomAmenitiesStatus('Your sign-in session expired. Please sign in again.', true);
-        return;
+
     }
 
     const saveButton = document.getElementById('save-room-amenities');
@@ -2327,7 +2332,7 @@ async function saveRoomAmenities() {
 
 function setPropertyPhotoStatus(message, isError = false) {
     const status = document.getElementById('property-photo-status');
-    if (!status) return;
+    if (!status)
     status.textContent = message;
     status.classList.toggle('is-error', isError);
 }
@@ -2342,25 +2347,25 @@ function getVerifiedPhotoUploadUser() {
 }
 
 function openPropertyPhotoPicker() {
-    if (!getVerifiedPhotoUploadUser()) return;
+    if (!getVerifiedPhotoUploadUser())
     document.getElementById('property-photo-input')?.click();
 }
 
 async function uploadPropertyPhotos(event) {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
-    if (files.length === 0) return;
+    if (files.length === 0)
 
     const user = getVerifiedPhotoUploadUser();
     if (!user) {
         input.value = '';
-        return;
+
     }
 
     if (files.length > 10) {
         setPropertyPhotoStatus('Choose no more than 10 photos at a time.', true);
         input.value = '';
-        return;
+
     }
 
     const maxFileSize = 10 * 1024 * 1024;
@@ -2372,7 +2377,7 @@ async function uploadPropertyPhotos(event) {
             true
         );
         input.value = '';
-        return;
+
     }
 
     const uploadButton = document.getElementById('property-photo-picker');
@@ -2440,13 +2445,13 @@ async function uploadPropertyPhotos(event) {
 }
 
 async function removePropertyPhoto(photoId, storagePath, removeButton) {
-    if (!getVerifiedPhotoUploadUser()) return;
-    if (!confirm('Remove this property photo?')) return;
+    if (!getVerifiedPhotoUploadUser())
+    if (!confirm('Remove this property photo?'))
 
     const hotelId = getHotelId();
     if (!storagePath.startsWith(`hotels/${hotelId}/property/main-gallery/`)) {
         setPropertyPhotoStatus('This photo is not stored in this property gallery.', true);
-        return;
+
     }
 
     if (removeButton) removeButton.disabled = true;
@@ -2537,7 +2542,7 @@ function renderAgentsTab() {
     const bookingsCountEl = document.getElementById('agents-bookings-count');
     const commissionTotalEl = document.getElementById('agents-commission-total');
 
-    if (!tableBody) return;
+    if (!tableBody)
 
     const agents = getActiveAgentsList();
     const searchQuery = (document.getElementById('agent-search-input')?.value || '').toLowerCase().trim();
@@ -2633,7 +2638,7 @@ function getActiveValueAddsList() {
 
 function renderRatePlansEditor() {
     const container = document.getElementById('rate-plans-list');
-    if (!container) return;
+    if (!container)
     const plans = getActiveRatePlansList();
     container.replaceChildren();
 
@@ -2715,7 +2720,7 @@ function renderRatePlansEditor() {
 
 function renderValueAddsEditor() {
     const container = document.getElementById('value-adds-list');
-    if (!container) return;
+    if (!container)
     const items = getActiveValueAddsList();
     container.replaceChildren();
 
@@ -2758,7 +2763,7 @@ function renderValueAddsEditor() {
 function renderAvailabilityPlannerTable() {
     const headEl = document.getElementById('avail-planner-head');
     const bodyEl = document.getElementById('avail-planner-body');
-    if (!headEl || !bodyEl) return;
+    if (!headEl || !bodyEl)
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -2793,7 +2798,7 @@ function renderAvailabilityPlannerTable() {
         td.textContent = 'No room categories configured yet.';
         emptyRow.appendChild(td);
         bodyEl.appendChild(emptyRow);
-        return;
+
     }
 
     allRooms.forEach(room => {
@@ -3095,7 +3100,7 @@ function updateFinanceQrPreview() {
     const badgeEl = document.getElementById('fs-qr-source-badge');
     const removeBtn = document.getElementById('fs-qr-remove-btn');
     const downloadBtn = document.getElementById('fs-qr-download-btn');
-    if (!box) return;
+    if (!box)
 
     const saved = getFinanceSettings();
     const upiId = (document.getElementById('fs-upi-id')?.value ?? saved.upiId).trim();
@@ -3287,7 +3292,7 @@ function getEffectiveRoomCalendarRate(room, stayRange = null, adults = 1) {
 
 function populateRoomSelectModal(preserveManualRent = false) {
     const select = document.getElementById('mb-room-type');
-    if (!select) return;
+    if (!select)
 
     const selectedCategoryId = select.value;
     const stay = getManualStayRange();
@@ -3369,7 +3374,7 @@ function refreshManualRoomAvailability() {
 function updateManualRoomQuantityOptions() {
     const categorySelect = document.getElementById('mb-room-type');
     const quantitySelect = document.getElementById('mb-room-quantity');
-    if (!categorySelect || !quantitySelect) return;
+    if (!categorySelect || !quantitySelect)
     const availableUnits = Number(categorySelect.options[categorySelect.selectedIndex]?.dataset.available) || 0;
     const previousQuantity = Number(quantitySelect.value) || 1;
     quantitySelect.replaceChildren(new Option('Select rooms', ''));
@@ -3459,7 +3464,7 @@ function calculateBookingTotal() {
 
 function setRoomFormStatus(message, isError = false) {
     const status = document.getElementById('room-form-status');
-    if (!status) return;
+    if (!status)
     status.textContent = message;
     status.classList.toggle('is-error', isError);
 }
@@ -3490,8 +3495,9 @@ function bindGlobalFunctions() {
     window.loginWithGoogle = async () => {
         showProfileAuthMessage('Connecting to Google…', false);
         try {
+            // Do not await signOut before opening the popup to prevent browser popup blockers
             if (auth.currentUser?.isAnonymous) {
-                await auth.signOut().catch(() => {});
+                auth.signOut().catch(() => {});
             }
             const result = await signInWithGoogle();
             const user = result?.user;
@@ -3521,164 +3527,18 @@ function bindGlobalFunctions() {
         }
     };
 
-    window.loginWithEmail = async event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const submitButton = form.querySelector('button[type="submit"]');
-        const email = document.getElementById('login-email')?.value.trim() || '';
-        const password = document.getElementById('login-password')?.value || '';
-
-        if (!email || !password) {
-            showProfileAuthMessage('Please enter both email and password.', true);
-            return;
-        }
-
-        if (submitButton) submitButton.disabled = true;
-        showProfileAuthMessage('Logging in…', false);
-
-        try {
-            if (auth.currentUser?.isAnonymous) {
-                await auth.signOut().catch(() => {});
-            }
-            const cred = await signInWithEmail(email, password);
-            const user = cred?.user;
-            if (user) {
-                let existingHotelId = null;
-                let existingName = '';
-                try {
-                    const snap = await db.ref(`admins/${user.uid}`).once('value');
-                    const val = snap.val() || {};
-                    existingHotelId = val.hotelId || null;
-                    existingName = val.name || '';
-                } catch (_) { /* ignore */ }
-                const resolvedId = resolveOrGenerateHotelId(existingHotelId, user.uid, user.email || email);
-                setActiveHotelId(resolvedId, true);
-                const resolvedName = existingName || user.displayName || email.split('@')[0] || 'Admin';
-                await db.ref(`admins/${user.uid}`).update({
-                    id: user.uid,
-                    name: resolvedName,
-                    email: user.email || email,
-                    hotelId: resolvedId,
-                    role: 'ADMIN',
-                    loginType: 'email',
-                    lastLoginAt: Date.now()
-                }).catch(() => {});
-                // Force re-sync if hotelId resolved after initial auth listener
-                if (activeSyncedHotelId !== resolvedId) {
-                    activeFirebaseUserId = null;
-                    void continueAfterPhoneVerification(user);
-                }
-            }
-            showProfileAuthMessage('');
-        } catch (error) {
-            console.error('Email Sign-In Error:', error);
-            showProfileAuthMessage(formatAuthErrorMessage(error), true);
-        } finally {
-            if (submitButton) submitButton.disabled = false;
-        }
-    };
-
-    window.sendForgotPassword = async () => {
-        const email = document.getElementById('login-email')?.value.trim() || '';
-        if (!email) {
-            showProfileAuthMessage('Please enter your email address first, then click "Forgot password?".', true);
-            document.getElementById('login-email')?.focus();
-            return;
-        }
-        try {
-            showProfileAuthMessage('Sending password reset email…', false);
-            await sendPasswordReset(email);
-            showProfileAuthMessage(`Password reset link sent to ${email}. Check your inbox (and spam folder).`, false);
-        } catch (error) {
-            console.error('Password reset error:', error);
-            showProfileAuthMessage(formatAuthErrorMessage(error), true);
-        }
-    };
-
-    window.togglePasswordVisibility = (inputId, btn) => {
-        const input = document.getElementById(inputId);
-        if (!input) return;
-        const isHidden = input.type === 'password';
-        input.type = isHidden ? 'text' : 'password';
-        if (btn) {
-            btn.textContent = isHidden ? 'Hide' : 'Show';
-            btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-        }
-    };
-
     window.openLoginView = () => {
         document.getElementById('profile-dropdown')?.classList.add('hidden');
         document.getElementById('profile-menu-trigger')?.setAttribute('aria-expanded', 'false');
         showAuthRequiredView();
         window.switchAuthMode?.('login');
     };
-
-    window.createAccountWithEmail = async event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const submitButton = form.querySelector('button[type="submit"]');
-        const name = document.getElementById('signup-name')?.value.trim() || '';
-        const email = document.getElementById('signup-email')?.value.trim() || '';
-        const password = document.getElementById('signup-password')?.value || '';
-        const confirmPassword = document.getElementById('signup-confirm-password')?.value || '';
-
-        if (!email || !password) {
-            showProfileAuthMessage('Please enter email and password.', true);
-            return;
-        }
-        if (password !== confirmPassword) {
-            showProfileAuthMessage('Passwords do not match.', true);
-            return;
-        }
-        if (password.length < 6) {
-            showProfileAuthMessage('Password must be at least 6 characters.', true);
-            return;
-        }
-
-        if (submitButton) submitButton.disabled = true;
-        showProfileAuthMessage('Creating your account…', false);
-        try {
-            if (auth.currentUser?.isAnonymous) {
-                await auth.signOut().catch(() => {});
-            }
-            const cred = await createEmailAccount(email, password);
-            if (cred?.user) {
-                if (name) {
-                    try {
-                        await cred.user.updateProfile({ displayName: name });
-                    } catch (_) { /* optional */ }
-                }
-                const resolvedId = resolveOrGenerateHotelId(null, cred.user.uid, email);
-                setActiveHotelId(resolvedId, true);
-                await db.ref(`admins/${cred.user.uid}`).update({
-                    id: cred.user.uid,
-                    name: name || email.split('@')[0],
-                    email,
-                    hotelId: resolvedId,
-                    role: 'ADMIN',
-                    loginType: 'email',
-                    createdAt: Date.now(),
-                    lastLoginAt: Date.now()
-                });
-                if (activeSyncedHotelId !== resolvedId) {
-                    activeFirebaseUserId = null;
-                    void continueAfterPhoneVerification(cred.user);
-                }
-            }
-            showProfileAuthMessage('');
-        } catch (error) {
-            console.error('Email Account Creation Error:', error);
-            showProfileAuthMessage(formatAuthErrorMessage(error), true);
-        } finally {
-            if (submitButton) submitButton.disabled = false;
-        }
-    };
     window.saveHotelSetup = saveHotelSetup;
     window.saveTaxSettings = saveTaxSettings;
     window.skipHotelSetup = skipHotelSetup;
     window.retryHotelSetupCheck = () => {
         const user = auth.currentUser;
-        if (!user) return;
+        if (!user)
         resetHotelSetupState();
         void continueAfterPhoneVerification(user);
     };
@@ -3688,7 +3548,7 @@ function bindGlobalFunctions() {
     document.getElementById('amenities-list')?.addEventListener('click', event => {
         const button = event.target.closest('button[data-amenity-value]');
         const row = button?.closest('[data-amenity-id]');
-        if (!button || !row || !ROOM_AMENITIES.some(amenity => amenity.id === row.dataset.amenityId)) return;
+        if (!button || !row || !ROOM_AMENITIES.some(amenity => amenity.id === row.dataset.amenityId))
 
         const amenityId = row.dataset.amenityId;
         currentRoomAmenities[amenityId] = button.dataset.amenityValue === 'yes';
@@ -3711,7 +3571,7 @@ function bindGlobalFunctions() {
         event.stopPropagation();
         const menu = document.getElementById('profile-dropdown');
         const trigger = document.getElementById('profile-menu-trigger');
-        if (!menu || !trigger) return;
+        if (!menu || !trigger)
 
         const isOpening = menu.classList.contains('hidden');
         menu.classList.toggle('hidden', !isOpening);
@@ -3738,7 +3598,7 @@ function bindGlobalFunctions() {
     window.copyProfileHotelId = async () => {
         const hotelId = getHotelId();
         const btn = document.getElementById('pf-copy-id-btn');
-        if (!hotelId) return;
+        if (!hotelId)
         try {
             await navigator.clipboard.writeText(hotelId);
             if (btn) {
@@ -3761,7 +3621,7 @@ function bindGlobalFunctions() {
                 statusEl.textContent = 'Please sign in first.';
                 statusEl.classList.add('is-error');
             }
-            return;
+
         }
         const displayName = document.getElementById('pf-display-name')?.value.trim();
         const phone = document.getElementById('pf-phone')?.value.trim() || '';
@@ -3770,7 +3630,7 @@ function bindGlobalFunctions() {
                 statusEl.textContent = 'Display name is required.';
                 statusEl.classList.add('is-error');
             }
-            return;
+
         }
         if (saveBtn) saveBtn.disabled = true;
         if (statusEl) {
@@ -3811,7 +3671,7 @@ function bindGlobalFunctions() {
                 statusEl.textContent = 'No email address found for this account.';
                 statusEl.classList.add('is-error');
             }
-            return;
+
         }
         if (btn) btn.disabled = true;
         if (statusEl) {
@@ -3836,7 +3696,7 @@ function bindGlobalFunctions() {
         const hotelId = getHotelId();
         const statusEl = document.getElementById('set-save-status');
         const saveBtn = document.getElementById('set-save-btn');
-        if (!hotelId) return;
+        if (!hotelId)
 
         const payload = {
             defaultCheckInTime: document.getElementById('set-default-checkin')?.value || '13:00',
@@ -3934,14 +3794,14 @@ function bindGlobalFunctions() {
     window.handleFinanceQrUpload = event => {
         const file = event?.target?.files?.[0];
         const statusEl = document.getElementById('fs-save-status');
-        if (!file) return;
+        if (!file)
         if (!file.type.startsWith('image/')) {
             alert('Please select a valid image file (PNG, JPG, WebP).');
-            return;
+
         }
         if (file.size > 5 * 1024 * 1024) {
             alert('Please select an image smaller than 5 MB.');
-            return;
+
         }
 
         const reader = new FileReader();
@@ -3986,7 +3846,7 @@ function bindGlobalFunctions() {
     };
 
     window.downloadFinanceQr = () => {
-        if (!financeLastQrDataUrl) return;
+        if (!financeLastQrDataUrl)
         const a = document.createElement('a');
         a.href = financeLastQrDataUrl;
         a.download = `upi-qr-${getHotelId() || 'hotel'}.png`;
@@ -4000,7 +3860,7 @@ function bindGlobalFunctions() {
         const hotelId = getHotelId();
         const statusEl = document.getElementById('fs-save-status');
         const saveBtn = document.getElementById('fs-save-btn');
-        if (!hotelId) return;
+        if (!hotelId)
 
         const saved = getFinanceSettings();
         const customQrDataUrl = financeCustomQrDirty ? (financeCustomQrDraft || '') : saved.customQrDataUrl;
@@ -4045,15 +3905,15 @@ function bindGlobalFunctions() {
         if (tabId === 'property-detail') {
             const activeSub = document.querySelector('.property-sub-tabs .sub-tab.active')?.dataset?.subtab || 'general-info';
             window.switchSubTab(activeSub);
-            return;
+
         }
         if (tabId === 'pms-grid') {
             window.switchRatesTool(activeRatesTool || 'calendar');
-            return;
+
         }
         if (tabId === 'calendar') {
             window.switchRatesTool('calendar');
-            return;
+
         }
         if (tabId === 'profile') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4062,7 +3922,7 @@ function bindGlobalFunctions() {
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             renderProfileSection();
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
+
         }
         if (tabId === 'settings') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4071,14 +3931,14 @@ function bindGlobalFunctions() {
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             renderSettingsSection();
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
+
         }
         if (tabId === 'new-booking') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
             document.getElementById('tab-new-booking')?.classList.remove('hidden');
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
+
         }
         if (tabId === 'guest-ledger') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4086,7 +3946,7 @@ function bindGlobalFunctions() {
             window.switchFinanceSubTab('guest-ledger');
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
-            return;
+
         }
         if (tabId === 'finance') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4095,7 +3955,7 @@ function bindGlobalFunctions() {
             window.switchFinanceSubTab(activeSub);
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="finance"]').forEach(i => i.classList.add('active'));
-            return;
+
         }
         if (tabId === 'inbox') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4104,7 +3964,7 @@ function bindGlobalFunctions() {
             renderInboxPanel();
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="inbox"]').forEach(i => i.classList.add('active'));
-            return;
+
         }
         if (tabId === 'channel-manager') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4113,7 +3973,7 @@ function bindGlobalFunctions() {
             renderChannelManager();
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="channel-manager"]').forEach(i => i.classList.add('active'));
-            return;
+
         }
         if (tabId === 'reservations') {
             document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4122,7 +3982,7 @@ function bindGlobalFunctions() {
             applyReservationFilters();
             document.querySelectorAll('.nav-item, .apk-bottom-item').forEach(i => i.classList.remove('active'));
             document.querySelectorAll('[data-nav="reservations"]').forEach(i => i.classList.add('active'));
-            return;
+
         }
 
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
@@ -4218,7 +4078,7 @@ function bindGlobalFunctions() {
     };
 
     window.markNotificationAsRead = async (notifId) => {
-        if (!notifId) return;
+        if (!notifId)
         const hotelId = getHotelId();
         try {
             await db.ref(`hotels/${hotelId}/notifications/${notifId}`).update({ isRead: true });
@@ -4243,7 +4103,7 @@ function bindGlobalFunctions() {
                 statusEl.textContent = 'Sign in to copy your iCal export link.';
                 statusEl.classList.add('is-error');
             }
-            return;
+
         }
         try {
             await navigator.clipboard.writeText(url);
@@ -4258,7 +4118,7 @@ function bindGlobalFunctions() {
 
     window.regenerateIcalExportToken = async () => {
         const statusEl = document.getElementById('cm-ical-export-status');
-        if (!confirm('Regenerate your private iCal export link? Old links shared with OTAs will stop working.')) return;
+        if (!confirm('Regenerate your private iCal export link? Old links shared with OTAs will stop working.'))
         const token = await ensureIcalExportToken(true);
         renderIcalExportSection();
         if (statusEl) {
@@ -4300,7 +4160,7 @@ function bindGlobalFunctions() {
         const url = document.getElementById(inputId)?.value.trim() || '';
         if (!url || !/^https?:\/\//i.test(url)) {
             alert('Please enter a valid http(s) .ics calendar URL.');
-            return;
+
         }
         try {
             await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}/externalIcalUrls/${channelKey}`).set(url);
@@ -4326,7 +4186,7 @@ function bindGlobalFunctions() {
 
     window.deleteRoomExternalIcalUrl = async (roomCategoryId, channelKey) => {
         const hotelId = getHotelId();
-        if (!confirm(`Remove ${channelKey} iCal link for ${roomCategoryId}?`)) return;
+        if (!confirm(`Remove ${channelKey} iCal link for ${roomCategoryId}?`))
         try {
             await db.ref(`hotels/${hotelId}/rooms/${roomCategoryId}/externalIcalUrls/${channelKey}`).remove();
             const room = allRooms.find(r => getRoomCategoryId(r) === roomCategoryId);
@@ -4343,14 +4203,14 @@ function bindGlobalFunctions() {
         const hotelId = getHotelId();
         const statusEl = document.getElementById('cm-ical-sync-status');
         const btn = document.getElementById('cm-ical-sync-now-btn');
-        if (!hotelId) return;
+        if (!hotelId)
         const token = await ensureIcalExportToken(false);
         if (!token) {
             if (statusEl) {
                 statusEl.textContent = 'Sign in and generate an iCal token before syncing.';
                 statusEl.classList.add('is-error');
             }
-            return;
+
         }
         if (btn) btn.disabled = true;
         if (statusEl) {
@@ -4435,10 +4295,10 @@ function bindGlobalFunctions() {
 
     document.getElementById('guest-ledger-table-body')?.addEventListener('click', event => {
         const button = event.target.closest('button[data-ledger-action]');
-        if (!button) return;
+        if (!button)
 
         const bookingId = button.dataset.bookingId;
-        if (!bookingId) return;
+        if (!bookingId)
 
         if (button.dataset.ledgerAction === 'add-service') {
             window.openAddFoodServiceModal(bookingId);
@@ -4490,17 +4350,17 @@ function bindGlobalFunctions() {
 
         if (!bookingId) {
             if (statusEl) { statusEl.textContent = 'Invalid booking selected.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
         if (amount <= 0) {
             if (statusEl) { statusEl.textContent = 'Please enter a valid charge amount greater than ₹0.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
 
         const b = (allBookings || []).find(item => item.id === bookingId);
         if (!b) {
             if (statusEl) { statusEl.textContent = 'Booking not found.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
 
         try {
@@ -4553,7 +4413,7 @@ function bindGlobalFunctions() {
         const statusEl = document.getElementById('cfp-save-status');
 
         const b = (allBookings || []).find(item => item.id === bookingId);
-        if (!b) return;
+        if (!b)
 
         const total = Number(b.totalAmount) || 0;
         const paid = Number(b.advancePaid) || 0;
@@ -4582,17 +4442,17 @@ function bindGlobalFunctions() {
 
         if (!bookingId) {
             if (statusEl) { statusEl.textContent = 'Invalid booking selected.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
         if (amount <= 0) {
             if (statusEl) { statusEl.textContent = 'Please enter a valid payment amount greater than ₹0.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
 
         const b = (allBookings || []).find(item => item.id === bookingId);
         if (!b) {
             if (statusEl) { statusEl.textContent = 'Booking not found.'; statusEl.classList.add('is-error'); }
-            return;
+
         }
 
         try {
@@ -4630,7 +4490,7 @@ function bindGlobalFunctions() {
         const booking = (allBookings || []).find(b => b.id === bookingId);
         if (!booking) {
             alert('Booking record not found.');
-            return;
+
         }
         const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         const fmtINR = v => `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -4671,7 +4531,7 @@ function bindGlobalFunctions() {
         const win = window.open('', '_blank', 'width=820,height=920');
         if (!win) {
             alert('Please allow pop-ups in your browser to print the bill.');
-            return;
+
         }
         win.document.write(`<!DOCTYPE html>
 <html lang="en">
@@ -4874,7 +4734,7 @@ function bindGlobalFunctions() {
         const booking = (allBookings || []).find(b => b.id === bookingId);
         if (!booking) {
             alert('Booking record not found.');
-            return;
+
         }
 
         const visibleTab = document.querySelector('.tab-pane:not(.hidden)');
@@ -5025,7 +4885,7 @@ function bindGlobalFunctions() {
 
         if (!guestName) {
             alert("Please enter guest name.");
-            return;
+
         }
         const selectedRoom = allRooms.find(room => getRoomCategoryId(room) === roomCategoryId);
         const checkInDate = combineDateAndTime(checkInVal, checkInTimeRaw);
@@ -5033,13 +4893,13 @@ function bindGlobalFunctions() {
         if (!selectedRoom || !Number.isInteger(roomQuantity) || roomQuantity < 1 ||
             !Number.isFinite(checkInDate) || !Number.isFinite(checkOutDate) || checkOutDate <= checkInDate) {
             alert('Select a room category, available room quantity, and valid stay dates & times.');
-            return;
+
         }
         if (!Number.isInteger(adults) || adults < 1 || !Number.isInteger(children) || children < 0 ||
             adults > Number(selectedRoom.maxAdults || selectedRoom.maxGuests || 2) * roomQuantity ||
             children > Number(selectedRoom.maxChildren || 0) * roomQuantity) {
             alert('Guest count exceeds the selected room capacity.');
-            return;
+
         }
 
         const hotelId = getHotelId();
@@ -5212,7 +5072,7 @@ function bindGlobalFunctions() {
         const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
         if (!booking) {
             window.closeBookingActionsModal();
-            return;
+
         }
         const status = String(booking.status || 'BOOKED').toUpperCase();
         const isClosed = status === 'CANCELLED' || status === 'CANCELED' || status === 'COMPLETED' || status === 'CHECKED_OUT' || status === 'NO_SHOW';
@@ -5270,7 +5130,7 @@ function bindGlobalFunctions() {
 
     window.toggleBookingDateChangeForm = (forceOpen) => {
         const panel = document.getElementById('ba-date-change-panel');
-        if (!panel) return;
+        if (!panel)
         const show = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
         panel.classList.toggle('hidden', !show);
         if (show) document.getElementById('ba-cancel-panel')?.classList.add('hidden');
@@ -5278,7 +5138,7 @@ function bindGlobalFunctions() {
 
     window.toggleBookingCancelConfirm = (forceOpen) => {
         const panel = document.getElementById('ba-cancel-panel');
-        if (!panel) return;
+        if (!panel)
         const show = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
         panel.classList.toggle('hidden', !show);
         if (show) document.getElementById('ba-date-change-panel')?.classList.add('hidden');
@@ -5287,13 +5147,13 @@ function bindGlobalFunctions() {
     window.submitBookingDateChange = async () => {
         const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
         const statusEl = document.getElementById('ba-action-status');
-        if (!booking) return;
+        if (!booking)
 
         const inDate = parseDateKeyLocal(document.getElementById('ba-new-checkin')?.value);
         const outDate = parseDateKeyLocal(document.getElementById('ba-new-checkout')?.value);
         if (!inDate || !outDate || outDate.getTime() <= inDate.getTime()) {
             if (statusEl) statusEl.textContent = 'Check-out date must be after check-in date.';
-            return;
+
         }
 
         const nights = Math.max(1, Math.round((outDate.getTime() - inDate.getTime()) / 86400000));
@@ -5332,7 +5192,7 @@ function bindGlobalFunctions() {
     window.submitBookingCancelRequest = async () => {
         const booking = (allBookings || []).find(b => b.id === activeBookingActionId);
         const statusEl = document.getElementById('ba-action-status');
-        if (!booking) return;
+        if (!booking)
 
         if (statusEl) statusEl.textContent = 'Cancelling reservation…';
         try {
@@ -5364,14 +5224,14 @@ function bindGlobalFunctions() {
     };
 
     async function markBookingAsNoShow(booking, statusEl = null) {
-        if (!booking) return;
+        if (!booking)
         const eligibility = getNoShowEligibility(booking);
         if (!eligibility.allowed) {
             if (statusEl) statusEl.textContent = eligibility.reason;
             else alert(eligibility.reason);
-            return;
+
         }
-        if (!confirm(`Mark ${booking.guestName || 'this booking'} as a No-Show? Room inventory will be released.`)) return;
+        if (!confirm(`Mark ${booking.guestName || 'this booking'} as a No-Show? Room inventory will be released.`))
 
         if (statusEl) statusEl.textContent = 'Marking as no-show…';
         try {
@@ -5412,7 +5272,7 @@ function bindGlobalFunctions() {
 
     function appendRoomBedRow(bed = { type: '', count: 1 }, allowRemove = true) {
         const container = document.getElementById('room-bed-arrangements');
-        if (!container) return;
+        if (!container)
 
         const row = document.createElement('div');
         row.className = 'room-bed-row';
@@ -5635,7 +5495,7 @@ function bindGlobalFunctions() {
         const room = allRooms.find(r => getRoomCategoryId(r) === String(roomCategoryId || ''));
         if (!room) {
             alert('Room category could not be found.');
-            return;
+
         }
         openRoomFormModal(room);
     };
@@ -5664,7 +5524,7 @@ function bindGlobalFunctions() {
 
         if (!roomType || roomType.length > 60) {
             setRoomFormStatus('Select or enter a valid room category.', true);
-            return;
+
         }
         if (!Number.isInteger(units) || units < 1 ||
             !Number.isFinite(roomSize) || roomSize <= 0 ||
@@ -5674,7 +5534,7 @@ function bindGlobalFunctions() {
             bedArrangements.length === 0 || bedArrangements.some(bed => !bed.type || !Number.isInteger(bed.count) || bed.count < 1) ||
             !document.querySelector('input[name="room-bathroom-private"]:checked')) {
             setRoomFormStatus('Complete the room quantity, bed arrangement, guest capacity, room size, and bathroom options.', true);
-            return;
+
         }
 
         const existingRoom = editingRoomCategoryId
@@ -5790,7 +5650,7 @@ function bindGlobalFunctions() {
 
     window.deleteRoom = async roomCategoryId => {
         const room = allRooms.find(item => getRoomCategoryId(item) === roomCategoryId);
-        if (!confirm(`Delete ${room?.roomType || 'this room category'}?`)) return;
+        if (!confirm(`Delete ${room?.roomType || 'this room category'}?`))
 
         const hotelId = getHotelId();
         try {
@@ -5825,7 +5685,7 @@ function bindGlobalFunctions() {
         const statusEl = document.getElementById('ocr-save-status');
         if (!startDate || !endDate || endDate < startDate) {
             if (statusEl) statusEl.textContent = 'Select a valid start and end date range.';
-            return;
+
         }
         const selectedWeekdays = new Set(
             [...document.querySelectorAll('#ocr-weekdays input:checked')].map(el => Number(el.value))
@@ -5862,7 +5722,7 @@ function bindGlobalFunctions() {
 
         if (count === 0) {
             if (statusEl) statusEl.textContent = 'No dates matched the selected weekdays.';
-            return;
+
         }
         if (statusEl) statusEl.textContent = 'Updating room availability…';
         try {
@@ -5881,7 +5741,7 @@ function bindGlobalFunctions() {
         const statusEl = document.getElementById('cr-save-status');
         if (!srcStart || !srcEnd || !tgtStart || !tgtEnd || srcEnd < srcStart || tgtEnd < tgtStart) {
             if (statusEl) statusEl.textContent = 'Please select valid source and target date ranges.';
-            return;
+
         }
 
         const overrideRaw = document.getElementById('cr-override-price')?.value;
@@ -5960,7 +5820,7 @@ function bindGlobalFunctions() {
         const name = nameInput?.value.trim() || '';
         if (!name) {
             if (statusEl) statusEl.textContent = 'Please enter a rate plan name first.';
-            return;
+
         }
 
         const discountPct = Math.max(0, Math.min(80, Number(discInput?.value) || 0));
@@ -5999,7 +5859,7 @@ function bindGlobalFunctions() {
         if (idx === 0) {
             const statusEl = document.getElementById('rp-save-status');
             if (statusEl) statusEl.textContent = 'Standard Rate Plan cannot be removed.';
-            return;
+
         }
         const currentPlans = getActiveRatePlansList();
         const updatedPlans = currentPlans.filter((_, i) => i !== idx);
@@ -6028,7 +5888,7 @@ function bindGlobalFunctions() {
         const name = nameInput?.value.trim() || '';
         if (!name) {
             if (statusEl) statusEl.textContent = 'Please enter agent or company name.';
-            return;
+
         }
 
         const agents = getActiveAgentsList();
@@ -6052,7 +5912,7 @@ function bindGlobalFunctions() {
 
     window.removeAgentPartner = async (idx) => {
         const agents = getActiveAgentsList();
-        if (idx < 0 || idx >= agents.length) return;
+        if (idx < 0 || idx >= agents.length)
         const updated = agents.filter((_, i) => i !== idx);
         await savePropertyConfigNode('agents', updated, 'ag-save-status', 'Agent removed.');
         renderAgentsTab();
@@ -6065,7 +5925,7 @@ function bindGlobalFunctions() {
         const statusEl = document.getElementById('va-save-status');
         if (!title) {
             if (statusEl) statusEl.textContent = 'Enter a perk title first.';
-            return;
+
         }
         const items = getActiveValueAddsList();
         items.push({
@@ -6127,9 +5987,9 @@ function bindGlobalFunctions() {
     };
 
     window.selectCalendarDate = (dateKey, isShift = false) => {
-        if (!dateKey) return;
+        if (!dateKey)
         const todayKey = formatDateKeyLocal(new Date());
-        if (dateKey < todayKey) return;
+        if (dateKey < todayKey)
         if (isShift && calSelectedStart && calSelectedStart >= todayKey) {
             calSelectedEnd = dateKey;
         } else {
@@ -6172,12 +6032,12 @@ function bindGlobalFunctions() {
         if (startKey < todayKey) {
             if (statusEl) statusEl.textContent = 'Past dates cannot be edited.';
             if (saveBtn) saveBtn.disabled = false;
-            return;
+
         }
 
         const startDate = parseDateKeyLocal(startKey);
         const endDate = parseDateKeyLocal(endKey);
-        if (!startDate || !endDate) return;
+        if (!startDate || !endDate)
 
         const openRadio = document.querySelector('input[name="cal-open-status"]:checked')?.value || 'open';
         const rateRadio = document.querySelector('input[name="cal-rate-status"]:checked')?.value || 'open';
@@ -6232,7 +6092,7 @@ function bindGlobalFunctions() {
 
     window.setCalendarMonth = (ymStr) => {
         const [y, m] = String(ymStr || '').split('-').map(Number);
-        if (!Number.isFinite(y) || !Number.isFinite(m)) return;
+        if (!Number.isFinite(y) || !Number.isFinite(m))
         calBaseMonth = new Date(y, m - 1, 1);
         renderMonthlyCalendar();
     };
