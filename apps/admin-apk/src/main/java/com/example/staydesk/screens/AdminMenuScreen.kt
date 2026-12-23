@@ -457,7 +457,6 @@ fun AdminMenuScreen(
                     onCallsClick = { selectedBottomTab = "calls" }
                 )
                 "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
-                "calls" -> com.example.staydesk.screens.HousekeepingCallsScreen()
                 "guest_ledger" -> com.example.staydesk.screens.GuestLedgerScreen(bookings = bookings, rooms = rooms)
                 "calendar" -> CalendarManagementScreen(
                     rooms = rooms, 
@@ -475,11 +474,8 @@ fun AdminMenuScreen(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
                             onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
-                            onLaundryClick = { selectedBottomTab = "calls" },
-                            onHousekeepingClick = { selectedBottomTab = "calls" },
                             onPaymentsClick = { moreTabSubScreen = "finance" },
                             onFinanceClick = { moreTabSubScreen = "finance" },
-                            onStaffClick = { moreTabSubScreen = "staff_section" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
                             onDeviceLinkClick = {},
@@ -493,7 +489,6 @@ fun AdminMenuScreen(
                             onMarkAllAsRead = { viewModel.markAllNotificationsAsRead() }
                         )
                         "guest_web_preview" -> com.example.staydesk.ui.guest.GuestWebAppPreviewScreen()
-                        "staff_section" -> com.example.staydesk.screens.StaffSectionScreen(onBackClick = { moreTabSubScreen = "main" })
                         "finance", "payments_screen", "finance_reports" -> com.example.staydesk.screens.FinanceScreen(
                             bookings = bookings,
                             rooms = rooms
@@ -664,11 +659,8 @@ fun AdminMoreContent(
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
     onChannelManagerClick: () -> Unit = {},
-    onLaundryClick: () -> Unit = {},
-    onHousekeepingClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onFinanceClick: () -> Unit = {},
-    onStaffClick: () -> Unit = {},
     onGeneralSettingsClick: () -> Unit = {},
     onSecuritySettingsClick: () -> Unit = {},
     onDeviceLinkClick: () -> Unit = {},

@@ -25,10 +25,6 @@ object HotelSession {
             delay(30)
             NotificationRepository.startListening(targetId)
             delay(30)
-            CallRequestsRepository.startListening(targetId)
-            delay(30)
-            StaffRepository.startListening(targetId)
-            delay(30)
             PropertyConfigRepository.startListening(targetId)
         }
     }
@@ -39,8 +35,6 @@ object HotelSession {
         RoomRepository.clearData()
         BookingRepository.clearData()
         NotificationRepository.clearData()
-        CallRequestsRepository.clearData()
-        StaffRepository.clearData()
         PropertyConfigRepository.clearData()
     }
 }
