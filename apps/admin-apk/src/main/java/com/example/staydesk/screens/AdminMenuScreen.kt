@@ -457,7 +457,6 @@ fun AdminMenuScreen(
                     onCallsClick = { selectedBottomTab = "calls" }
                 )
                 "reservations" -> BookingManagementScreen(bookings, rooms) { viewModel.deleteBooking(it) }
-                "orders" -> com.example.staydesk.screens.LiveOrdersScreen()
                 "calls" -> com.example.staydesk.screens.HousekeepingCallsScreen()
                 "guest_ledger" -> com.example.staydesk.screens.GuestLedgerScreen(bookings = bookings, rooms = rooms)
                 "calendar" -> CalendarManagementScreen(
@@ -476,13 +475,11 @@ fun AdminMenuScreen(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
                             onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
-                            onRestaurantClick = { moreTabSubScreen = "food_services" },
                             onLaundryClick = { selectedBottomTab = "calls" },
                             onHousekeepingClick = { selectedBottomTab = "calls" },
                             onPaymentsClick = { moreTabSubScreen = "finance" },
                             onFinanceClick = { moreTabSubScreen = "finance" },
                             onStaffClick = { moreTabSubScreen = "staff_section" },
-                            onFoodServicesClick = { moreTabSubScreen = "food_services" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
                             onDeviceLinkClick = {},
@@ -501,7 +498,6 @@ fun AdminMenuScreen(
                             bookings = bookings,
                             rooms = rooms
                         )
-                        "food_services" -> com.example.staydesk.screens.FoodServicesScreen()
                         "hotel_stays" -> HotelStaysMenu(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onRatesClick = { moreTabSubScreen = "pricing_guest" },
@@ -668,13 +664,11 @@ fun AdminMoreContent(
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
     onChannelManagerClick: () -> Unit = {},
-    onRestaurantClick: () -> Unit = {},
     onLaundryClick: () -> Unit = {},
     onHousekeepingClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onFinanceClick: () -> Unit = {},
     onStaffClick: () -> Unit = {},
-    onFoodServicesClick: () -> Unit = {},
     onGeneralSettingsClick: () -> Unit = {},
     onSecuritySettingsClick: () -> Unit = {},
     onDeviceLinkClick: () -> Unit = {},
