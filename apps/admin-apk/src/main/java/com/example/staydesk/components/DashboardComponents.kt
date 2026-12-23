@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.staydesk.data.model.Booking
 import com.example.staydesk.data.model.BookingStatus
+import com.example.staydesk.ui.common.getBookingStatusDisplayInfo
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -241,7 +242,7 @@ fun RecentBookingItem(
     val totalAmount = if (booking.totalAmount > 0) booking.totalAmount else calculatedTotal
 
     val isCancelled = booking.status == BookingStatus.CANCELLED
-    val (statusBgColor, statusTextColor) = com.example.staydesk.ui.common.bookingStatusColors(booking.status)
+    val (statusLabel, statusBgColor, statusTextColor) = getBookingStatusDisplayInfo(booking)
 
     Card(
         onClick = onClick,
@@ -289,7 +290,7 @@ fun RecentBookingItem(
                     color = statusBgColor
                 ) {
                     Text(
-                        text = booking.status.name,
+                        text = statusLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = statusTextColor,

@@ -90,7 +90,7 @@ fun BookingCard(
     val totalAmount = if (booking.totalAmount > 0) booking.totalAmount else calculatedTotal
 
     val isCancelled = booking.status == BookingStatus.CANCELLED
-    val (statusBgColor, statusTextColor) = bookingStatusColors(booking.status)
+    val (statusLabel, statusBgColor, statusTextColor) = getBookingStatusDisplayInfo(booking)
 
     Card(
         modifier = Modifier
@@ -146,7 +146,7 @@ fun BookingCard(
                         color = statusBgColor
                     ) {
                         Text(
-                            text = booking.status.name,
+                            text = statusLabel,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = statusTextColor,
@@ -260,11 +260,13 @@ fun isSameDay(c1: Calendar, c2: Calendar) =
     c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) && 
     c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
 
-fun bookingStatusColors(status: BookingStatus): Pair<Color, Color> {
-    return when (status) {
-        BookingStatus.CANCELLED -> Color(0xFFFEE2E2) to Color(0xFFDC2626)
-        BookingStatus.BLOCKED -> Color(0xFFFFF7ED) to Color(0xFFEA580C)
-        BookingStatus.COMPLETED -> Color(0xFFF1F5F9) to Color(0xFF475569)
-        BookingStatus.BOOKED, BookingStatus.CHECKED_IN -> Color(0xFFE8F5E9) to Color(0xFF2E7D32)
+fun getBookingStatusDisplayInfo(booking: com.example.staydesk.data.model.Booking): Triple<String, Color, Color> {
+    return when (booking.effectiveStatus) {
+        "Confirmed" -> Triple("OK", Color(0xFFE8F5E9), Color(0xFF2E7D32)) // Greenish for OK
+        "Check-In" -> Triple("Check In", Color(0xFFD1FAE5), Color(0xFF047857)) // Emerald
+        "Stayover" -> Triple("Stayover", Color(0xFFE0E7FF), Color(0xFF4338CA)) // Indigo
+        "Check-Out", "Completed" -> Triple("Check Out", Color(0xFFFEF3C7), Color(0xFFB45309)) // Amber
+        "Cancelled", "No-Show" -> Triple("Cancel", Color(0xFFFEE2E2), Color(0xFFDC2626)) // Red
+        else -> Triple("OK", Color(0xFFE8F5E9), Color(0xFF2E7D32))
     }
 }
