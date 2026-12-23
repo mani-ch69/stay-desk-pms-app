@@ -444,7 +444,6 @@ fun GuestLedgerScreen(
     // 1. ADD FOOD / SERVICE CHARGE DIALOG (+)
     if (selectedBookingForService != null) {
         val b = selectedBookingForService!!
-        val catalogItems by com.example.staydesk.data.FoodServicesRepository.foodItems.collectAsState()
 
         var serviceCategory by remember { mutableStateOf("Breakfast") }
         var serviceTitle by remember { mutableStateOf("") }
@@ -457,43 +456,6 @@ fun GuestLedgerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Guest: ${b.guestName} (Room ${b.roomNumber})", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-
-                    // 1-TAP CATALOG QUICK PICKER FOR SELECTED CATEGORY ONLY
-                    val categoryFilteredItems = remember(catalogItems, serviceCategory) {
-                        catalogItems.filter { item ->
-                            item.isAvailable && item.category.equals(serviceCategory, ignoreCase = true)
-                        }
-                    }
-
-                    if (categoryFilteredItems.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("$serviceCategory Quick Picker (Tap to Auto-Fill)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                            androidx.compose.foundation.lazy.LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(categoryFilteredItems) { item ->
-                                    Surface(
-                                        onClick = {
-                                            serviceTitle = item.name
-                                            serviceAmountStr = item.price.toInt().toString()
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFE3F2FD),
-                                        border = BorderStroke(1.dp, Color(0xFF90CAF9))
-                                    ) {
-                                        Text(
-                                            text = "${item.name} (₹${item.price.toInt()})",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF1565C0),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
 
                     // Category Dropdown
                     ExposedDropdownMenuBox(

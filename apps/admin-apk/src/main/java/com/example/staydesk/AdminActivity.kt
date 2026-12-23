@@ -429,9 +429,9 @@ fun AdminNavigation(
                 }
             }
             AdminMenuScreen(
-                staffIdLabel = loggedId,
-                staffName = loggedName,
-                staffPhoto = loggedPhoto,
+                adminIdLabel = loggedId,
+                adminName = loggedName,
+                adminPhoto = loggedPhoto,
                 requestedTab = requestedTab,
                 onRequestedTabConsumed = onOpenTabConsumed,
                 onProfileClick = { navController.navigate("profile") },
