@@ -417,7 +417,7 @@ fun AdminMenuScreen(
                     bookings = bookings,
                     onDeleteBooking = { viewModel.deleteBooking(it) },
                     onViewAllBookings = { selectedBottomTab = "reservations" },
-                    onBookingClick = { selectedBookingForEdit = it },
+                    onBookingClick = {},
                     onNewBookingClick = { showAddBookingDialog = true },
                     onOrdersClick = { selectedBottomTab = "orders" },
                     onCallsClick = { selectedBottomTab = "calls" }
