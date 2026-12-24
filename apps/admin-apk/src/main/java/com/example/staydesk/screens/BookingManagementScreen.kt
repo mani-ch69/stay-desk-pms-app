@@ -74,9 +74,8 @@ fun BookingManagementScreen(
 
             inDateRange && matchesStatus && matchesSearch
         }.sortedWith(
-            compareByDescending<Booking> { maxOf(it.timestamp, it.paymentDate) }
-                .thenByDescending { it.checkInDate }
-                .thenByDescending { it.bookingNumber }
+            compareBy<Booking> { if (it.checkInDate > 0L) it.checkInDate else it.timestamp }
+                .thenBy { it.bookingNumber }
         )
     }
 
