@@ -446,7 +446,7 @@ fun AdminMenuScreen(
                             onFinanceClick = { moreTabSubScreen = "finance" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
-                            onDeviceLinkClick = {},
+                            onDeviceLinkClick = { showQRScanner = true },
                             onGuestQrPortalClick = { moreTabSubScreen = "guest_web_preview" },
                             onLogoutClick = onLogoutClick
                         )
@@ -610,6 +610,12 @@ fun AdminMenuScreen(
                 )
             }
 
+            if (showQRScanner) {
+                com.example.staydesk.components.WebQRScannerDialog(
+                    onDismiss = { showQRScanner = false }
+                )
+            }
+
             com.example.staydesk.ui.common.StayDeskLoadingOverlay(
                 visible = !globalLoaderMsg.isNullOrBlank(),
                 message = globalLoaderMsg.orEmpty()
@@ -766,6 +772,31 @@ fun AdminMoreContent(
         ) {
             Column {
                 MoreMenuItem("App Security", Icons.Default.Security, onSecuritySettingsClick, subtitle = "Backup data & reset options")
+            }
+        }
+
+        // 3. PC / WEB LOGIN
+        Text(
+            text = "PC & Web Login",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF0F172A),
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
+            border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
+            elevation = com.example.staydesk.ui.theme.StayDeskGlass.cardElevation()
+        ) {
+            Column {
+                MoreMenuItem(
+                    "Login PC", 
+                    Icons.Default.Computer, 
+                    onDeviceLinkClick, 
+                    subtitle = "Scan Web QR code to log in on PC / Laptop browser"
+                )
             }
         }
 
