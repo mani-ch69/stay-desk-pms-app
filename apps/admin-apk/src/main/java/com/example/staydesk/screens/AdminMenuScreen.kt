@@ -104,7 +104,6 @@ fun AdminMenuScreen(
     var showAddBookingDialog by remember { mutableStateOf(false) }
     var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
     var showAddRoomDialog by remember { mutableStateOf(false) }
-    var showQRScanner by remember { mutableStateOf(false) }
 
     val notifications by viewModel.notifications.collectAsState()
     val unreadCount by viewModel.unreadNotificationsCount.collectAsState()
@@ -235,6 +234,7 @@ fun AdminMenuScreen(
                                 "app_lock" -> "App Lock"
                                 "policies" -> "Policies"
                                 "inbox" -> "Inbox"
+                                "login_pc" -> "PC & Web Login"
                                 "hotel_rooms_list", "hotel_prop_room_details" -> "Room Details"
                                 else -> "More"
                             }
@@ -444,10 +444,11 @@ fun AdminMenuScreen(
                             onFinanceClick = { moreTabSubScreen = "finance" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
                             onSecuritySettingsClick = { moreTabSubScreen = "security_settings" },
-                            onDeviceLinkClick = { showQRScanner = true },
+                            onDeviceLinkClick = { moreTabSubScreen = "login_pc" },
                             onGuestQrPortalClick = { moreTabSubScreen = "guest_web_preview" },
                             onLogoutClick = onLogoutClick
                         )
+                        "login_pc" -> com.example.staydesk.screens.LoginPcScreen(onBack = { moreTabSubScreen = "main" })
                         "notifications", "inbox" -> com.example.staydesk.screens.NotificationsScreen(
                             notifications = notifications,
                             unreadCount = unreadCount,
@@ -604,12 +605,6 @@ fun AdminMenuScreen(
                 )
             }
 
-            if (showQRScanner) {
-                com.example.staydesk.components.WebQRScannerDialog(
-                    onDismiss = { showQRScanner = false }
-                )
-            }
-
             com.example.staydesk.ui.common.StayDeskLoadingOverlay(
                 visible = !globalLoaderMsg.isNullOrBlank(),
                 message = globalLoaderMsg.orEmpty()
@@ -635,6 +630,7 @@ fun AdminMoreContent(
     onGuestQrPortalClick: () -> Unit = {},
     onLogoutClick: () -> Unit
 ) {
+
     val context = LocalContext.current
     val currentUser = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
     val effectivePhoto = adminPhoto?.ifBlank { null } ?: currentUser?.photoUrl?.toString()

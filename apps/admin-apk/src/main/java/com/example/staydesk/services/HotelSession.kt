@@ -26,6 +26,8 @@ object HotelSession {
             NotificationRepository.startListening(targetId)
             delay(30)
             PropertyConfigRepository.startListening(targetId)
+            delay(30)
+            LinkedPcRepository.startListening(targetId)
         }
     }
 
@@ -36,5 +38,6 @@ object HotelSession {
         BookingRepository.clearData()
         NotificationRepository.clearData()
         PropertyConfigRepository.clearData()
+        LinkedPcRepository.clearData()
     }
 }
