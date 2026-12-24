@@ -74,9 +74,15 @@ fun GuestLedgerScreen(
     }
     val outstandingBalance = remember(bookings) {
         bookings.filter { b -> b.effectiveStatus != "Cancelled" && b.effectiveStatus != "No-Show" }.sumOf { b ->
-            val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
-            val fallbackTotal = b.roomRent * nights * b.roomQuantity + b.extraServices.sumOf { it.amount }
-            val total = (if (b.totalAmount > 0.0) b.totalAmount + b.extraServices.sumOf { it.amount } else fallbackTotal)
+            val nights = run {
+                val ci = java.util.Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                val co = java.util.Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
+                if (diff <= 0) 1 else diff
+            }
+            val baseTotal = b.roomRent * nights * b.roomQuantity
+            val extraServicesTotal = b.extraServices.sumOf { it.amount }
+            val total = if (b.totalAmount > 0.0 && b.totalAmount >= baseTotal) b.totalAmount else (baseTotal + extraServicesTotal)
             (total - b.advancePaid).coerceAtLeast(0.0)
         }
     }
@@ -195,10 +201,15 @@ fun GuestLedgerScreen(
             items(filteredBookings, key = { it.id }) { booking ->
                 val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType
                     ?: booking.roomType.ifBlank { "Room ${booking.roomNumber}" }
-                val nights = ((booking.checkOutDate - booking.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
+                val nights = run {
+                    val ci = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    val co = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
+                    if (diff <= 0) 1 else diff
+                }
                 val extraServicesTotal = booking.extraServices.sumOf { it.amount }
-                val baseTotal = if (booking.totalAmount > 0.0) booking.totalAmount else (booking.roomRent * nights * booking.roomQuantity)
-                val totalGuestCharges = baseTotal + extraServicesTotal
+                val baseTotal = booking.roomRent * nights * booking.roomQuantity
+                val totalGuestCharges = if (booking.totalAmount > 0.0 && booking.totalAmount >= baseTotal) booking.totalAmount else (baseTotal + extraServicesTotal)
                 val remBalance = (totalGuestCharges - booking.advancePaid).coerceAtLeast(0.0)
 
                 val (statusLabel, statusBg, statusFg) = when (booking.effectiveStatus) {
