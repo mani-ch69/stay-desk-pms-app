@@ -83,7 +83,7 @@ fun AdminDashboardContent(
         }
     }
 
-    val headerTitle = "Recent Bookings"
+    val headerTitle = "Upcoming Bookings"
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
