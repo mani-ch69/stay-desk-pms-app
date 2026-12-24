@@ -296,6 +296,30 @@ fun GuestLedgerScreen(
 
                         HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
 
+                        // Folio Transactions / Extra Services summary
+                        if (booking.extraServices.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
+                                    .padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Folio Transactions (${booking.extraServices.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                                booking.extraServices.forEach { svc ->
+                                    val dispTitle = if (svc.title.isNotBlank()) svc.title else svc.category
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("• $dispTitle", fontSize = 11.sp, color = Color(0xFF475569))
+                                        Text("₹${svc.amount.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                    }
+                                }
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                        }
+
                         // Row 3: Booking total | Paid | Balance due
                         Row(
                             modifier = Modifier.fillMaxWidth(),
