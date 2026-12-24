@@ -295,63 +295,54 @@ fun GuestLedgerScreen(
 
                         HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
 
-                        // Folio Transactions & Payments summary
-                        val hasFolioItems = booking.extraServices.isNotEmpty() || booking.advancePaid > 0.0
-                        if (hasFolioItems) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
-                                    .padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text("Folio Transactions", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
-                                booking.extraServices.forEach { svc ->
-                                    val dispTitle = if (svc.title.isNotBlank()) svc.title else svc.category
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text("• $dispTitle (Charge)", fontSize = 11.sp, color = Color(0xFF475569))
-                                        Text("+₹${svc.amount.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
-                                    }
-                                }
-                                if (booking.advancePaid > 0.0) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text("• Payment Received (${booking.paymentMode.ifBlank { "Cash" }})", fontSize = 11.sp, color = Color(0xFF059669))
-                                        Text("-₹${booking.advancePaid.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF059669))
-                                    }
-                                }
-                            }
-                            HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                        }
-
-                        // Row 3: Booking total | Paid | Balance due
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        // Folio Transactions & Payments summary (which also includes Booking Total and Balance)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column {
-                                Text("Booking total", fontSize = 10.sp, color = Color(0xFF64748B))
-                                Text("₹${totalGuestCharges.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                            Text("Folio Transactions", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                            
+                            // 1. Base Room Total
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("• Room Charges", fontSize = 11.sp, color = Color(0xFF475569))
+                                Text("+₹${baseTotal.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
                             }
-                            Column {
-                                Text("Paid", fontSize = 10.sp, color = Color(0xFF64748B))
-                                Text("₹${booking.advancePaid.toInt()}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
+                            
+                            // 2. Extra Services & Food Charges
+                            booking.extraServices.forEach { svc ->
+                                val dispTitle = if (svc.title.isNotBlank()) svc.title else svc.category
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("• $dispTitle", fontSize = 11.sp, color = Color(0xFF475569))
+                                    Text("+₹${svc.amount.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("Balance due", fontSize = 10.sp, color = Color(0xFF64748B))
+                            
+                            // 3. Advance / Payments Received
+                            if (booking.advancePaid > 0.0) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("• Payment Received (${booking.paymentMode.ifBlank { "Cash" }})", fontSize = 11.sp, color = Color(0xFF059669))
+                                    Text("-₹${booking.advancePaid.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF059669))
+                                }
+                            }
+
+                            HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 4.dp))
+                            
+                            // 4. Final Balance Due
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Balance due", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                                 Text(
-                                    text = "₹${remBalance.toInt()}",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Black,
+                                    text = "₹${remBalance.toInt()}", 
+                                    fontSize = 12.sp, 
+                                    fontWeight = FontWeight.Black, 
                                     color = if (remBalance > 0) Color(0xFFDC2626) else Color(0xFF059669)
                                 )
                             }
                         }
+
+                        // Row 3: Deleted (Moved to Folio summary)
 
                         // Row 4: Web-parity Action Buttons (Edit, Check in / Check out, Print Bill, + Service / Pay)
                         Row(
