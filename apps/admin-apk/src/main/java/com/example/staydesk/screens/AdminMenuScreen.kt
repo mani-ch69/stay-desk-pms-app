@@ -348,14 +348,6 @@ fun AdminMenuScreen(
                         }
                     }
 
-                    IconButton(onClick = { selectedBottomTab = "settings"; moreTabSubScreen = "notifications" }) {
-                        Icon(
-                            imageVector = Icons.Default.Mail,
-                            contentDescription = "Inbox / Messages",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
                     if (selectedBottomTab == "settings" && moreTabSubScreen == "hotel_rooms_list") {
                         IconButton(onClick = { showAddRoomDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = "Add Room", tint = Color.Black)
@@ -471,6 +463,7 @@ fun AdminMenuScreen(
                             onRatesAvailabilityClick = { moreTabSubScreen = "hotel_rates_menu" },
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
+                            onInboxClick = { moreTabSubScreen = "notifications" },
                             onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
                             onPaymentsClick = { moreTabSubScreen = "finance" },
                             onFinanceClick = { moreTabSubScreen = "finance" },
@@ -656,6 +649,7 @@ fun AdminMoreContent(
     onRatesAvailabilityClick: () -> Unit = {},
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
+    onInboxClick: () -> Unit = {},
     onChannelManagerClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onFinanceClick: () -> Unit = {},
@@ -761,6 +755,7 @@ fun AdminMoreContent(
                 MoreMenuItem("Rates & Availability", Icons.Default.EventAvailable, onRatesAvailabilityClick, subtitle = "Pricing per guest, open/close rooms & rate plans")
                 MoreMenuItem("Bookings", Icons.Default.BookOnline, onBookingsClick, subtitle = "All web & app reservations with filter & edit")
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
+                MoreMenuItem("Inbox / Messages", Icons.Default.Mail, onInboxClick, subtitle = "Guest messages, notifications & alerts")
                 MoreMenuItem("Finance", Icons.Default.AccountBalance, onFinanceClick, subtitle = "Overview & transactions & finance settings")
                 MoreMenuItem("Channel Manager", Icons.Default.Sync, onChannelManagerClick, subtitle = "OTA channels, iCal export & room inventory sync")
             }
