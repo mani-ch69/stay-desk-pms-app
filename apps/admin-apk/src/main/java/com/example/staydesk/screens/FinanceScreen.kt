@@ -205,7 +205,6 @@ fun FinanceScreen(
     var activeSubTab by remember(initialSubTab) { mutableStateOf(initialSubTab) }
     val subTabs = listOf(
         "overview" to "Overview & Transactions",
-        "guest-ledger" to "Guest Ledger",
         "settings" to "Finance Settings"
     )
 
@@ -267,7 +266,6 @@ fun FinanceScreen(
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (activeSubTab) {
-                "guest-ledger" -> GuestLedgerScreen(bookings = bookings, rooms = rooms)
                 "settings" -> FinanceSettingsSubTab()
                 else -> FinanceOverviewSubTab(bookings = bookings)
             }
