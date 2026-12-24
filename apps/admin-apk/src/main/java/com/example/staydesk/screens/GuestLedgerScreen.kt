@@ -81,17 +81,8 @@ fun GuestLedgerScreen(
         }
     }
 
-    val filteredBookings = remember(bookings, searchQuery, selectedStatusFilter) {
+    val filteredBookings = remember(bookings, searchQuery) {
         bookings.filter { b ->
-            val eff = b.effectiveStatus
-            val statusMatches = when (selectedStatusFilter) {
-                "ALL" -> true
-                "BOOKED" -> eff == "Confirmed" || eff == "Check-In"
-                "CHECKED_IN" -> eff == "Stayover" || eff == "Check-Out"
-                "CHECKED_OUT" -> eff == "Completed"
-                "CANCELLED" -> eff == "Cancelled" || eff == "No-Show"
-                else -> true
-            }
             val query = searchQuery.trim()
             val matchesSearch = query.isBlank() ||
                 b.guestName.contains(query, ignoreCase = true) ||
@@ -105,7 +96,7 @@ fun GuestLedgerScreen(
             val coTime = if (b.checkOutDate > 0L) b.checkOutDate else b.timestamp
             val hideTimeMatches = (nowMs - coTime) <= 24 * 60 * 60 * 1000L
 
-            statusMatches && matchesSearch && hideTimeMatches
+            matchesSearch && hideTimeMatches
         }.sortedBy { if (it.checkInDate > 0L) it.checkInDate else it.timestamp }
     }
 
@@ -164,36 +155,7 @@ fun GuestLedgerScreen(
             )
         }
 
-        // STATUS FILTER CHIPS (Matching Admin Web Guest Ledger)
-        item {
-            androidx.compose.foundation.lazy.LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val options = listOf(
-                    "ALL" to "All statuses",
-                    "BOOKED" to "Confirmed",
-                    "CHECKED_IN" to "Checked in",
-                    "CHECKED_OUT" to "Checked out",
-                    "CANCELLED" to "Cancelled"
-                )
-                items(options) { (key, label) ->
-                    val isSelected = selectedStatusFilter == key
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedStatusFilter = key },
-                        label = {
-                            Text(label, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = Color.White
-                        )
-                    )
-                }
-            }
-        }
+
 
         // GUEST RECORDS LIST
         if (filteredBookings.isEmpty()) {
@@ -217,8 +179,8 @@ fun GuestLedgerScreen(
                             }
                         } else {
                             Text(
-                                text = if (searchQuery.isNotBlank() || selectedStatusFilter != "ALL") {
-                                    "No guest records match your filters."
+                                text = if (searchQuery.isNotBlank()) {
+                                    "No guest records match your search."
                                 } else {
                                     "No guest records yet."
                                 },
