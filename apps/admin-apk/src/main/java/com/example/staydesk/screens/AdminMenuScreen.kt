@@ -83,7 +83,7 @@ fun AdminMenuScreen(
                 "business_details" -> "general_settings"
                 "app_lock" -> "security_settings"
                 "pricing_guest", "open_close_rooms", "rate_plans", "dynamic_restrictions", "value_adds" -> "hotel_rates_menu"
-                "finance", "hotel_rates_menu", "promotions", "agents", "channel_manager", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
+                "finance", "hotel_rates_menu", "promotions", "agents", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
                 else -> "main"
             }
         } else if (selectedBottomTab == "calendar") {
@@ -215,7 +215,6 @@ fun AdminMenuScreen(
                                 "value_adds" -> "Value Adds"
                                 "promotions" -> "Promotion"
                                 "agents" -> "Agents & Sources"
-                                "channel_manager" -> "Channel Manager"
                                 "hotel_property_detail" -> "Property Detail"
                                 "hotel_prop_score" -> "Property Page Score"
                                 "hotel_prop_general_info" -> "General info & property status"
@@ -256,7 +255,7 @@ fun AdminMenuScreen(
                                 "business_details" -> "general_settings"
                                 "app_lock" -> "security_settings"
                                 "pricing_guest", "open_close_rooms", "rate_plans", "dynamic_restrictions", "value_adds" -> "hotel_rates_menu"
-                                "finance", "hotel_rates_menu", "promotions", "agents", "channel_manager", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
+                                "finance", "hotel_rates_menu", "promotions", "agents", "hotel_prop_messaging", "policies", "hotel_rooms_list", "hotel_property_detail" -> "main"
                                 else -> "main"
                             }
                         }) {
@@ -441,7 +440,6 @@ fun AdminMenuScreen(
                             onBookingsClick = { moreTabSubScreen = "hotel_bookings" },
                             onPropertyClick = { moreTabSubScreen = "hotel_property_detail" },
                             onInboxClick = { moreTabSubScreen = "notifications" },
-                            onChannelManagerClick = { moreTabSubScreen = "channel_manager" },
                             onPaymentsClick = { moreTabSubScreen = "finance" },
                             onFinanceClick = { moreTabSubScreen = "finance" },
                             onGeneralSettingsClick = { moreTabSubScreen = "general_settings" },
@@ -518,10 +516,6 @@ fun AdminMenuScreen(
                         "value_adds" -> ValueAddsScreen()
                         "promotions" -> com.example.staydesk.screens.PromotionScreen()
                         "agents" -> com.example.staydesk.screens.AgentsScreen(bookings = bookings)
-                        "channel_manager" -> com.example.staydesk.screens.ChannelManagerScreen(
-                            rooms = rooms,
-                            bookings = bookings
-                        )
                         "hotel_availability" -> CalendarManagementScreen(
                             rooms = rooms, 
                             bookings = bookings,
@@ -633,7 +627,6 @@ fun AdminMoreContent(
     onBookingsClick: () -> Unit = {},
     onPropertyClick: () -> Unit = {},
     onInboxClick: () -> Unit = {},
-    onChannelManagerClick: () -> Unit = {},
     onPaymentsClick: () -> Unit = {},
     onFinanceClick: () -> Unit = {},
     onGeneralSettingsClick: () -> Unit = {},
@@ -751,7 +744,6 @@ fun AdminMoreContent(
                 MoreMenuItem("Property Detail", Icons.Default.Business, onPropertyClick, subtitle = "Property profile, rules & room setup")
                 MoreMenuItem("Inbox / Messages", Icons.Default.Mail, onInboxClick, subtitle = "Guest messages, notifications & alerts")
                 MoreMenuItem("Finance", Icons.Default.AccountBalance, onFinanceClick, subtitle = "Overview & transactions & finance settings")
-                MoreMenuItem("Channel Manager", Icons.Default.Sync, onChannelManagerClick, subtitle = "OTA channels, iCal export & room inventory sync")
             }
         }
 
