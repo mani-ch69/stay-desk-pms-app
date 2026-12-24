@@ -100,8 +100,13 @@ fun GuestLedgerScreen(
                 b.bookingNumber.contains(query, ignoreCase = true) ||
                 b.roomType.contains(query, ignoreCase = true) ||
                 b.roomNumber.contains(query, ignoreCase = true)
-            statusMatches && matchesSearch
-        }.sortedByDescending { it.timestamp }
+                
+            val nowMs = System.currentTimeMillis()
+            val coTime = if (b.checkOutDate > 0L) b.checkOutDate else b.timestamp
+            val hideTimeMatches = (nowMs - coTime) <= 24 * 60 * 60 * 1000L
+
+            statusMatches && matchesSearch && hideTimeMatches
+        }.sortedBy { if (it.checkInDate > 0L) it.checkInDate else it.timestamp }
     }
 
     LazyColumn(
