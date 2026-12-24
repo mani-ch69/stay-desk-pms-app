@@ -665,6 +665,9 @@ fun AdminMoreContent(
     val effectiveName = adminName.ifBlank { currentUser?.displayName ?: "Admin Profile" }
     val effectiveId = adminIdLabel.ifBlank { currentUser?.email ?: currentUser?.phoneNumber ?: "" }
 
+    val currentHotelId by com.example.staydesk.data.HotelSession.hotelId.collectAsState()
+    val displayHotelId = currentHotelId?.ifBlank { "Ganga_Homes_001" } ?: "Ganga_Homes_001"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -714,11 +717,19 @@ fun AdminMoreContent(
                         color = Color.Black
                     )
                     Text(
-                        effectiveId, 
+                        "Hotel ID: $displayHotelId", 
                         fontSize = 13.sp, 
-                        color = Color(0xFF334155),
-                        fontWeight = FontWeight.Medium
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
+                    if (effectiveId.isNotBlank()) {
+                        Text(
+                            effectiveId, 
+                            fontSize = 12.sp, 
+                            color = Color(0xFF64748B),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onLogoutClick,
