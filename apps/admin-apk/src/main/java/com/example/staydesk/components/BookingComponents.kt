@@ -81,7 +81,9 @@ fun BookingCard(
     val dfDateTime24 = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
     val nights = remember(booking.checkInDate, booking.checkOutDate) {
-        val diff = ((booking.checkOutDate - booking.checkInDate) / 86400000L).toInt()
+        val ci = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val co = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
         if (diff <= 0) 1 else diff
     }
 
