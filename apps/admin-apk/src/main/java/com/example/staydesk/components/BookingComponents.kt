@@ -91,7 +91,7 @@ fun BookingCard(
     val calculatedTotal = (perNightRate * nights * booking.roomQuantity) - booking.discount
     val totalAmount = if (booking.totalAmount > 0) booking.totalAmount else calculatedTotal
 
-    val isCancelled = booking.status == BookingStatus.CANCELLED
+    val isCancelled = booking.effectiveStatus == "Cancelled" || booking.effectiveStatus == "No-Show"
     val (statusLabel, statusBgColor, statusTextColor) = getBookingStatusDisplayInfo(booking)
 
     Card(

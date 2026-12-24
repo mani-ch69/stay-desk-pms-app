@@ -48,43 +48,35 @@ fun AdminDashboardContent(
     val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
     var activeFilter by remember { mutableStateOf(MetricFilter.ALL) }
 
-    val todayStartMs = remember {
-        Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
-    val todayEndMs = todayStartMs + 86400000L
+    val nowMs = System.currentTimeMillis()
 
-    val checkInBookings = remember(bookings, todayStartMs, todayEndMs) {
+    val dashboardBookings = remember(bookings) {
         bookings.filter { b ->
-            b.status != BookingStatus.CANCELLED &&
-                b.checkInDate in todayStartMs until todayEndMs
+            val coTime = if (b.checkOutDate > 0L) b.checkOutDate else b.timestamp
+            (nowMs - coTime) <= 24 * 60 * 60 * 1000L
         }
     }
 
-    val checkOutBookings = remember(bookings, todayStartMs, todayEndMs) {
-        bookings.filter { b ->
-            b.status != BookingStatus.CANCELLED &&
-                b.checkOutDate in todayStartMs until todayEndMs
-        }
+    val checkInBookings = remember(dashboardBookings) {
+        dashboardBookings.filter { it.effectiveStatus == "Check-In" }
     }
 
-    val stayoverBookings = remember(bookings, todayStartMs, todayEndMs) {
-        bookings.filter { b ->
-            b.status == BookingStatus.CHECKED_IN &&
-                b.checkOutDate >= todayEndMs
-        }
+    val checkOutBookings = remember(dashboardBookings) {
+        dashboardBookings.filter { it.effectiveStatus == "Check-Out" }
+    }
+
+    val stayoverBookings = remember(dashboardBookings) {
+        dashboardBookings.filter { it.effectiveStatus == "Stayover" }
     }
 
     val bookingComparator = remember {
-        compareByDescending<Booking> { maxOf(it.timestamp, it.paymentDate) }
-            .thenByDescending { it.checkInDate }
-            .thenByDescending { it.bookingNumber }
+        compareBy<Booking> { if (it.checkInDate > 0L) it.checkInDate else it.timestamp }
+            .thenBy { it.bookingNumber }
     }
 
-    val filteredBookings = remember(bookings, activeFilter, checkInBookings, checkOutBookings, stayoverBookings, bookingComparator) {
+    val filteredBookings = remember(dashboardBookings, activeFilter, checkInBookings, checkOutBookings, stayoverBookings, bookingComparator) {
         when (activeFilter) {
-            MetricFilter.ALL -> bookings.sortedWith(bookingComparator)
+            MetricFilter.ALL -> dashboardBookings.sortedWith(bookingComparator)
             MetricFilter.CHECK_IN -> checkInBookings.sortedWith(bookingComparator)
             MetricFilter.CHECK_OUT -> checkOutBookings.sortedWith(bookingComparator)
             MetricFilter.STAYOVER -> stayoverBookings.sortedWith(bookingComparator)
