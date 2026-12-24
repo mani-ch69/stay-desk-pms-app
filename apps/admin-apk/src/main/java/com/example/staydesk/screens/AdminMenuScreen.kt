@@ -109,13 +109,11 @@ fun AdminMenuScreen(
     val notifications by viewModel.notifications.collectAsState()
     val unreadCount by viewModel.unreadNotificationsCount.collectAsState()
     val businessDetails by com.example.staydesk.data.BusinessDetailsRepository.details.collectAsState()
-    val activeHotelId by com.example.staydesk.data.HotelSession.hotelId.collectAsState()
     val bookingsLoading by com.example.staydesk.data.BookingRepository.isLoading.collectAsState()
     val roomsLoading by com.example.staydesk.data.RoomRepository.isLoading.collectAsState()
     val configLoading by com.example.staydesk.data.PropertyConfigRepository.isLoading.collectAsState()
     val globalLoaderMsg by com.example.staydesk.ui.common.StayDeskGlobalLoader.message.collectAsState()
     val isAnyDataLoading = bookingsLoading || roomsLoading || configLoading
-    val clipboardManager = LocalClipboardManager.current
     val isPropertyOpen = businessDetails.isPropertyOpen
 
     Scaffold(
@@ -124,7 +122,6 @@ fun AdminMenuScreen(
             TopAppBar(
                 title = { 
                     if (selectedBottomTab == "home") {
-                        val fullHotelId = activeHotelId?.takeIf { it.isNotBlank() } ?: "—"
                         val headerHotelName = businessDetails.hotelName.trim().ifBlank { "My Hotel" }
                         Row(
                             modifier = Modifier
@@ -139,37 +136,17 @@ fun AdminMenuScreen(
                                 border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
                                         text = headerHotelName,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1E3A8A),
                                         maxLines = 1
                                     )
-                                    Surface(
-                                        onClick = {
-                                            if (!activeHotelId.isNullOrBlank()) {
-                                                clipboardManager.setText(AnnotatedString(fullHotelId))
-                                                Toast.makeText(context, "Hotel ID copied: $fullHotelId", Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                                    ) {
-                                        Text(
-                                            text = "ID: $fullHotelId",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF334155),
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
                                     IconButton(
                                         onClick = {
                                             selectedBottomTab = "settings"
