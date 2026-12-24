@@ -225,8 +225,7 @@ fun GuestLedgerScreen(
 
                 Card(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedBookingForFolio = booking },
+                        .fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = com.example.staydesk.ui.theme.StayDeskGlass.cardColors(),
                     border = com.example.staydesk.ui.theme.StayDeskGlass.cardBorder(),
