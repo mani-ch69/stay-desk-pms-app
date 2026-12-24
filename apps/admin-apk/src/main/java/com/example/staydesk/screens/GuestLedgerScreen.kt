@@ -651,11 +651,16 @@ fun GuestLedgerScreen(
     if (selectedBookingForPayment != null) {
         val b = selectedBookingForPayment!!
         val roomType = rooms.find { it.roomNumber == b.roomNumber }?.roomType ?: b.roomType
-        val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
+        val nights = run {
+            val ci = java.util.Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val co = java.util.Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
+            if (diff <= 0) 1 else diff
+        }
         val perNight = b.roomRent
-        val subtotal = perNight * nights * b.roomQuantity
+        val baseTotal = perNight * nights * b.roomQuantity
         val extraServicesTotal = b.extraServices.sumOf { it.amount }
-        val tot = subtotal + extraServicesTotal
+        val tot = if (b.totalAmount > 0.0 && b.totalAmount >= baseTotal) b.totalAmount else (baseTotal + extraServicesTotal)
         val remainingDue = (tot - b.advancePaid).coerceAtLeast(0.0)
 
         var paymentAmountStr by remember { mutableStateOf(remainingDue.toInt().toString()) }
