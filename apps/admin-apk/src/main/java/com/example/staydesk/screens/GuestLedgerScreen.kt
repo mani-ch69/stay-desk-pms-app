@@ -295,8 +295,9 @@ fun GuestLedgerScreen(
 
                         HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray.copy(alpha = 0.5f))
 
-                        // Folio Transactions / Extra Services summary
-                        if (booking.extraServices.isNotEmpty()) {
+                        // Folio Transactions & Payments summary
+                        val hasFolioItems = booking.extraServices.isNotEmpty() || booking.advancePaid > 0.0
+                        if (hasFolioItems) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -304,15 +305,24 @@ fun GuestLedgerScreen(
                                     .padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("Folio Transactions (${booking.extraServices.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                                Text("Folio Transactions", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
                                 booking.extraServices.forEach { svc ->
                                     val dispTitle = if (svc.title.isNotBlank()) svc.title else svc.category
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("• $dispTitle", fontSize = 11.sp, color = Color(0xFF475569))
-                                        Text("₹${svc.amount.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                        Text("• $dispTitle (Charge)", fontSize = 11.sp, color = Color(0xFF475569))
+                                        Text("+₹${svc.amount.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
+                                    }
+                                }
+                                if (booking.advancePaid > 0.0) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("• Payment Received (${booking.paymentMode.ifBlank { "Cash" }})", fontSize = 11.sp, color = Color(0xFF059669))
+                                        Text("-₹${booking.advancePaid.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF059669))
                                     }
                                 }
                             }
