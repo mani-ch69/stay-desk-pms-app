@@ -286,8 +286,8 @@ fun CalendarMonthView(
                                         val nCi = calDayStart
                                         val nCo = nCi + 86400000L
                                         
-                                        // Overlap logic: (nCi < bCo) && (nCo > bCi)
-                                        (nCi < bCo) && (nCo > bCi)
+                                        // Overlap logic: include check-out day so hasCheckOut works
+                                        (nCi <= bCo) && (nCo > bCi)
                                     }
 
                                     val hasCheckIn = activeBookingsOnDate.any { b ->
@@ -1276,7 +1276,7 @@ fun CalendarRoomMatrixView(
                                 val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
                                 val nCi = dayStart
                                 val nCo = nCi + 86400000L
-                                (nCi < bCo) && (nCo > bCi)
+                                (nCi <= bCo) && (nCo > bCi)
                             }
 
                             Row(modifier = Modifier.height(dateRowHeight)) {
@@ -1381,9 +1381,8 @@ private fun MatrixCell(
             val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
             val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
             
-            val bCi = java.util.Calendar.getInstance().apply { timeInMillis = checkInTime; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
-            val bCoRaw = java.util.Calendar.getInstance().apply { timeInMillis = checkOutTime; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
-            val bCo = maxOf(bCoRaw, bCi + 86400000L)
+            val bCi = startOfDay(checkInTime)
+            val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
             
             if (dayStart == bCo) { checkOutBooking = b }
             else if (dayStart == bCi) { checkInBooking = b }
