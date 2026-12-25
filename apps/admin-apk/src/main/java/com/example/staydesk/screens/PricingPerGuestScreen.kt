@@ -394,7 +394,10 @@ fun PricingDetailArea(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
                         selected = pricingMode == "Recommended",
-                        onClick = { pricingMode = "Recommended" }
+                        onClick = { 
+                            pricingMode = "Recommended"
+                            baseOccupancy = "1"
+                        }
                     )
                     Text("Recommended", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                     Spacer(Modifier.width(16.dp))
@@ -440,7 +443,9 @@ fun PricingDetailArea(
                     Text("Price adjustment", modifier = Modifier.weight(2f), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF475569))
                 }
 
-                val currentBase = remember(baseOccupancy) { baseOccupancy.toIntOrNull() ?: 1 }
+                val currentBase = remember(baseOccupancy, pricingMode) {
+                    if (pricingMode == "Recommended") 1 else (baseOccupancy.toIntOrNull() ?: 1)
+                }
                 val stepPct = selectedRecPercentage.toDoubleOrNull() ?: 10.0
                 val basePriceNum = basePrice.toDoubleOrNull() ?: 500.0
 
@@ -459,8 +464,12 @@ fun PricingDetailArea(
                                 )
                             }
                             i > currentBase -> {
-                                val diff = i - currentBase
-                                val calcPct = (diff * stepPct).toInt()
+                                val calcPct = if (pricingMode == "Recommended") {
+                                    i * 10 // 2 -> 20%, 3 -> 30%, 4 -> 40%, 5 -> 50%
+                                } else {
+                                    val diff = i - currentBase
+                                    (diff * stepPct).toInt()
+                                }
                                 val calcPrice = (basePriceNum * (1.0 + (calcPct / 100.0))).toInt()
 
                                 PricingRow(
@@ -473,8 +482,12 @@ fun PricingDetailArea(
                                 )
                             }
                             else -> {
-                                val diff = currentBase - i
-                                val calcPct = (diff * stepPct).toInt()
+                                val calcPct = if (pricingMode == "Recommended") {
+                                    0 // Should not happen since currentBase = 1
+                                } else {
+                                    val diff = currentBase - i
+                                    (diff * stepPct).toInt()
+                                }
                                 val calcPrice = (basePriceNum * (1.0 - (calcPct / 100.0))).toInt().coerceAtLeast(0)
 
                                 PricingRow(
