@@ -1281,7 +1281,7 @@ fun CalendarRoomMatrixView(
 
                             Row(modifier = Modifier.height(dateRowHeight)) {
                                 matrixRooms.forEach { roomItem ->
-                                    val booking = activeBookingsToday.firstOrNull { b ->
+                                    val cellBookings = activeBookingsToday.filter { b ->
                                         val bookedUnits = b.roomNumber.split(",").map { it.trim().removePrefix("Room ").trim() }
                                         val currentRoomNum = roomItem.displayName.removePrefix("Room ").trim()
                                         val currentRoomId = roomItem.roomId.removePrefix("Room ").trim()
@@ -1300,7 +1300,7 @@ fun CalendarRoomMatrixView(
                                         isWeekend = isWeekend,
                                         dayCal = dayCal,
                                         roomItem = roomItem,
-                                        booking = booking,
+                                        cellBookings = cellBookings,
                                         isDateSoldOut = isSoldOut,
                                         onBookingClick = { selectedBooking = it },
                                         onEmptyCellClick = { selectedAvailableCell = Pair(roomItem, dayCal.timeInMillis) }
@@ -1357,44 +1357,51 @@ private fun MatrixCell(
     isWeekend: Boolean,
     dayCal: Calendar,
     roomItem: RoomMatrixItem,
-    booking: Booking?,
+    cellBookings: List<Booking>,
     isDateSoldOut: Boolean,
     onBookingClick: (Booking) -> Unit,
     onEmptyCellClick: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val startOfToday = startOfDay(System.currentTimeMillis())
-    val isPastDate = startOfDay(dayCal.timeInMillis) < startOfToday
+    val startOfToday = java.util.Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+    val dayStart = java.util.Calendar.getInstance().apply { timeInMillis = dayCal.timeInMillis; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+    val isPastDate = dayStart < startOfToday
 
-    val isBlocked = booking != null && (
-        booking.status == BookingStatus.BLOCKED ||
-        booking.bookingAgent.contains("Block", ignoreCase = true) ||
-        booking.guestName.contains("Block", ignoreCase = true) ||
-        booking.roomType.contains("Block", ignoreCase = true)
-    )
+    val blockedBooking = cellBookings.firstOrNull { 
+        it.status == BookingStatus.BLOCKED || it.bookingAgent.contains("Block", ignoreCase = true) || it.guestName.contains("Block", ignoreCase = true)
+    }
+    
+    // Find checking in / out / stayover bookings
+    var checkOutBooking: Booking? = null
+    var checkInBooking: Booking? = null
+    var stayoverBooking: Booking? = null
+    
+    cellBookings.forEach { b ->
+        if (b != blockedBooking) {
+            val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
+            val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
+            
+            val bCi = java.util.Calendar.getInstance().apply { timeInMillis = checkInTime; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+            val bCoRaw = java.util.Calendar.getInstance().apply { timeInMillis = checkOutTime; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+            val bCo = maxOf(bCoRaw, bCi + 86400000L)
+            
+            if (dayStart == bCo) { checkOutBooking = b }
+            else if (dayStart == bCi) { checkInBooking = b }
+            else if (dayStart > bCi && dayStart < bCo) { stayoverBooking = b }
+        }
+    }
 
-    val isBooked = booking != null && !isBlocked
-
-    // 4 Status Indications:
-    // 1. Block -> Red
-    // 2. Sold out (or Booked) -> Orange
-    // 3. Close -> Light Gray
-    // 4. Bookable -> Light Green (Dimmed for past dates)
     val cellBackground: Color
     val cellBorderColor: Color
 
     when {
-        isPastDate && booking == null -> {
+        isPastDate && cellBookings.isEmpty() -> {
             cellBackground = Color(0xFFF1F5F9).copy(alpha = 0.6f)
             cellBorderColor = Color(0xFFCBD5E1).copy(alpha = 0.5f)
         }
-        isBlocked -> {
+        blockedBooking != null -> {
             cellBackground = Color(0xFFFEF2F2)
             cellBorderColor = Color(0xFFFECACA)
-        }
-        isBooked -> {
-            cellBackground = Color(0xFFFFF7ED)
-            cellBorderColor = Color(0xFFFED7AA)
         }
         !roomItem.isAvailable -> {
             cellBackground = Color(0xFFF1F5F9)
@@ -1413,8 +1420,8 @@ private fun MatrixCell(
             .background(cellBackground)
             .border(0.5.dp, cellBorderColor)
             .clickable {
-                if (booking != null) {
-                    onBookingClick(booking)
+                if (cellBookings.isNotEmpty()) {
+                    onBookingClick(checkInBooking ?: stayoverBooking ?: checkOutBooking ?: cellBookings.first())
                 } else if (isPastDate) {
                     android.widget.Toast.makeText(context, "Past date cannot be booked", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
@@ -1423,64 +1430,43 @@ private fun MatrixCell(
             },
         contentAlignment = Alignment.Center
     ) {
-        when {
-            isBlocked -> {
-                val checkInTime = if (booking!!.checkInDate > 0L) booking.checkInDate else booking.timestamp
-                val checkOutTime = if (booking.checkOutDate >= checkInTime) booking.checkOutDate else (checkInTime + 86400000L)
-
-                val isCheckInDay = isSameDay(Calendar.getInstance().apply { timeInMillis = checkInTime }, dayCal)
-                val isCheckOutDay = isSameDay(Calendar.getInstance().apply { timeInMillis = checkOutTime }, dayCal)
-                val isFirstDayOfMonth = dayCal.get(Calendar.DAY_OF_MONTH) == 1
-
-                val shape = when {
-                    isCheckInDay && isCheckOutDay -> RoundedCornerShape(3.dp)
-                    isCheckInDay -> RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 0.dp, bottomEnd = 0.dp)
-                    isCheckOutDay -> RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 3.dp, bottomEnd = 3.dp)
-                    else -> RoundedCornerShape(0.dp)
-                }
-
-                val paddingStart = if (isCheckInDay) 2.dp else 0.dp
-                val paddingEnd = if (isCheckOutDay) 2.dp else 0.dp
-
+        if (blockedBooking != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .background(Color(0xFFEF4444)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Block", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        } else if (checkInBooking != null || stayoverBooking != null || checkOutBooking != null) {
+            // Draw pills for Check-Out (Left Half), Check-In (Right Half), Stayover (Full)
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Left half (Check-out or Stayover)
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .padding(start = paddingStart, end = paddingEnd)
-                        .clip(shape)
-                        .background(Color(0xFFEF4444)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isCheckInDay || isFirstDayOfMonth) {
-                        Text(
-                            text = "Block",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-            isBooked || isDateSoldOut -> {
-                // Booked / Sold out date: No blue line, clean Orange "Sold out" indication!
-                Text(
-                    text = "Sold out",
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFEA580C)
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(if (checkOutBooking != null || stayoverBooking != null) Color(0xFFFFF7ED) else Color.Transparent)
+                        .border(if (checkOutBooking != null || stayoverBooking != null) BorderStroke(0.5.dp, Color(0xFFFED7AA)) else BorderStroke(0.dp, Color.Transparent))
+                )
+                // Right half (Check-in or Stayover)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(if (checkInBooking != null || stayoverBooking != null) Color(0xFFFFF7ED) else Color.Transparent)
+                        .border(if (checkInBooking != null || stayoverBooking != null) BorderStroke(0.5.dp, Color(0xFFFED7AA)) else BorderStroke(0.dp, Color.Transparent))
                 )
             }
-            !roomItem.isAvailable -> {
-                Text(
-                    text = "Close",
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF94A3B8)
-                )
-            }
-            // else: Bookable (Light green background ready to tap for booking)
+        } else if (isDateSoldOut) {
+            Text(
+                text = "Sold out",
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFEA580C)
+            )
         }
     }
 }
