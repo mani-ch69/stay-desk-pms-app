@@ -748,15 +748,6 @@ fun CalendarMonthView(
         // 5. Standard Rate (1, 2, 3, 4 People pricing)
         item {
             Spacer(Modifier.height(12.dp))
-            val rateBreakdown = remember(basePriceInput, pct2Input, pct3Input, pct4Input) {
-                PropertyConfigRepository.calculateStandardPersonRates(
-                    basePrice = basePriceInput.toDoubleOrNull() ?: 0.0,
-                    twoPeopleIncreasePct = pct2Input.toDoubleOrNull() ?: 20.0,
-                    threePeopleIncreasePct = pct3Input.toDoubleOrNull() ?: 15.0,
-                    fourPeopleIncreasePct = pct4Input.toDoubleOrNull() ?: 10.0
-                )
-            }
-
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -813,29 +804,7 @@ fun CalendarMonthView(
                         )
                     }
 
-                    // 2 People — Increase 20%
-                    CalendarRateTierRow(
-                        title = "2 People",
-                        pctValue = pct2Input,
-                        onPctChange = { pct2Input = it },
-                        calculatedPrice = rateBreakdown.twoPeoplePrice
-                    )
-
-                    // 3 People — Increase 15%
-                    CalendarRateTierRow(
-                        title = "3 People",
-                        pctValue = pct3Input,
-                        onPctChange = { pct3Input = it },
-                        calculatedPrice = rateBreakdown.threePeoplePrice
-                    )
-
-                    // 4 People — Increase 10%
-                    CalendarRateTierRow(
-                        title = "4 People",
-                        pctValue = pct4Input,
-                        onPctChange = { pct4Input = it },
-                        calculatedPrice = rateBreakdown.fourPeoplePrice
-                    )
+                    // Price per guest logic removed as per user request
 
                     if (savedDateConfig.restrictions.isNotEmpty()) {
                         Surface(
@@ -861,10 +830,7 @@ fun CalendarMonthView(
                         onClick = {
                             val updatedConfig = savedDateConfig.copy(
                                 isOpen = isDateOpen,
-                                basePrice = basePriceInput.toDoubleOrNull() ?: defaultBaseRate,
-                                twoPeopleIncreasePct = pct2Input.toDoubleOrNull() ?: 20.0,
-                                threePeopleIncreasePct = pct3Input.toDoubleOrNull() ?: 15.0,
-                                fourPeopleIncreasePct = pct4Input.toDoubleOrNull() ?: 10.0
+                                basePrice = basePriceInput.toDoubleOrNull() ?: defaultBaseRate
                             )
                             PropertyConfigRepository.saveDateCalendarConfig(selectedDateKey, updatedConfig) { ok ->
                                 Toast.makeText(
@@ -894,47 +860,7 @@ fun CalendarMonthView(
     }
 }
 
-@Composable
-private fun CalendarRateTierRow(
-    title: String,
-    pctValue: String,
-    onPctChange: (String) -> Unit,
-    calculatedPrice: Int
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
-            Text("Increase +${pctValue.ifBlank { "0" }}%", fontSize = 12.sp, color = Color(0xFF64748B))
-        }
-        OutlinedTextField(
-            value = pctValue,
-            onValueChange = { input -> onPctChange(input.filter { it.isDigit() }.take(3)) },
-            prefix = { Text("+", fontWeight = FontWeight.Bold) },
-            suffix = { Text("%", fontWeight = FontWeight.Bold) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.width(88.dp),
-            shape = RoundedCornerShape(8.dp)
-        )
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = Color(0xFFF0FDF4),
-            border = BorderStroke(1.dp, Color(0xFFBBF7D0))
-        ) {
-            Text(
-                text = "₹$calculatedPrice",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                color = Color(0xFF15803D)
-            )
-        }
-    }
-}
+
 
 // -----------------------------------------------------------------------------
 // VIEW 2: ROOM MATRIX TIMELINE VIEW (Designed as per user's handwritten design)
