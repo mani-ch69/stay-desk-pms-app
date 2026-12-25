@@ -56,8 +56,6 @@ fun GuestLedgerScreen(
     var selectedBookingForPayment by remember { mutableStateOf<Booking?>(null) }
     var selectedBookingForEdit by remember { mutableStateOf<Booking?>(null) }
 
-    // Service Categories
-    val serviceCategories = listOf("Breakfast", "Lunch", "Dinner", "Beverage", "Room Service", "Laundry", "Cleaning", "Extra Bed", "Custom")
 
     // Web-parity KPI calculations
     val activeCount = remember(bookings) {
@@ -380,16 +378,6 @@ fun GuestLedgerScreen(
                             }
 
                             Button(
-                                onClick = { selectedBookingForService = booking },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A), contentColor = Color.White),
-                                modifier = Modifier.weight(1f).height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) {
-                                Text("+ Service", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-
-                            Button(
                                 onClick = { selectedBookingForPayment = booking },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A), contentColor = Color.White),
@@ -435,105 +423,10 @@ fun GuestLedgerScreen(
 
     // 1. ADD FOOD / SERVICE CHARGE DIALOG (+)
     if (selectedBookingForService != null) {
-        val b = selectedBookingForService!!
-
-        var serviceCategory by remember { mutableStateOf("Breakfast") }
-        var serviceTitle by remember { mutableStateOf("") }
-        var serviceAmountStr by remember { mutableStateOf("") }
-        var categoryDropExpanded by remember { mutableStateOf(false) }
-
-        AlertDialog(
-            onDismissRequest = { selectedBookingForService = null },
-            title = { Text("Add Food / Service Charge (+)", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Guest: ${b.guestName} (Room ${b.roomNumber})", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-
-                    // Category Dropdown
-                    ExposedDropdownMenuBox(
-                        expanded = categoryDropExpanded,
-                        onExpandedChange = { categoryDropExpanded = !categoryDropExpanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        OutlinedTextField(
-                            value = serviceCategory,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Service Category *") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryDropExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryDropExpanded,
-                            onDismissRequest = { categoryDropExpanded = false }
-                        ) {
-                            serviceCategories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat) },
-                                    onClick = {
-                                        serviceCategory = cat
-                                        categoryDropExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    // Item Description / Title Input
-                    OutlinedTextField(
-                        value = serviceTitle,
-                        onValueChange = { serviceTitle = it },
-                        label = { Text("Item Description / Note *") },
-                        placeholder = { Text("e.g. Veg Paratha & Tea x2") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
-                    )
-
-                    // Amount Input
-                    OutlinedTextField(
-                        value = serviceAmountStr,
-                        onValueChange = { serviceAmountStr = it.filter { c -> c.isDigit() } },
-                        label = { Text("Charge Amount *") },
-                        prefix = { Text("₹ ") },
-                        placeholder = { Text("250") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val amt = serviceAmountStr.toDoubleOrNull() ?: 0.0
-                        if (amt > 0) {
-                            val newService = FolioServiceCharge(
-                                category = serviceCategory,
-                                title = serviceTitle.ifBlank { serviceCategory },
-                                amount = amt
-                            )
-                            val updatedServices = b.extraServices + newService
-                            val updatedBooking = b.copy(extraServices = updatedServices)
-
-                            val hId = b.hotelId.ifBlank { HotelSession.hotelId.value ?: "Ganga_Homes_001" }
-                            com.example.staydesk.data.BookingRepository.addBooking(updatedBooking.copy(hotelId = hId))
-
-                            Toast.makeText(context, "Added $serviceCategory Charge (₹${amt.toInt()}) to Guest Folio!", Toast.LENGTH_SHORT).show()
-                            selectedBookingForService = null
-                        }
-                    }
-                ) {
-                    Text("Add Charge")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedBookingForService = null }) { Text("Cancel") }
-            }
-        )
+        selectedBookingForService = null
     }
 
-    // 2. DETAILED GUEST LEDGER FOLIO STATEMENT DIALOG
+    // 1. DETAILED GUEST LEDGER FOLIO STATEMENT DIALOG
     if (selectedBookingForFolio != null) {
         val b = selectedBookingForFolio!!
         val roomType = rooms.find { it.roomNumber == b.roomNumber }?.roomType ?: b.roomType
