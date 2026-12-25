@@ -1427,22 +1427,20 @@ function renderMonthlyCalendar() {
             const isCheckOutDay = !b.singleDay && b.outKey === dateKey;
             const isSingleDay = b.singleDay && b.inKey === dateKey;
 
+            // Strict Occupancy Rule: Checkout day contributes 0 to occupied/booked counts
             if (isFullNight || isCheckInDay || isSingleDay) {
                 roomsBooked += b.qty;
+                bookingCount += 1;
             }
 
             if (isFullNight) {
-                bookingCount += 1;
                 hasPrevOverlap = true;
                 hasNextOverlap = true;
             } else if (isCheckInDay) {
-                bookingCount += 1;
                 hasNextOverlap = true;
             } else if (isCheckOutDay) {
-                bookingCount += 1;
                 hasPrevOverlap = true;
             } else if (isSingleDay) {
-                bookingCount += 1;
             }
         });
         return { bookingCount, roomsBooked, hasPrevOverlap, hasNextOverlap };
