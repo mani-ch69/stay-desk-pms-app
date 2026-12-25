@@ -689,8 +689,8 @@ fun CalendarMonthView(
             Spacer(Modifier.height(12.dp))
             val defaultTotalRooms = remember(rooms) { rooms.sumOf { it.totalUnits.coerceAtLeast(1) } }
             val totalRooms = savedDateConfig.roomsToSell ?: defaultTotalRooms
-            val bookedCount = remember(bookingsForSelectedDate) {
-                bookingsForSelectedDate.sumOf { b ->
+            val bookedCount = remember(bookings, selectedDateKey) {
+                bookings.filter { com.example.staydesk.utils.PmsDateUtils.isNightOccupied(selectedDateKey, it) }.sumOf { b ->
                     val roomUnits = b.roomNumber.split(",").count { it.trim().isNotBlank() }
                     maxOf(b.roomQuantity.coerceAtLeast(1), roomUnits)
                 }
