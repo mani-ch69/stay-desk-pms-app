@@ -196,7 +196,7 @@ fun TypeAvailabilityCalendar(
                                     }
                                 }
                                 
-                                val isPastDate = startOfDay(cal.timeInMillis) < startOfDay(System.currentTimeMillis())
+                                val isPastDate = com.example.staydesk.utils.PmsDateUtils.istStartOfDayMs(cal.timeInMillis) < com.example.staydesk.utils.PmsDateUtils.istStartOfDayMs(System.currentTimeMillis())
                                 val isFullyBooked = bookedRoomsCount >= rooms.size && rooms.isNotEmpty()
                                 val isPartiallyBooked = bookedRoomsCount > 0 && bookedRoomsCount < rooms.size
 
@@ -624,12 +624,4 @@ private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
            cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
 }
 
-private fun startOfDay(ms: Long): Long {
-    return Calendar.getInstance().apply {
-        timeInMillis = ms
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-}
+

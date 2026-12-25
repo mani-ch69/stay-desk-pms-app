@@ -1211,10 +1211,10 @@ fun CalendarRoomMatrixView(
                             .fillMaxHeight()
                             .verticalScroll(verticalScrollState)
                     ) {
-                        val startOfToday = startOfDay(System.currentTimeMillis())
+                        val startOfToday = PmsDateUtils.istStartOfDayMs(System.currentTimeMillis())
                         datesOfMonth.forEach { dayCal ->
                             val isToday = isSameDay(dayCal, today)
-                            val isPastDate = startOfDay(dayCal.timeInMillis) < startOfToday
+                            val isPastDate = PmsDateUtils.istStartOfDayMs(dayCal.timeInMillis) < startOfToday
                             val dayNum = dayCal.get(Calendar.DAY_OF_MONTH)
                             val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(dayCal.time)
                             val isWeekend = dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY || dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY
@@ -1263,8 +1263,7 @@ fun CalendarRoomMatrixView(
                     ) {
                         datesOfMonth.forEach { dayCal ->
                             val isWeekend = dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || dayCal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
-                            val dayStart = startOfDay(dayCal.timeInMillis)
-                            val dayEnd = endOfDay(dayCal.timeInMillis)
+                            val dayStart = PmsDateUtils.istStartOfDayMs(dayCal.timeInMillis)
 
                             val dayKey = PmsDateUtils.istDateKey(dayCal.timeInMillis)
                             val activeBookingsToday = bookings.filter { b ->
@@ -1707,21 +1706,7 @@ private fun getDatesForMonth(month: Calendar): List<Date?> {
     return dates
 }
 
-private fun startOfDay(ts: Long): Long = Calendar.getInstance().apply {
-    timeInMillis = ts
-    set(Calendar.HOUR_OF_DAY, 0)
-    set(Calendar.MINUTE, 0)
-    set(Calendar.SECOND, 0)
-    set(Calendar.MILLISECOND, 0)
-}.timeInMillis
 
-private fun endOfDay(ts: Long): Long = Calendar.getInstance().apply {
-    timeInMillis = ts
-    set(Calendar.HOUR_OF_DAY, 23)
-    set(Calendar.MINUTE, 59)
-    set(Calendar.SECOND, 59)
-    set(Calendar.MILLISECOND, 999)
-}.timeInMillis
 
 private fun isSameDay(cal1: Calendar, cal2: Calendar): Boolean {
     return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
