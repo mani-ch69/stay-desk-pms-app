@@ -189,20 +189,8 @@ fun TypeAvailabilityCalendar(
                                     derivedStateOf {
                                         rooms.count { room ->
                                             bookings.any { b ->
-                                                if (b.status == BookingStatus.CANCELLED) return@any false
-                                                
-                                                val bCi = Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                                                val bCoRaw = Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                                                
-                                                // Ensure at least 1 night for logic
-                                                val bCo = maxOf(bCoRaw, bCi + 86400000L)
-                                                
-                                                val nCi = Calendar.getInstance().apply { timeInMillis = cal.timeInMillis; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                                                val nCo = nCi + 86400000L
-                                                
-                                                // Overlap logic: (nCi < bCo) && (nCo > bCi)
-                                                val hasOverlap = (nCi < bCo) && (nCo > bCi)
-                                                b.roomNumber == room.roomNumber && hasOverlap
+                                                val dayKey = com.example.staydesk.utils.PmsDateUtils.istDateKey(cal.timeInMillis)
+                                                b.roomNumber == room.roomNumber && com.example.staydesk.utils.PmsDateUtils.isNightOccupied(dayKey, b)
                                             }
                                         }
                                     }
