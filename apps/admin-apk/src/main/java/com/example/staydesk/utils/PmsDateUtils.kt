@@ -97,12 +97,17 @@ object PmsDateUtils {
         val calNow = getIstCalendar(nowMs)
         val nowMins = calNow.get(Calendar.HOUR_OF_DAY) * 60 + calNow.get(Calendar.MINUTE)
 
-        return when {
-            todayKey < ciKey -> "Confirmed"
-            todayKey == ciKey -> if (nowMins < 720) "Check-In Due" else "Check-In"
-            todayKey in ciKey..coKey && todayKey != ciKey && todayKey != coKey -> "Stayover"
-            todayKey == coKey -> if (nowMins < 720) "Check-Out Due" else "Late Check-Out / Pending"
-            else -> "Completed"
+        if (todayKey < ciKey) {
+            return "Confirmed"
+        } else if (todayKey == ciKey && nowMins < 720) {
+            return "Check-In"
+        } else if ((todayKey == ciKey && nowMins >= 720) || (todayKey > ciKey && todayKey < coKey)) {
+            return "Stayover"
+        } else if (todayKey == coKey && nowMins < 720) {
+            return "Check-Out"
+        } else if ((todayKey == coKey && nowMins >= 720) || todayKey > coKey) {
+            return "Completed"
         }
+        return "Confirmed"
     }
 }

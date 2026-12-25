@@ -64,35 +64,7 @@ data class Booking(
     val source: String = "Direct"
 ) {
     val effectiveStatus: String
-        get() {
-            val raw = status.name
-            if (raw == "CANCELLED" || raw == "NO_SHOW") {
-                return if (raw == "NO_SHOW") "No-Show" else "Cancelled"
-            }
-            if (checkInDate == 0L || checkOutDate == 0L) return "Confirmed"
-            
-            val nowMs = System.currentTimeMillis()
-            val calNow = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-            val currentHour = calNow.get(java.util.Calendar.HOUR_OF_DAY)
-            
-            val ci0 = java.util.Calendar.getInstance().apply { timeInMillis = checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-            val co0 = java.util.Calendar.getInstance().apply { timeInMillis = checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-            val now0 = java.util.Calendar.getInstance().apply { timeInMillis = nowMs; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-            
-            return if (now0 < ci0) {
-                "Confirmed"
-            } else if (now0 == ci0 && currentHour < 12) {
-                "Check-In"
-            } else if ((now0 == ci0 && currentHour >= 12) || (now0 > ci0 && now0 < co0)) {
-                "Stayover"
-            } else if (now0 == co0 && currentHour < 12) {
-                "Check-Out"
-            } else if ((now0 == co0 && currentHour >= 12) || now0 > co0) {
-                "Completed"
-            } else {
-                "Confirmed"
-            }
-        }
+        get() = com.example.staydesk.utils.PmsDateUtils.getTimelyOperationalStatus(this)
 }
 
 data class FolioServiceCharge(

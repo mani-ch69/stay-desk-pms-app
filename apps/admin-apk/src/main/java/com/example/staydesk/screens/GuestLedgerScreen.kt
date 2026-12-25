@@ -74,12 +74,8 @@ fun GuestLedgerScreen(
     }
     val outstandingBalance = remember(bookings) {
         bookings.filter { b -> b.effectiveStatus != "Cancelled" && b.effectiveStatus != "No-Show" }.sumOf { b ->
-            val nights = run {
-                val ci = java.util.Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                val co = java.util.Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
-                if (diff <= 0) 1 else diff
-            }
+            val (ciKey, coKey) = com.example.staydesk.utils.PmsDateUtils.getBookingDateRange(b)
+            val nights = com.example.staydesk.utils.PmsDateUtils.getNightCount(ciKey, coKey)
             val baseTotal = b.roomRent * nights * b.roomQuantity
             val extraServicesTotal = b.extraServices.sumOf { it.amount }
             val total = if (b.totalAmount > 0.0 && b.totalAmount >= baseTotal) b.totalAmount else (baseTotal + extraServicesTotal)
@@ -201,12 +197,8 @@ fun GuestLedgerScreen(
             items(filteredBookings, key = { it.id }) { booking ->
                 val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType
                     ?: booking.roomType.ifBlank { "Room ${booking.roomNumber}" }
-                val nights = run {
-                    val ci = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                    val co = java.util.Calendar.getInstance().apply { timeInMillis = booking.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                    val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
-                    if (diff <= 0) 1 else diff
-                }
+                val (ciKey, coKey) = com.example.staydesk.utils.PmsDateUtils.getBookingDateRange(booking)
+                val nights = com.example.staydesk.utils.PmsDateUtils.getNightCount(ciKey, coKey)
                 val extraServicesTotal = booking.extraServices.sumOf { it.amount }
                 val baseTotal = booking.roomRent * nights * booking.roomQuantity
                 val totalGuestCharges = if (booking.totalAmount > 0.0 && booking.totalAmount >= baseTotal) booking.totalAmount else (baseTotal + extraServicesTotal)
@@ -545,7 +537,8 @@ fun GuestLedgerScreen(
     if (selectedBookingForFolio != null) {
         val b = selectedBookingForFolio!!
         val roomType = rooms.find { it.roomNumber == b.roomNumber }?.roomType ?: b.roomType
-        val nights = ((b.checkOutDate - b.checkInDate) / 86400000L).toInt().coerceAtLeast(1)
+        val (ciKey, coKey) = com.example.staydesk.utils.PmsDateUtils.getBookingDateRange(b)
+        val nights = com.example.staydesk.utils.PmsDateUtils.getNightCount(ciKey, coKey)
         val perNight = b.roomRent
         val subtotal = perNight * nights * b.roomQuantity
         val extraServicesTotal = b.extraServices.sumOf { it.amount }
@@ -642,12 +635,8 @@ fun GuestLedgerScreen(
     if (selectedBookingForPayment != null) {
         val b = selectedBookingForPayment!!
         val roomType = rooms.find { it.roomNumber == b.roomNumber }?.roomType ?: b.roomType
-        val nights = run {
-            val ci = java.util.Calendar.getInstance().apply { timeInMillis = b.checkInDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-            val co = java.util.Calendar.getInstance().apply { timeInMillis = b.checkOutDate; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-            val diff = Math.round((co.timeInMillis - ci.timeInMillis) / 86400000.0).toInt()
-            if (diff <= 0) 1 else diff
-        }
+        val (ciKey, coKey) = com.example.staydesk.utils.PmsDateUtils.getBookingDateRange(b)
+        val nights = com.example.staydesk.utils.PmsDateUtils.getNightCount(ciKey, coKey)
         val perNight = b.roomRent
         val baseTotal = perNight * nights * b.roomQuantity
         val extraServicesTotal = b.extraServices.sumOf { it.amount }
