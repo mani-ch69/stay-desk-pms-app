@@ -16,6 +16,54 @@ function toTimestamp(value) {
     return NaN;
 }
 
+export function istDateKey(tsMs = Date.now()) {
+    if (!tsMs) tsMs = Date.now();
+    const d = new Date(Number(tsMs));
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+export function addDaysToDateKey(dateKey, days) {
+    if (!dateKey) return '';
+    const parts = dateKey.split('-');
+    if (parts.length < 3) return dateKey;
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10) + days;
+    const d = new Date(Date.UTC(year, month, day));
+    return d.toISOString().slice(0, 10);
+}
+
+export function getBookingDateRange(booking) {
+    const ciTs = Number(booking.checkInDate) > 0 ? Number(booking.checkInDate) : (Number(booking.timestamp) || Date.now());
+    const ciKey = istDateKey(ciTs);
+    const coTs = Number(booking.checkOutDate) > 0 ? Number(booking.checkOutDate) : ciTs;
+    const coRawKey = istDateKey(coTs);
+    const coKey = (coRawKey > ciKey) ? coRawKey : addDaysToDateKey(ciKey, 1);
+    return { ciKey, coKey };
+}
+
+export function getNightCount(ciKey, coKey) {
+    if (!ciKey || !coKey) return 1;
+    const d1 = new Date(ciKey + 'T00:00:00Z').getTime();
+    const d2 = new Date(coKey + 'T00:00:00Z').getTime();
+    const diff = Math.round((d2 - d1) / 86400000);
+    return diff > 0 ? diff : 1;
+}
+
+export function isOverlap(nCiKey, nCoKey, bCiKey, bCoKey) {
+    return (nCiKey < bCoKey) && (nCoKey > bCiKey);
+}
+
+export function isNightOccupied(dayKey, booking) {
+    const rawStatus = String(booking?.status || '').toUpperCase();
+    if (rawStatus === 'CANCELLED' || rawStatus === 'CANCELED' || rawStatus === 'NO_SHOW' || rawStatus === 'NOSHOW') {
+        return false;
+    }
+    const { ciKey, coKey } = getBookingDateRange(booking);
+    return (ciKey <= dayKey) && (dayKey < coKey);
+}
+
 export function bookingsFromValue(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
     return Object.entries(value).map(([key, booking]) => ({
@@ -31,36 +79,23 @@ export function getEffectiveBookingStatus(booking, nowMs = Date.now()) {
         return 'Cancelled';
     }
 
-    const ciDate = new Date(Number(booking.checkInDate) || 0);
-    const coDate = new Date(Number(booking.checkOutDate) || 0);
-    if (Number.isNaN(ciDate.getTime()) || Number.isNaN(coDate.getTime()) || ciDate.getTime() <= 0) return 'Confirmed';
+    const { ciKey, coKey } = getBookingDateRange(booking);
+    const todayKey = istDateKey(nowMs);
+    const now = new Date(nowMs);
+    const currentHour = now.getHours();
 
-    const ci0 = new Date(ciDate); ci0.setHours(0, 0, 0, 0);
-    const co0 = new Date(coDate); co0.setHours(0, 0, 0, 0);
-    const now0 = new Date(nowMs); now0.setHours(0, 0, 0, 0);
-    const currentHour = new Date(nowMs).getHours();
-
-    const ci0Time = ci0.getTime();
-    const co0Time = co0.getTime();
-    const now0Time = now0.getTime();
-
-    if (now0Time < ci0Time) {
+    if (todayKey < ciKey) {
         return 'Confirmed';
-    } else if (now0Time === ci0Time && currentHour < 12) {
+    } else if (todayKey === ciKey && currentHour < 12) {
         return 'Check-In';
-    } else if ((now0Time === ci0Time && currentHour >= 12) || (now0Time > ci0Time && now0Time < co0Time)) {
+    } else if ((todayKey === ciKey && currentHour >= 12) || (todayKey > ciKey && todayKey < coKey)) {
         return 'Stayover';
-    } else if (now0Time === co0Time && currentHour < 12) {
+    } else if (todayKey === coKey && currentHour < 12) {
         return 'Check-Out';
-    } else if ((now0Time === co0Time && currentHour >= 12) || now0Time > co0Time) {
+    } else if ((todayKey === coKey && currentHour >= 12) || todayKey > coKey) {
         return 'Completed';
     }
     return 'Confirmed';
-}
-        }
-        return rawStatus === 'CHECKED_IN' ? 'CHECKED_IN' : 'CHECK_IN_DUE';
-    }
-    return 'CONFIRMED';
 }
 
 export function isBookingInactive(booking) {
@@ -80,6 +115,11 @@ export function getBlockingBookingsForRoom(room, bookings, checkInTime, checkOut
     if (!room || !Array.isArray(bookings)) return [];
     const categoryId = normalizeCategoryId(room.roomCategoryId || room.roomNumber);
     const roomType = normalizeCategoryId(room.roomType);
+
+    const nCiKey = istDateKey(toTimestamp(checkInTime));
+    let nCoKey = istDateKey(toTimestamp(checkOutTime));
+    if (nCoKey <= nCiKey) nCoKey = addDaysToDateKey(nCiKey, 1);
+
     return bookings.filter(booking => {
         if (isBookingInactive(booking)) return false;
 
@@ -90,26 +130,8 @@ export function getBlockingBookingsForRoom(room, bookings, checkInTime, checkOut
                 normalizeCategoryId(booking.roomType) === roomType;
         if (!matchesCategory) return false;
 
-        const bookingCheckIn = toTimestamp(booking.checkInDate ?? booking.checkIn);
-        const bookingCheckOut = toTimestamp(booking.checkOutDate ?? booking.checkOut);
-
-        if (!Number.isFinite(bookingCheckIn) || !Number.isFinite(bookingCheckOut)) return false;
-
-        const bCiDate = new Date(bookingCheckIn); bCiDate.setHours(0,0,0,0);
-        const bCoDate = new Date(bookingCheckOut); bCoDate.setHours(0,0,0,0);
-        const nCiDate = new Date(checkInTime); nCiDate.setHours(0,0,0,0);
-        const nCoDate = new Date(checkOutTime); nCoDate.setHours(0,0,0,0);
-
-        const bCi0 = bCiDate.getTime();
-        const bCo0 = Math.max(bCoDate.getTime(), bCi0 + 86400000); // ensure at least 1 night for logic
-        const nCi0 = nCiDate.getTime();
-        const nCo0 = Math.max(nCoDate.getTime(), nCi0 + 86400000);
-
-        // Strict overlap interval: (newCheckIn < existingCheckOut) && (newCheckOut > existingCheckIn)
-        if (nCi0 >= bCo0 || nCo0 <= bCi0) {
-            return false; // No overlap
-        }
-        return true;
+        const { ciKey: bCiKey, coKey: bCoKey } = getBookingDateRange(booking);
+        return isOverlap(nCiKey, nCoKey, bCiKey, bCoKey);
     });
 }
 

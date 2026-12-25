@@ -44,6 +44,7 @@ import com.example.staydesk.data.model.Booking
 import com.example.staydesk.data.model.BookingStatus
 import com.example.staydesk.data.model.Room
 import com.example.staydesk.ui.theme.StayDeskTheme
+import com.example.staydesk.utils.PmsDateUtils
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -79,7 +80,7 @@ fun CalendarManagementScreen(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // MONTH NAVIGATOR TOOLBAR (Spacious Layout)
+        // MONTH NAVIGATOR TOOLBAR WITH COMPACT VIEW SWITCHER
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -87,66 +88,83 @@ fun CalendarManagementScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Previous Month Arrow (Left)
-            IconButton(
-                onClick = {
-                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
-                },
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(Color.White, CircleShape)
-                    .border(1.dp, Color(0xFFCBD5E1), CircleShape)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Default.ChevronLeft, "Previous Month", tint = Color(0xFF0F172A))
-            }
-
-            // Centered Month Badge
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                color = Color.White,
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Previous Month Arrow
+                IconButton(
+                    onClick = {
+                        calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Color.White, CircleShape)
+                        .border(1.dp, Color(0xFFCBD5E1), CircleShape)
                 ) {
-                    Icon(
-                        Icons.Default.CalendarToday,
-                        null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = sdfMonth.format(calendarMonth.time),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
-                    )
+                    Icon(Icons.Default.ChevronLeft, "Previous Month", tint = Color(0xFF0F172A))
+                }
+
+                // Centered Month Badge
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    color = Color.White,
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.CalendarToday,
+                            null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = sdfMonth.format(calendarMonth.time),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                }
+
+                // Next Month Arrow
+                IconButton(
+                    onClick = {
+                        calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(Color.White, CircleShape)
+                        .border(1.dp, Color(0xFFCBD5E1), CircleShape)
+                ) {
+                    Icon(Icons.Default.ChevronRight, "Next Month", tint = Color(0xFF0F172A))
                 }
             }
 
-            // Next Month Arrow (Right)
-            IconButton(
-                onClick = {
-                    calendarMonth = (calendarMonth.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
-                },
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(Color.White, CircleShape)
-                    .border(1.dp, Color(0xFFCBD5E1), CircleShape)
-            ) {
-                Icon(Icons.Default.ChevronRight, "Next Month", tint = Color(0xFF0F172A))
-            }
+            CompactViewSwitcher(
+                calendarViewType = calendarViewType,
+                onCalendarViewTypeChange = onCalendarViewTypeChange
+            )
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalendarMonthView(
-                rooms = effectiveRooms,
-                bookings = bookings,
-                calendarMonth = calendarMonth
-            )
+            when (calendarViewType) {
+                CalendarViewType.MONTH -> CalendarMonthView(
+                    rooms = effectiveRooms,
+                    bookings = bookings,
+                    calendarMonth = calendarMonth
+                )
+                CalendarViewType.ROOM_MATRIX -> CalendarRoomMatrixView(
+                    rooms = effectiveRooms,
+                    bookings = bookings,
+                    calendarMonth = calendarMonth
+                )
+            }
         }
     }
 }
@@ -218,20 +236,19 @@ fun CalendarMonthView(
         mutableStateOf(savedDateConfig.fourPeopleIncreasePct.toInt().toString())
     }
 
-    // All bookings active on the selected date
-    val bookingsForSelectedDate by remember(bookings, selectedDate) {
+    // All bookings active on the selected date (INCLUSIVE for display)
+    val bookingsForSelectedDate by remember(bookings, selectedDateKey) {
         derivedStateOf {
-            val selStart = startOfDay(selectedDate)
-            val selEnd = endOfDay(selectedDate)
             bookings.filter { b ->
                 if (b.status == BookingStatus.CANCELLED) return@filter false
-                val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
-                val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-                val checkIn = startOfDay(checkInTime)
-                val checkOut = endOfDay(checkOutTime)
-                checkIn <= selEnd && checkOut >= selStart
+                val (ciKey, coKey) = PmsDateUtils.getBookingDateRange(b)
+                (ciKey <= selectedDateKey) && (selectedDateKey <= coKey)
             }
         }
+    }
+
+    val occupiedNightBookingsCount = remember(bookings, selectedDateKey) {
+        bookings.count { b -> PmsDateUtils.isNightOccupied(selectedDateKey, b) }
     }
 
     // Single unified scrollable view so all booked rooms can be viewed without getting cut off
@@ -274,43 +291,35 @@ fun CalendarMonthView(
                                     val isToday = isSameDay(cal, Calendar.getInstance())
                                     val isWeekend = cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
 
-                                    val calDayStart = startOfDay(cal.timeInMillis)
-                                    val calDayEnd = endOfDay(cal.timeInMillis)
-                                    val startOfToday = startOfDay(System.currentTimeMillis())
+                                    val calDayKey = PmsDateUtils.istDateKey(date.time)
+                                    val calDayStart = PmsDateUtils.istStartOfDayMs(date.time)
+                                    val startOfToday = PmsDateUtils.istStartOfDayMs(System.currentTimeMillis())
                                     val isPastDate = calDayStart < startOfToday
 
                                     val activeBookingsOnDate = bookings.filter { b ->
                                         if (b.status == BookingStatus.CANCELLED) return@filter false
-                                        val bCi = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
-                                        val bCo = maxOf(startOfDay(b.checkOutDate), bCi + 86400000L)
-                                        val nCi = calDayStart
-                                        val nCo = nCi + 86400000L
-                                        
-                                        // Overlap logic: include check-out day so hasCheckOut works
-                                        (nCi <= bCo) && (nCo > bCi)
+                                        val (ciKey, coKey) = PmsDateUtils.getBookingDateRange(b)
+                                        (ciKey <= calDayKey) && (calDayKey <= coKey)
                                     }
 
                                     val hasCheckIn = activeBookingsOnDate.any { b ->
-                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
-                                        calDayStart == cIn
+                                        val (ciKey, _) = PmsDateUtils.getBookingDateRange(b)
+                                        calDayKey == ciKey
                                     }
                                     val hasCheckOut = activeBookingsOnDate.any { b ->
-                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
-                                        val cOut = startOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
-                                        calDayStart == cOut
+                                        val (_, coKey) = PmsDateUtils.getBookingDateRange(b)
+                                        calDayKey == coKey
                                     }
                                     val hasOccupied = activeBookingsOnDate.any { b ->
-                                        val cIn = startOfDay(if (b.checkInDate > 0L) b.checkInDate else b.timestamp)
-                                        val cOut = startOfDay(if (b.checkOutDate >= cIn) b.checkOutDate else (cIn + 86400000L))
-                                        calDayStart > cIn && calDayStart < cOut
+                                        val (ciKey, coKey) = PmsDateUtils.getBookingDateRange(b)
+                                        calDayKey > ciKey && calDayKey < coKey
                                     }
 
                                     val statusDots = mutableListOf<Color>()
                                     if (hasCheckIn) statusDots.add(Color(0xFF4CAF50))
                                     if (hasOccupied) statusDots.add(Color(0xFF0052FF))
                                     if (hasCheckOut) statusDots.add(Color(0xFFF57C00))
-                                    val dayKey = sdfDateKey.format(date)
-                                    if (propertyConfig.calendarDates[dayKey]?.isOpen == false) {
+                                    if (propertyConfig.calendarDates[calDayKey]?.isOpen == false) {
                                         statusDots.add(Color(0xFFDC2626))
                                     }
 
@@ -366,7 +375,7 @@ fun CalendarMonthView(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                     ) {
                         Text(
-                            text = "${bookingsForSelectedDate.size} Booked",
+                            text = "$occupiedNightBookingsCount / ${rooms.size} Booked",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -381,8 +390,9 @@ fun CalendarMonthView(
                 val roomType = rooms.find { it.roomNumber == booking.roomNumber }?.roomType
                     ?: booking.roomType.ifBlank { "Room ${booking.roomNumber}".trim() }
 
-                val isCheckIn = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkInDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
-                val isCheckOut = isSameDay(Calendar.getInstance().apply { timeInMillis = booking.checkOutDate }, Calendar.getInstance().apply { timeInMillis = selectedDate })
+                val (bCiKey, bCoKey) = PmsDateUtils.getBookingDateRange(booking)
+                val isCheckIn = selectedDateKey == bCiKey
+                val isCheckOut = selectedDateKey == bCoKey
 
                 val label: String
                 val color: Color
@@ -1069,13 +1079,11 @@ fun CalendarRoomMatrixView(
     val soldOutDays = remember(matrixRooms, bookings, calendarMonth) {
         datesOfMonth.mapNotNull { dayCal ->
             val dayNum = dayCal.get(Calendar.DAY_OF_MONTH)
-            val dayStart = startOfDay(dayCal.timeInMillis)
-            val dayEnd = endOfDay(dayCal.timeInMillis)
+            val dayKey = PmsDateUtils.istDateKey(dayCal.timeInMillis)
             val totalAvailableRooms = matrixRooms.count { it.isAvailable }
             if (totalAvailableRooms > 0) {
                 val bookedCount = matrixRooms.count { roomItem ->
                     bookings.any { b ->
-                        if (b.status == BookingStatus.CANCELLED) return@any false
                         val bookedUnits = b.roomNumber.split(",").map { it.trim().removePrefix("Room ").trim() }
                         val roomMatches = roomItem.roomId in bookedUnits ||
                                 roomItem.displayName.removePrefix("Room ").trim() in bookedUnits ||
@@ -1083,17 +1091,7 @@ fun CalendarRoomMatrixView(
                                 b.roomNumber.equals(roomItem.displayName, ignoreCase = true) ||
                                 roomItem.displayName.equals("Room ${b.roomNumber}", ignoreCase = true) ||
                                 b.roomNumber.equals(roomItem.displayName.removePrefix("Room ").trim(), ignoreCase = true)
-                        if (!roomMatches) return@any false
-
-                        val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
-                        val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-                        
-                        val bCi = startOfDay(checkInTime)
-                        val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
-                        val nCi = dayStart
-                        val nCo = nCi + 86400000L
-
-                        (nCi < bCo) && (nCo > bCi)
+                        roomMatches && PmsDateUtils.isNightOccupied(dayKey, b)
                     }
                 }
                 if (bookedCount >= totalAvailableRooms) dayNum else null
@@ -1268,15 +1266,11 @@ fun CalendarRoomMatrixView(
                             val dayStart = startOfDay(dayCal.timeInMillis)
                             val dayEnd = endOfDay(dayCal.timeInMillis)
 
+                            val dayKey = PmsDateUtils.istDateKey(dayCal.timeInMillis)
                             val activeBookingsToday = bookings.filter { b ->
                                 if (b.status == BookingStatus.CANCELLED) return@filter false
-                                val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
-                                val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-                                val bCi = startOfDay(checkInTime)
-                                val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
-                                val nCi = dayStart
-                                val nCo = nCi + 86400000L
-                                (nCi <= bCo) && (nCo > bCi)
+                                val (ciKey, coKey) = PmsDateUtils.getBookingDateRange(b)
+                                (ciKey <= dayKey) && (dayKey <= coKey)
                             }
 
                             Row(modifier = Modifier.height(dateRowHeight)) {
@@ -1363,8 +1357,9 @@ private fun MatrixCell(
     onEmptyCellClick: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val startOfToday = java.util.Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
-    val dayStart = java.util.Calendar.getInstance().apply { timeInMillis = dayCal.timeInMillis; set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
+    val dayKey = PmsDateUtils.istDateKey(dayCal.timeInMillis)
+    val dayStart = PmsDateUtils.istStartOfDayMs(dayCal.timeInMillis)
+    val startOfToday = PmsDateUtils.istStartOfDayMs(System.currentTimeMillis())
     val isPastDate = dayStart < startOfToday
 
     val blockedBooking = cellBookings.firstOrNull { 
@@ -1378,15 +1373,10 @@ private fun MatrixCell(
     
     cellBookings.forEach { b ->
         if (b != blockedBooking) {
-            val checkInTime = if (b.checkInDate > 0L) b.checkInDate else b.timestamp
-            val checkOutTime = if (b.checkOutDate >= checkInTime) b.checkOutDate else (checkInTime + 86400000L)
-            
-            val bCi = startOfDay(checkInTime)
-            val bCo = maxOf(startOfDay(checkOutTime), bCi + 86400000L)
-            
-            if (dayStart == bCo) { checkOutBooking = b }
-            else if (dayStart == bCi) { checkInBooking = b }
-            else if (dayStart > bCi && dayStart < bCo) { stayoverBooking = b }
+            val (ciKey, coKey) = PmsDateUtils.getBookingDateRange(b)
+            if (dayKey == coKey) { checkOutBooking = b }
+            else if (dayKey == ciKey) { checkInBooking = b }
+            else if (dayKey > ciKey && dayKey < coKey) { stayoverBooking = b }
         }
     }
 

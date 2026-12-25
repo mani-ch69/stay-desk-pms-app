@@ -1,6 +1,4 @@
-// Rates & Availability Suite Module for StayDesk Admin Portal
-// Implements: Calendar (List / Monthly / Yearly), Open/Close Rooms, Rate Plans, Pricing per Guest
-// Syncs directly with existing Firebase RTDB schema under hotels/{hotelId}/property_config/*
+import { istDateKey, isNightOccupied } from '../utils/availabilityUtils.js?v=effective-status';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -127,29 +125,13 @@ function getRoomTotalUnits(room) {
 }
 
 function getRoomsBookedForDay(room, allBookings, dayStartMs, dayEndMs) {
+    const dayKey = istDateKey(dayStartMs);
     const rId = getRoomIdKey(room);
     const rName = getRoomDisplayName(room).toLowerCase();
     let count = 0;
     for (const b of (allBookings || [])) {
-        if (b?.isCancelled === true || b?.isCanceled === true || Number(b?.cancelledAt) > 0) continue;
-        const status = String(b?.status ?? 'BOOKED').trim().toUpperCase();
-        if (['CANCELLED', 'CANCELED', 'CANCEL', 'NO_SHOW', 'NOSHOW', 'DELETED', 'REMOVED', 'COMPLETED', 'CHECKED_OUT'].includes(status)) continue;
-        const ci = normalizeBookingDateMs(b.checkInDate ?? b.checkIn ?? (typeof b.checkInTime === 'number' ? b.checkInTime : null));
-        const co = normalizeBookingDateMs(b.checkOutDate ?? b.checkOut ?? (typeof b.checkOutTime === 'number' ? b.checkOutTime : null));
-        if (!ci || !co) continue;
+        if (!b || !isNightOccupied(dayKey, b)) continue;
 
-        const ciDate = new Date(ci);
-        ciDate.setHours(0, 0, 0, 0);
-        const ci0 = ciDate.getTime();
-
-        const coDate = new Date(co);
-        coDate.setHours(0, 0, 0, 0);
-        const co0 = coDate.getTime();
-
-        const isSingleDay = (co0 <= ci0);
-        const occupiesNight = isSingleDay ? (ci0 === dayStartMs) : (ci0 <= dayStartMs && dayStartMs < co0);
-
-        if (!occupiesNight) continue;
         const bCat = String(b.roomCategoryId || b.roomId || '');
         const bType = String(b.roomType || b.roomName || '').toLowerCase();
         if ((bCat && bCat === rId) || (bType && (bType === rName || bType.includes(rName) || rName.includes(bType))) || (!bCat && !bType)) {
