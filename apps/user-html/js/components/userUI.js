@@ -122,11 +122,20 @@ export function renderUserRooms(allRooms, container, availableAmenities = {}, pr
             ? `<div style="display:flex;align-items:baseline;gap:4px;"><strong style="font-size:1.2rem;color:#1A1A1A;">₹${price.toLocaleString('en-IN')}</strong><span style="font-size:0.78rem;color:#6B7280;">/ night</span></div>`
             : `<span style="font-size:0.85rem;color:#6B7280;">Price on request</span>`;
 
+        const saveKey = `${room.hotelId || ''}:${room.roomCategoryId || room.roomNumber || categoryName}`;
+        const safeSaveKey = escapeRoomField(saveKey);
+        const safeHotelAddressRaw = escapeRoomField(room.hotelAddress || '');
+
         return `
             <div class="room-card" style="background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); transition: 0.3s;">
                 <div class="room-img-wrapper" style="position: relative; height: 220px; overflow: hidden;">
                     ${roomPhotoSlides}
                     ${slideshowControls}
+                    <button class="room-save-btn" type="button" data-save-room="${safeSaveKey}" data-hotel-name="${safeHotelName}" data-hotel-address="${safeHotelAddressRaw}" data-room-type="${safeCategoryName}" data-room-price="${hasPrice ? price : ''}" aria-label="Save ${safeCategoryName}" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                        </svg>
+                    </button>
                     ${isAvailable ? '' : `<div class="popular-badge" style="position: absolute; top: 12px; right: 12px; background: #EF4444; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">${hotelIsOpen ? 'Fully Booked' : 'Property Closed'}</div>`}
                 </div>
                 <div class="room-info" style="padding: 20px;">

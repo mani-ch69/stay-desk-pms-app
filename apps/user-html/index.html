@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Stay Desk - Home Stay's Chain</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-    <link rel="stylesheet" href="styles/style.css?v=hero-search-nearby">
+    <link rel="stylesheet" href="styles/style.css?v=profile-full-menu">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
@@ -36,15 +36,6 @@
                         <small>Powered by Stay Desk</small>
                     </div>
                 </div>
-                <ul class="nav-links">
-                    <li><a href="#" class="active">Home</a></li>
-                    <li><a href="#section-rooms">Rooms</a></li>
-                    <li><a href="#section-amenities">Amenities</a></li>
-                    <li><a href="#">Offers</a></li>
-                    <li><a href="#">Gallery</a></li>
-                    <li><a href="#">About Us</a></li>
-                    <li><a href="#">Contact</a></li>
-                </ul>
                 <div class="guest-account-wrap">
                     <button id="guest-account-trigger" class="btn-account" type="button" aria-label="Login or profile" title="Login or profile" aria-expanded="false" aria-controls="guest-profile-menu">
                         <svg id="guest-profile-icon" class="guest-profile-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -55,9 +46,53 @@
                         <img id="guest-profile-photo" class="guest-profile-photo hidden" alt="Profile photo">
                     </button>
                     <div id="guest-profile-menu" class="guest-profile-menu hidden">
-                        <strong id="guest-profile-name">Guest</strong>
-                        <span id="guest-profile-email"></span>
-                        <button id="guest-sign-out" type="button">Sign out</button>
+                        <div class="guest-profile-header">
+                            <strong id="guest-profile-name">Guest</strong>
+                            <span id="guest-profile-email"></span>
+                        </div>
+                        <div class="guest-profile-divider"></div>
+                        <button id="guest-menu-bookings" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                                <path d="M16 3v4M8 3v4M3 10h18"></path>
+                            </svg>
+                            <span>My Booking</span>
+                        </button>
+                        <button id="guest-menu-wallet" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="2" y="6" width="20" height="13" rx="2"></rect>
+                                <path d="M2 10h20M16 14h2"></path>
+                            </svg>
+                            <span>Rewards &amp; Wallet</span>
+                        </button>
+                        <button id="guest-menu-reviews" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                            <span>Reviews</span>
+                        </button>
+                        <button id="guest-menu-saved" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                            <span>Saved</span>
+                        </button>
+                        <div class="guest-profile-divider"></div>
+                        <button id="guest-menu-contact" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.63 2.63a2 2 0 0 1-.45 2.11L8 9.75a16 16 0 0 0 6.25 6.25l1.29-1.29a2 2 0 0 1 2.11-.45c.85.3 1.73.51 2.63.63A2 2 0 0 1 22 16.92z"></path>
+                            </svg>
+                            <span>Contact Us</span>
+                        </button>
+                        <button id="guest-menu-about" class="guest-profile-action" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M12 11v5M12 8h.01"></path>
+                            </svg>
+                            <span>About</span>
+                        </button>
+                        <div class="guest-profile-divider"></div>
+                        <button id="guest-sign-out" class="guest-profile-signout" type="button">Sign out</button>
                     </div>
                 </div>
             </div>
@@ -79,9 +114,11 @@
                             </svg>
                             <span class="nearby-places-copy">
                                 <span class="nearby-places-label">Nearby places</span>
-                                <input id="hero-nearby-places" class="nearby-places-input" type="text" placeholder="Enter nearby places" autocomplete="off">
+                                <input id="hero-nearby-places" class="nearby-places-input" type="text" placeholder="Enter nearby places" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nearby-places-popover">
                             </span>
+                            <button id="nearby-places-clear" class="nearby-places-clear hidden" type="button" aria-label="Clear nearby place">&times;</button>
                         </label>
+                        <div id="nearby-places-popover" class="nearby-places-popover hidden" role="listbox" aria-label="Nearby places in Varanasi"></div>
                     </div>
                     <div class="avail-divider"></div>
                     <div class="avail-item availability-dates">
@@ -357,6 +394,144 @@
             </div>
         </div>
 
+        <!-- MY BOOKING MODAL -->
+        <div id="my-bookings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="my-bookings-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="my-bookings-title">My Booking</h2>
+                    <button id="my-bookings-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div id="my-bookings-list" class="my-bookings-list">
+                    <p class="info-modal-empty">No bookings found for your account yet.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTACT US MODAL -->
+        <div id="contact-us-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="contact-us-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="contact-us-title">Contact Us</h2>
+                    <button id="contact-us-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div class="info-modal-body">
+                    <p class="info-modal-lead">Need help with a booking or want to connect with our team? Reach out anytime.</p>
+                    <div class="contact-detail-list">
+                        <a class="contact-detail-item" href="tel:+911234567890">
+                            <span class="contact-detail-label">Phone</span>
+                            <strong>+91 12345 67890</strong>
+                        </a>
+                        <a class="contact-detail-item" href="mailto:info@staydesk.com">
+                            <span class="contact-detail-label">Email</span>
+                            <strong>info@staydesk.com</strong>
+                        </a>
+                        <div class="contact-detail-item">
+                            <span class="contact-detail-label">Address</span>
+                            <strong>B-1/150, Assi Ghat Road, Varanasi, Uttar Pradesh 221005</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABOUT MODAL -->
+        <div id="about-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="about-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="about-title">About Stay Desk</h2>
+                    <button id="about-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div class="info-modal-body">
+                    <p class="info-modal-lead"><strong>Stay Desk - Home Stay's Chain</strong> brings curated hotels and comfortable home stays across Varanasi into one seamless booking experience.</p>
+                    <p class="info-modal-text">Search stays near iconic ghats, temples, markets, airports, and railway stations, compare availability in real time, and book directly with verified properties.</p>
+                    <div class="about-highlights">
+                        <div>
+                            <strong>Multi-Hotel Discovery</strong>
+                            <span>Explore verified home stays and hotels across Varanasi.</span>
+                        </div>
+                        <div>
+                            <strong>Direct Booking</strong>
+                            <span>Transparent GST pricing and instant booking confirmation.</span>
+                        </div>
+                        <div>
+                            <strong>Local Convenience</strong>
+                            <span>Find stays near Kashi Vishwanath Temple, ghats, and transit hubs.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- REWARDS & WALLET MODAL -->
+        <div id="wallet-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="wallet-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="wallet-title">Rewards &amp; Wallet</h2>
+                    <button id="wallet-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div class="info-modal-body">
+                    <div class="wallet-summary-grid">
+                        <div class="wallet-balance-card">
+                            <span class="wallet-card-label">Wallet Balance</span>
+                            <strong id="wallet-balance-amount">₹0</strong>
+                            <small>Available for future stays</small>
+                        </div>
+                        <div class="wallet-balance-card is-rewards">
+                            <span class="wallet-card-label">Reward Points</span>
+                            <strong id="wallet-reward-points">0 pts</strong>
+                            <small>Earn 10 pts per ₹100 booked</small>
+                        </div>
+                    </div>
+                    <div id="wallet-activity-list" class="wallet-activity-list">
+                        <p class="info-modal-empty">Book a stay to start earning reward points.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- REVIEWS MODAL -->
+        <div id="reviews-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reviews-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="reviews-title">Reviews</h2>
+                    <button id="reviews-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div class="info-modal-body">
+                    <form id="guest-review-form" class="guest-review-form">
+                        <label for="review-hotel-name">Hotel / Property name</label>
+                        <input id="review-hotel-name" type="text" placeholder="e.g. Stay Desk Assi Ghat" required>
+                        <label>Your rating</label>
+                        <div id="review-star-picker" class="review-star-picker" role="radiogroup" aria-label="Rating out of 5 stars">
+                            <button type="button" data-star="1" aria-label="1 star" aria-checked="false">★</button>
+                            <button type="button" data-star="2" aria-label="2 stars" aria-checked="false">★</button>
+                            <button type="button" data-star="3" aria-label="3 stars" aria-checked="false">★</button>
+                            <button type="button" data-star="4" aria-label="4 stars" aria-checked="false">★</button>
+                            <button type="button" data-star="5" class="is-selected" aria-label="5 stars" aria-checked="true">★</button>
+                        </div>
+                        <label for="review-comment">Your review</label>
+                        <textarea id="review-comment" rows="3" placeholder="Share your stay experience…" required></textarea>
+                        <button class="btn-confirm" type="submit">Submit Review</button>
+                    </form>
+                    <div id="guest-reviews-list" class="guest-reviews-list">
+                        <p class="info-modal-empty">You haven’t submitted any reviews yet.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAVED MODAL -->
+        <div id="saved-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="saved-title">
+            <div class="modal-content info-modal-card">
+                <div class="modal-header">
+                    <h2 id="saved-title">Saved Stays</h2>
+                    <button id="saved-close" class="close-icon" type="button" aria-label="Close">&times;</button>
+                </div>
+                <div id="saved-stays-list" class="saved-stays-list">
+                    <p class="info-modal-empty">No saved stays yet. Tap the heart icon on any room card to save it here.</p>
+                </div>
+            </div>
+        </div>
+
         <!-- SUCCESS MODAL -->
         <div id="success-modal" class="modal hidden">
             <div class="modal-content success-card">
@@ -369,7 +544,7 @@
             </div>
         </div>
     </div>
-    <script type="module" src="js/user_main.js?v=hero-search-nearby"></script>
+    <script type="module" src="js/user_main.js?v=profile-full-menu"></script>
     <script>
         function scrollToRooms() {
             const el = document.getElementById('section-rooms');
