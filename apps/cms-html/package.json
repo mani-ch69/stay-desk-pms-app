@@ -1,0 +1,10 @@
+{
+  "name": "stay-desk-cms-html",
+  "version": "1.0.0",
+  "description": "Stay Desk CMS HTML Portal",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "build": "echo Static site build complete"
+  }
+}

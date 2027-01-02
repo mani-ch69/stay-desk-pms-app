@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StayDesk CMS | Central Management &amp; Support</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+</head>
+<body>
+    <!-- SPLIT ENTERPRISE AUTH GATE (SPECIAL USER ID + PASSWORD ONLY — NO GOOGLE LOGIN) -->
+    <section id="auth-screen" class="auth-screen">
+        <div class="auth-showcase">
+            <div class="auth-showcase-bg" aria-hidden="true"></div>
+            <div class="auth-showcase-inner">
+                <div class="auth-logo">
+                    <div class="brand-mark-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01"/></svg>
+                    </div>
+                    <div>
+                        <div class="auth-logo-title">StayDesk CMS</div>
+                        <div class="auth-logo-sub">Central Management &amp; Support</div>
+                    </div>
+                </div>
+
+                <div class="auth-copy">
+                    <span class="auth-eyebrow">Private HQ Operations Portal</span>
+                    <h1>Manage Every Guest Message, Hotel &amp; Support Queue From One Desk.</h1>
+                    <p>Unified inbox with internal team handoffs, real-time hotel ON/PAUSE/SUSPEND control, admin support tickets, broadcasts, and full audit history.</p>
+                </div>
+
+                <div class="auth-highlights">
+                    <div class="auth-hl">
+                        <span class="auth-hl-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                        <div><strong>3-Pane Guest Inbox</strong><span>Reply live, leave private notes &amp; assign to any team</span></div>
+                    </div>
+                    <div class="auth-hl">
+                        <span class="auth-hl-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></span>
+                        <div><strong>Hotel Power Control</strong><span>Pause, suspend, resume or close any Hotel ID instantly</span></div>
+                    </div>
+                    <div class="auth-hl">
+                        <span class="auth-hl-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                        <div><strong>Special Credential Access</strong><span>Dedicated User ID &amp; Password — Google login disabled</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="auth-showcase-foot">StayDesk HQ &bull; Restricted Internal Console &bull; All actions logged</div>
+        </div>
+
+        <div class="auth-panel">
+            <div class="auth-card">
+                <div class="auth-card-head">
+                    <h2>Sign in to CMS</h2>
+                    <p>Enter your CMS User ID and password issued by StayDesk HQ.</p>
+                </div>
+
+                <div id="auth-error" class="auth-alert hidden" role="alert"></div>
+
+                <form id="cms-login-form" class="auth-form" autocomplete="off">
+                    <div class="field">
+                        <label for="login-userid">User ID</label>
+                        <div class="input-icon-wrap">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <input id="login-userid" class="input" type="text" placeholder="e.g. hq-admin or cc-ananya" autocomplete="username" required>
+                        </div>
+                        <span class="field-hint">Type your assigned User ID (or full login email if provided).</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="login-password">Password</label>
+                        <div class="input-icon-wrap">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input id="login-password" class="input has-trailing" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+                            <button id="toggle-pw-btn" class="input-trailing-btn" type="button" aria-label="Show password" title="Show / hide password">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="login-submit-btn" type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+                        <span>Sign In to Workspace</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                    </button>
+                </form>
+
+                <div class="auth-qr-card" aria-label="QR Code Login">
+                    <div class="auth-qr-head">
+                        <div class="auth-qr-title-row">
+                            <span class="qr-live-dot" aria-hidden="true"></span>
+                            <strong>Scan QR to Login</strong>
+                        </div>
+                        <span id="cms-qr-tick" class="qr-tick-badge tabular">1s LIVE</span>
+                    </div>
+                    <div class="auth-qr-body">
+                        <div id="cms-qr-box" class="auth-qr-box" role="img" aria-label="Dynamic login QR code"></div>
+                        <div class="auth-qr-info">
+                            <p class="auth-qr-desc">QR code automatically refreshes every <strong>1 second</strong> for one-time secure CMS sign-in.</p>
+                            <div class="qr-token-row">
+                                <span class="muted-sm">Token</span>
+                                <code id="cms-qr-nonce" class="qr-token-code tabular">------</code>
+                            </div>
+                            <p id="cms-qr-status" class="auth-qr-status" aria-live="polite">Waiting for scan…</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="auth-preview-bar">
+                    <button id="btn-preview-mode" type="button" class="btn btn-ghost btn-sm" style="width:100%; color:var(--primary);">
+                        Open Local UI Preview (No Firebase Writes)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ACCESS RESTRICTED SCREEN -->
+    <section id="denied-screen" class="denied-screen hidden">
+        <div class="auth-card" style="text-align:center;">
+            <div class="denied-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            </div>
+            <h2>CMS Access Not Enabled</h2>
+            <p class="muted-sm" style="margin:8px 0 16px;">This User ID is signed in, but is not yet listed as an active CMS Staff member or Super Admin. Share your UID below with the owner to activate access:</p>
+            <div id="denied-uid-box" class="code-box" style="text-align:center; font-weight:700; margin-bottom:18px;">—</div>
+            <div style="display:flex; gap:10px; justify-content:center;">
+                <button id="btn-copy-uid" class="btn btn-secondary" type="button">Copy UID</button>
+                <button id="btn-denied-logout" class="btn btn-primary" type="button">Sign Out</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN CMS APP SHELL -->
+    <div id="cms-shell" class="cms-shell hidden">
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+        <aside class="sidebar" aria-label="CMS navigation">
+            <div class="sidebar-head">
+                <div class="sidebar-brand" id="brand-home" role="button" tabindex="0">
+                    <div class="brand-mark-box sm">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+                    </div>
+                    <div class="brand-copy">
+                        <span class="brand-title">StayDesk</span>
+                        <span class="brand-sub">CMS Console</span>
+                    </div>
+                </div>
+                <button id="sidebar-collapse-btn" class="sidebar-icon-btn" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+            </div>
+
+            <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+            <div class="sidebar-foot">
+                <div class="user-card">
+                    <div id="sidebar-avatar" class="avatar">HQ</div>
+                    <div class="user-card-meta">
+                        <div id="sidebar-user-name" class="user-card-name">CMS Admin</div>
+                        <div id="sidebar-user-role" class="user-card-role">Super Admin</div>
+                    </div>
+                    <button id="btn-signout" class="sidebar-icon-btn" type="button" title="Sign out" aria-label="Sign out">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <div class="shell-main">
+            <div id="preview-ribbon" class="preview-ribbon hidden">
+                <span><strong>UI Preview Mode:</strong> Exploring with local sample data — zero Firebase reads/writes performed.</span>
+                <button id="btn-exit-preview" class="btn btn-secondary btn-sm" type="button">Exit Preview</button>
+            </div>
+
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="mobile-menu-btn" class="btn-icon mobile-only" type="button" aria-label="Open menu">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    </button>
+                    <div class="topbar-heading">
+                        <div id="topbar-crumb" class="topbar-crumb">StayDesk CMS</div>
+                        <h1 id="topbar-title" class="topbar-title">Overview</h1>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <button id="cmd-trigger-btn" class="cmd-trigger" type="button" title="Quick search (Ctrl+K)">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <span class="cmd-text">Search hotels, guests, tickets…</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+
+                    <span id="live-status-pill" class="live-pill">
+                        <span class="live-dot"></span>
+                        <span class="hide-xs" id="live-status-text">LIVE</span>
+                    </span>
+
+                    <button id="quick-ticket-btn" class="btn btn-primary btn-sm" type="button">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span class="hide-xs">New Ticket</span>
+                    </button>
+
+                    <button id="theme-toggle-btn" class="btn-icon" type="button" title="Toggle light / dark mode" aria-label="Toggle theme"></button>
+                </div>
+            </header>
+
+            <main id="workspace" class="workspace"></main>
+        </div>
+    </div>
+
+    <div id="drawer-root"></div>
+    <div id="modal-root"></div>
+    <div id="cmd-root"></div>
+    <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+
+    <script type="module" src="../js/cms_main.js"></script>
+</body>
+</html>
